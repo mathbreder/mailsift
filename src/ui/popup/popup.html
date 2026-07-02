@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Histórico — Thunderbird Ollama Organizer</title>
+  <link rel="stylesheet" href="./popup.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <h1 class="header__title">Histórico de Classificações</h1>
+      <div class="header__actions">
+        <span id="entryCount" class="header__count"></span>
+        <button id="clearBtn" class="btn btn--danger" title="Apagar todo o histórico">Apagar</button>
+        <button id="refreshBtn" class="btn btn--secondary" title="Atualizar">⟳</button>
+      </div>
+    </header>
+
+    <!-- Loading state -->
+    <div id="loadingState" class="state state--loading">
+      <p>Carregando histórico…</p>
+    </div>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="state state--empty" hidden>
+      <div class="state__icon">📭</div>
+      <p class="state__title">Nenhuma classificação encontrada</p>
+      <p class="state__desc">
+        Selecione um e-mail no Thunderbird e clique no botão
+        <strong>"Classify with Ollama"</strong> na barra de ferramentas.
+        Os resultados aparecerão aqui.
+      </p>
+    </div>
+
+    <!-- Error state -->
+    <div id="errorState" class="state state--error" hidden>
+      <div class="state__icon">⚠️</div>
+      <p class="state__title">Erro ao carregar histórico</p>
+      <p id="errorMessage" class="state__desc"></p>
+      <button id="retryBtn" class="btn btn--primary">Tentar novamente</button>
+    </div>
+
+    <!-- History list -->
+    <div id="historyList" class="history" hidden>
+      <!-- Entries rendered by popup.ts -->
+    </div>
+  </div>
+
+  <script src="./popup.js"></script>
+</body>
+</html>

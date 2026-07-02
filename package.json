@@ -1,0 +1,21 @@
+{
+  "name": "thunderbird-ollama-organizer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Classify your emails with local AI via Ollama",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && vite build --config vite.popup.config.ts",
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0"
+  }
+}

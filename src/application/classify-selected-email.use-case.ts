@@ -1,0 +1,348 @@
+import { Result, ok, fail } from '../shared/result.js';
+import {
+  OllamaInvalidResponseError,
+  PromptInjectionDetectedError,
+} from '../shared/errors.js';
+import { logger } from '../shared/logger.js';
+import { EmailMessage } from '../domain/email-message.js';
+import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
+import {
+  EmailClassification,
+  Priority,
+  Risk,
+  SuggestedAction,
+} from '../domain/email-classification.js';
+import {
+  ALLOWED_CATEGORIES,
+  ALLOWED_PRIORITIES,
+  ALLOWED_ACTIONS,
+  ALLOWED_RISKS,
+} from '../domain/allowed-categories.js';
+import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
+import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
+import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
+import { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
+import { buildClassificationPrompt } from '../infrastructure/prompts/classify-email.prompt.js';
+import { historyRepo, type RawAiExchange } from '../infrastructure/ollama/ollama-history.js';
+
+// ── Internal helpers ────────────────────────────────────────────
+
+/** Parsed classification plus the raw AI exchange for history. */
+interface ClassifyResult {
+  classification: EmailClassification;
+  raw: RawAiExchange;
+}
+
+/** Shape passed to saveHistory from execute(). */
+interface SaveHistoryInput {
+  email: EmailMessage;
+  injectionCheck: ReturnType<typeof detectPromptInjection>;
+  success: boolean;
+  error?: string;
+  classification?: EmailClassification;
+  raw?: RawAiExchange;
+}
+
+// ── Use case ────────────────────────────────────────────────────
+
+/**
+ * Use case: Classify the selected email with AI.
+ *
+ * Main flow:
+ * 1. Read selected email via Thunderbird
+ * 2. Detect prompt injection attempts in the content
+ * 3. Build classification prompt
+ * 4. Send to Ollama
+ * 5. Validate JSON response
+ * 6. Apply tags in Thunderbird
+ * 7. Show notification with result
+ *
+ * On error at any step:
+ * - Shows notification with friendly message
+ * - Does not apply partial tags
+ */
+export class ClassifySelectedEmailUseCase {
+  private readonly emailReader: ThunderbirdEmailReader;
+  private readonly tagService: ThunderbirdTagService;
+  private readonly notificationService: ThunderbirdNotificationService;
+  private readonly ollamaClient: OllamaClient;
+
+  /** Model used by the client — read for history logging. */
+  private readonly model: string;
+
+  constructor() {
+    this.emailReader = new ThunderbirdEmailReader();
+    this.tagService = new ThunderbirdTagService();
+    this.notificationService = new ThunderbirdNotificationService();
+    this.ollamaClient = new OllamaClient();
+    this.model = 'qwen3.5:9b'; // keep in sync with DEFAULT_MODEL
+  }
+
+  /**
+   * Runs the full classification flow.
+   */
+  async execute(): Promise<void> {
+    try {
+      // 1. Read email
+      logger.info('Starting classification...');
+      const emailResult = await this.emailReader.getSelectedEmail();
+
+      if (!emailResult.success) {
+        await this.notificationService.showError(emailResult.error);
+        return;
+      }
+
+      const email = emailResult.value;
+
+      // 2. Detect prompt injection BEFORE sending to AI
+      const injectionCheck = detectPromptInjection(
+        email.subject,
+        email.textBody
+      );
+
+      if (injectionCheck.detected) {
+        // Medium/high severity — block completely
+        logger.warn(
+          `Prompt injection detected in email #${email.id}. Patterns: ${injectionCheck.patterns.join(', ')}`
+        );
+        await this.notificationService.showError(
+          new PromptInjectionDetectedError(
+            [...injectionCheck.patterns],
+            injectionCheck.severity
+          )
+        );
+        return;
+      }
+
+      // 3 & 4. Build prompt and call Ollama
+      const classificationResult = await this.classifyWithOllama(email);
+
+      if (!classificationResult.success) {
+        // Save failed history entry
+        await this.saveHistory({
+          email,
+          injectionCheck,
+          success: false,
+          error: classificationResult.error.message,
+          raw: classificationResult.raw,
+        });
+
+        await this.notificationService.showError(classificationResult.error);
+        return;
+      }
+
+      const { classification, raw } = classificationResult.value;
+
+      // 5. Apply tags
+      const tagResult = await this.tagService.applyClassificationTags(
+        email.id,
+        classification
+      );
+
+      if (!tagResult.success) {
+        await this.notificationService.showError(tagResult.error);
+        return;
+      }
+
+      // 6. Save success history entry
+      await this.saveHistory({
+        email,
+        injectionCheck,
+        success: true,
+        classification,
+        raw,
+      });
+
+      // 7. Notify success (with injection warning if low-severity patterns found)
+      await this.notificationService.showClassificationResult(
+        classification,
+        injectionCheck.patterns.length > 0 ? injectionCheck : undefined
+      );
+
+      logger.info('Classification completed successfully.');
+    } catch (error) {
+      // Unexpected error (bug)
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unexpected error while classifying email.';
+      logger.error('Unexpected error in use case:', error);
+      await this.notificationService.showError(new Error(message));
+    }
+  }
+
+  /**
+   * Sends the email to Ollama and validates the response.
+   */
+  private async classifyWithOllama(
+    email: EmailMessage
+  ): Promise<
+    | { success: true; value: ClassifyResult }
+    | { success: false; error: Error; raw: RawAiExchange }
+  > {
+    // Build safe prompt
+    const prompt = buildClassificationPrompt(
+      email.subject,
+      email.sender,
+      email.textBody
+    );
+
+    // Call Ollama
+    const ollamaResult = await this.ollamaClient.chat(prompt);
+
+    const raw: RawAiExchange = { prompt, response: '' };
+
+    if (!ollamaResult.success) {
+      raw.response = ollamaResult.error.message;
+      return { success: false, error: ollamaResult.error, raw };
+    }
+
+    const rawResponse = ollamaResult.value;
+    raw.response = rawResponse;
+
+    // Safe log: only first 100 chars of response
+    logger.info(
+      `Raw AI response (${rawResponse.length} chars): "${rawResponse.slice(0, 100)}..."`
+    );
+
+    // Validate and parse JSON
+    const parseResult = this.parseClassification(rawResponse);
+
+    if (!parseResult.success) {
+      return { success: false, error: parseResult.error, raw };
+    }
+
+    return { success: true, value: { classification: parseResult.value, raw } };
+  }
+
+  /**
+   * Parses and validates the AI JSON response.
+   *
+   * Validation criteria:
+   * - Must be valid JSON
+   * - All required fields must exist
+   * - Categories must belong to the allowed list
+   * - Priority, action and risk must use allowed values
+   */
+  private parseClassification(
+    raw: string
+  ): Result<EmailClassification> {
+    let parsed: Record<string, unknown>;
+
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return fail(
+        new OllamaInvalidResponseError(
+          'the AI returned text that is not valid JSON.'
+        )
+      );
+    }
+
+    // Validate field types
+    if (typeof parsed !== 'object' || parsed === null) {
+      return fail(
+        new OllamaInvalidResponseError('the response is not a JSON object.')
+      );
+    }
+
+    // Validate categories (must be array)
+    const categories = parsed['categories'];
+    if (!Array.isArray(categories)) {
+      return fail(
+        new OllamaInvalidResponseError('the "categories" field is not a list.')
+      );
+    }
+
+    // Validate each category
+    const allowedSet = new Set(ALLOWED_CATEGORIES);
+    const invalidCategories = categories.filter(
+      (c: unknown) => typeof c !== 'string' || !allowedSet.has(c)
+    );
+    if (invalidCategories.length > 0) {
+      return fail(
+        new OllamaInvalidResponseError(
+          `invalid categories: ${invalidCategories.join(', ')}.`
+        )
+      );
+    }
+
+    // Validate priority
+    const priority = parsed['priority'];
+    if (
+      typeof priority !== 'string' ||
+      !ALLOWED_PRIORITIES.includes(priority)
+    ) {
+      return fail(
+        new OllamaInvalidResponseError(
+          `invalid priority: "${String(priority)}". Use: high, medium or low.`
+        )
+      );
+    }
+
+    // Validate summary
+    const summary = parsed['summary'];
+    if (typeof summary !== 'string' || summary.trim().length === 0) {
+      return fail(
+        new OllamaInvalidResponseError(
+          'the "summary" field is empty or not text.'
+        )
+      );
+    }
+
+    // Validate suggested action
+    const suggested_action = parsed['suggested_action'];
+    if (
+      typeof suggested_action !== 'string' ||
+      !ALLOWED_ACTIONS.includes(suggested_action)
+    ) {
+      return fail(
+        new OllamaInvalidResponseError(
+          `invalid suggested action: "${String(suggested_action)}".`
+        )
+      );
+    }
+
+    // Validate risk
+    const risk = parsed['risk'];
+    if (
+      typeof risk !== 'string' ||
+      !ALLOWED_RISKS.includes(risk)
+    ) {
+      return fail(
+        new OllamaInvalidResponseError(
+          `invalid risk: "${String(risk)}".`
+        )
+      );
+    }
+
+    return ok({
+      categories: categories as readonly string[],
+      priority: priority as Priority,
+      summary: summary,
+      suggested_action: suggested_action as SuggestedAction,
+      risk: risk as Risk,
+    });
+  }
+
+  // ── History logging ─────────────────────────────────────────────
+
+  /**
+   * Saves a history entry to local storage (fire-and-forget).
+   */
+  private async saveHistory(input: SaveHistoryInput): Promise<void> {
+    historyRepo.add({
+      model: this.model,
+      emailSubject: input.email.subject,
+      emailFrom: input.email.sender,
+      success: input.success,
+      error: input.error,
+      categories: input.classification?.categories,
+      priority: input.classification?.priority,
+      summary: input.classification?.summary,
+      suggestedAction: input.classification?.suggested_action,
+      risk: input.classification?.risk,
+      raw: input.raw,
+    });
+  }
+}
