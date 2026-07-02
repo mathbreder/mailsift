@@ -14,6 +14,23 @@
 
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
 import { logger } from '../shared/logger.js';
+import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
+import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
+
+// ── Message protocol ────────────────────────────────────────────
+
+/** Messages the popup can send to the background. */
+type HistoryMessage =
+  | { type: 'history:getAll' }
+  | { type: 'history:delete'; id: string }
+  | { type: 'history:clear' };
+
+/** Response sent back to the popup. */
+type HistoryResponse =
+  | { ok: true; entries?: HistoryEntry[] }
+  | { ok: false; error: string };
+
+// ── Init ────────────────────────────────────────────────────────
 
 let useCase: ClassifySelectedEmailUseCase;
 
@@ -42,7 +59,48 @@ function initialize(): void {
 
   browser.menus.onClicked.addListener(handleMenuClick);
 
+  // Listen for messages from the popup
+  browser.runtime.onMessage.addListener(handleMessage);
+
   logger.info('Thunderbird Ollama Organizer loaded. Button + context menu registered.');
+}
+
+// ── Message handler ─────────────────────────────────────────────
+
+/**
+ * Handles messages from the popup page.
+ * Returns a promise that resolves to the response.
+ */
+async function handleMessage(
+  message: unknown
+): Promise<HistoryResponse> {
+  const msg = message as HistoryMessage;
+
+  try {
+    switch (msg.type) {
+      case 'history:getAll': {
+        const entries = await historyRepo.getAll();
+        return { ok: true, entries };
+      }
+
+      case 'history:delete': {
+        await historyRepo.delete(msg.id);
+        return { ok: true };
+      }
+
+      case 'history:clear': {
+        await historyRepo.clear();
+        return { ok: true };
+      }
+
+      default:
+        return { ok: false, error: `Unknown message type: ${(msg as any).type}` };
+    }
+  } catch (error) {
+    const msg2 = error instanceof Error ? error.message : 'Unknown error';
+    logger.error('Message handler error:', error);
+    return { ok: false, error: msg2 };
+  }
 }
 
 /**
@@ -78,20 +136,7 @@ async function handleMenuClick(
  */
 async function openHistoryPage(): Promise<void> {
   const url = browser.runtime.getURL('popup.html');
-
-  try {
-    // Try to find an existing history tab and focus it
-    const tabs = await browser.tabs.query({ url });
-
-    if (tabs.length > 0) {
-      await browser.tabs.update(tabs[0].id!, { active: true });
-    } else {
-      await browser.tabs.create({ url, active: true });
-    }
-  } catch (error) {
-    // Fallback: just create a new tab
-    await browser.tabs.create({ url, active: true });
-  }
+  await browser.tabs.create({ url, active: true });
 }
 
 // Initialize

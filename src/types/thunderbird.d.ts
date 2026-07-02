@@ -114,6 +114,23 @@ declare namespace BrowserNS {
   interface Runtime {
     readonly lastError: Error | undefined;
     getURL(path: string): string;
+    sendMessage(message: unknown): Promise<unknown>;
+    onMessage: {
+      addListener(
+        callback: (
+          message: unknown,
+          sender: unknown,
+          sendResponse: (response: unknown) => void
+        ) => void | Promise<unknown>
+      ): void;
+      removeListener(
+        callback: (
+          message: unknown,
+          sender: unknown,
+          sendResponse: (response: unknown) => void
+        ) => void | Promise<unknown>
+      ): void;
+    };
   }
 
   // ── Storage API ──────────────────────────────────────────

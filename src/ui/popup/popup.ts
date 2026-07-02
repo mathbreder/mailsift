@@ -1,8 +1,9 @@
 /**
  * Popup logic for the classification history viewer.
  *
- * Renders entries from storage.local in a clean list,
- * expands on click, and provides clear/refresh controls.
+ * Communicates with the background script via runtime messages,
+ * because popup pages in Thunderbird cannot access storage.local
+ * directly.
  */
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
@@ -22,30 +23,37 @@ const clearBtn = $('clearBtn') as HTMLButtonElement;
 const refreshBtn = $('refreshBtn') as HTMLButtonElement;
 const retryBtn = $('retryBtn') as HTMLButtonElement;
 
-// ── Storage helpers ─────────────────────────────────────────
+// ── Background communication ────────────────────────────────
 
-const STORAGE_KEY = 'ollama_classification_history';
+type HistoryResponse =
+  | { ok: true; entries?: HistoryEntry[] }
+  | { ok: false; error: string };
+
+/**
+ * Sends a message to the background script and waits for a response.
+ */
+async function sendToBackground(msg: {
+  type: string;
+  id?: string;
+}): Promise<HistoryResponse> {
+  const response = await browser.runtime.sendMessage(msg);
+  return response as HistoryResponse;
+}
 
 async function readEntries(): Promise<HistoryEntry[]> {
-  const result = await browser.storage.local.get(STORAGE_KEY);
-  const data = result[STORAGE_KEY];
-  if (!Array.isArray(data)) return [];
-  // Sort newest first
-  return (data as HistoryEntry[]).sort(
-    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-  );
+  const response = await sendToBackground({ type: 'history:getAll' });
+  if (!response.ok) throw new Error(response.error);
+  return response.entries ?? [];
 }
 
 async function deleteEntry(id: string): Promise<void> {
-  const result = await browser.storage.local.get(STORAGE_KEY);
-  const data = result[STORAGE_KEY];
-  if (!Array.isArray(data)) return;
-  const filtered = (data as HistoryEntry[]).filter((e) => e.id !== id);
-  await browser.storage.local.set({ [STORAGE_KEY]: filtered });
+  const response = await sendToBackground({ type: 'history:delete', id });
+  if (!response.ok) throw new Error(response.error);
 }
 
 async function clearAll(): Promise<void> {
-  await browser.storage.local.remove(STORAGE_KEY);
+  const response = await sendToBackground({ type: 'history:clear' });
+  if (!response.ok) throw new Error(response.error);
 }
 
 // ── Formatting helpers ──────────────────────────────────────
