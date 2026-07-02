@@ -9,9 +9,31 @@ export class OllamaConnectionError extends Error {
       'Could not connect to Ollama.\n\n' +
         'Make sure Ollama is running:\n' +
         '  ollama serve\n\n' +
-        'The add-on needs Ollama at http://localhost:11434'
+        'The add-on needs Ollama at http://127.0.0.1:11434'
     );
     this.name = 'OllamaConnectionError';
+  }
+}
+
+/**
+ * Standard-mode-only error: fetch() cannot distinguish "server offline"
+ * from "server up but rejecting this Origin (CORS)" — both surface as
+ * the same generic TypeError. Tell the user about both possibilities.
+ */
+export class OllamaCorsOrOfflineError extends Error {
+  constructor() {
+    super(
+      'Could not reach Ollama at http://127.0.0.1:11434.\n\n' +
+        'This has two possible causes:\n\n' +
+        '1. Ollama is not running. Start it with:\n' +
+        '     ollama serve\n\n' +
+        '2. Ollama is running but is blocking this browser extension (CORS).\n' +
+        '   Configure it once with:\n' +
+        '     setx OLLAMA_ORIGINS "moz-extension://*,chrome-extension://*,safari-web-extension://*"\n' +
+        '   then close Ollama from the tray icon and open it again.\n\n' +
+        'See the README "Standard Mode" section for full instructions.'
+    );
+    this.name = 'OllamaCorsOrOfflineError';
   }
 }
 
