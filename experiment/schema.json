@@ -1,0 +1,32 @@
+[
+  {
+    "namespace": "ollamaBridge",
+    "description": "Privileged local bridge to the Ollama HTTP API. Runs in the chrome/parent process, so it is not subject to the content-level Same-Origin Policy that blocks moz-extension:// origins in Standard mode.",
+    "functions": [
+      {
+        "name": "chat",
+        "type": "function",
+        "async": true,
+        "description": "Sends a single chat completion request to the local Ollama server and returns its response.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "object",
+            "properties": {
+              "model": { "type": "string" },
+              "prompt": { "type": "string" }
+            },
+            "required": ["model", "prompt"]
+          }
+        ]
+      },
+      {
+        "name": "healthCheck",
+        "type": "function",
+        "async": true,
+        "description": "Checks whether the local Ollama server is reachable at 127.0.0.1:11434.",
+        "parameters": []
+      }
+    ]
+  }
+]
