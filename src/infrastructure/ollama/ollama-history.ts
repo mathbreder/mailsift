@@ -13,6 +13,12 @@
 
 import { logger } from '../../shared/logger.js';
 
+/**
+ * Partial fields that can be updated on an existing history entry.
+ * `id` and `timestamp` are never overwritten by an update.
+ */
+type HistoryUpdate = Omit<Partial<HistoryEntry>, 'id' | 'timestamp'>;
+
 /** Maximum number of entries retained in storage. */
 const MAX_ENTRIES = 200;
 
@@ -23,6 +29,8 @@ const STORAGE_KEY = 'ollama_classification_history';
 export interface RawAiExchange {
   prompt: string;
   response: string;
+  /** Set when a pending history entry was created before the API call. */
+  historyId?: string;
 }
 
 /** A single classification history entry. */
@@ -114,8 +122,9 @@ export const historyRepo = {
    * Appends a new entry to the history (newest-first in storage).
    *
    * Automatically evicts the oldest entries when MAX_ENTRIES is exceeded.
+   * Returns the generated id so callers can update the entry later.
    */
-  async add(entry: Omit<HistoryEntry, 'id' | 'timestamp'>): Promise<void> {
+  async add(entry: Omit<HistoryEntry, 'id' | 'timestamp'>): Promise<string> {
     try {
       const entries = await readAllEntries();
 
@@ -142,8 +151,30 @@ export const historyRepo = {
 
       await writeAllEntries(entries);
       logger.info(`History entry saved (#${fullEntry.id})`);
+      return fullEntry.id;
     } catch (error) {
       logger.error('Failed to save classification history:', error);
+      return '';
+    }
+  },
+
+  /**
+   * Updates non-identity fields on an existing history entry, matched by id.
+   * Silently no-ops if the entry or storage read fails.
+   */
+  async update(id: string, fields: HistoryUpdate): Promise<void> {
+    try {
+      const entries = await readAllEntries();
+      const idx = entries.findIndex((e) => e.id === id);
+      if (idx === -1) {
+        logger.warn(`History entry #${id} not found for update.`);
+        return;
+      }
+      entries[idx] = { ...entries[idx], ...fields };
+      await writeAllEntries(entries);
+      logger.info(`History entry updated (#${id})`);
+    } catch (error) {
+      logger.error('Failed to update classification history:', error);
     }
   },
 

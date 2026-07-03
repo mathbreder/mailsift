@@ -191,6 +191,10 @@ export class ClassifySelectedEmailUseCase {
 
   /**
    * Sends the email to Ollama and validates the response.
+   *
+   * Creates a pending history entry with the prompt BEFORE calling Ollama,
+   * so the prompt is visible in the history immediately. The entry is later
+   * updated with the response by `saveHistory()`.
    */
   private async classifyWithOllama(
     email: EmailMessage
@@ -205,13 +209,24 @@ export class ClassifySelectedEmailUseCase {
       email.textBody
     );
 
+    // Create pending entry with prompt BEFORE the API call
+    const raw: RawAiExchange = { prompt, response: '' };
+    const historyId = await historyRepo.add({
+      model: this.model,
+      emailSubject: email.subject,
+      emailFrom: email.sender,
+      success: false,
+      raw,
+    });
+    if (historyId) {
+      raw.historyId = historyId;
+    }
+
     // Call Ollama
     const ollamaResult = await this.ollamaClient.chat({
       model: this.model,
       prompt,
     });
-
-    const raw: RawAiExchange = { prompt, response: '' };
 
     if (!ollamaResult.success) {
       raw.response = ollamaResult.error.message;
@@ -350,9 +365,14 @@ export class ClassifySelectedEmailUseCase {
 
   /**
    * Saves a history entry to local storage.
+   *
+   * If `input.raw.historyId` is set (from a pending entry created by
+   * `classifyWithOllama`), the existing entry is updated rather than
+   * creating a duplicate — preserving the prompt that was saved before
+   * the API call.
    */
   private async saveHistory(input: SaveHistoryInput): Promise<void> {
-    await historyRepo.add({
+    const data = {
       model: this.model,
       emailSubject: input.email.subject,
       emailFrom: input.email.sender,
@@ -364,6 +384,12 @@ export class ClassifySelectedEmailUseCase {
       suggestedAction: input.classification?.suggested_action,
       risk: input.classification?.risk,
       raw: input.raw,
-    });
+    };
+
+    if (input.raw?.historyId) {
+      await historyRepo.update(input.raw.historyId, data);
+    } else {
+      await historyRepo.add(data);
+    }
   }
 }
