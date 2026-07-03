@@ -89,10 +89,10 @@ declare namespace BrowserNS {
       messageId: number,
       properties: { tags?: string[] }
     ): Promise<MessageHeader>;
-    listTags(): Promise<MailTag[]>;
   }
 
   interface Tags {
+    list(): Promise<MailTag[]>;
     create(
       key: string,
       title: string,

@@ -146,7 +146,7 @@ export class ThunderbirdTagService {
    * Checks if tags exist and creates them if needed.
    */
   private async ensureTagsExist(tagKeys: string[]): Promise<void> {
-    const existingTags = await browser.messages.listTags();
+    const existingTags = await browser.tags.list();
     const existingKeys = new Set(existingTags.map((t) => t.key));
 
     for (const key of tagKeys) {
