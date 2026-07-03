@@ -274,15 +274,27 @@ Some smaller models may struggle with the exact JSON format. Try:
 - **Toolbar button**: uses `browser_action` (not `message_display_action`)
 - **Temporary add-on**: needs reloading after Thunderbird restart (unless signed)
 
-## Recommended next steps
+## Roadmap
 
-1. **Settings UI**: allow choosing model, temperature, and language
-2. **Batch classification**: classify multiple emails at once
-3. **Automatic actions**: archive/move email based on classification (with confirmation)
-4. **Custom rules**: let users define their own categories
-5. **Classification cache**: avoid re-classifying already processed emails
-6. **Statistics**: classification dashboard
-7. **Fallback model**: automatic fallback if the default model is unavailable
+### Already implemented
+
+- ✅ **Read full message via `messages.getFull`** — extracts complete email content including multipart MIME structure
+- ✅ **HTML→text conversion** — strips tags, scripts, and styles before sending to the AI
+- ✅ **Preserve existing tags** — tags are added without removing or altering existing ones; no email moving or deleting
+
+### Next steps (planned)
+
+1. **Auto-classify on new mail** — use `messages.onNewMailReceived` to automatically classify emails as they arrive, with configurable opt-in per folder
+2. **Multi-provider support** — abstract the AI provider behind a common interface, supporting Ollama, OpenAI, Google Gemini, Anthropic Claude, Mistral, and DeepSeek
+3. **Customizable tags** — let users configure tag names, colors, and which categories map to which tags via a settings UI
+4. **Settings UI** — a preferences page to choose model, provider, temperature, language, and auto-classify behavior
+5. **Runtime permissions** — use `messenger.permissions.request` to request optional permissions (e.g., accountsRead) only when needed, instead of at install time
+6. **Batch classification** — classify multiple selected emails at once
+7. **Custom rules** — let users define their own classification categories and override AI suggestions
+8. **Classification cache** — avoid re-classifying already processed emails by storing result hashes
+9. **Automatic actions** — optional archive, move, or flag based on classification (with user confirmation)
+10. **Statistics** — classification dashboard with category distribution and trends
+11. **Fallback model** — automatic fallback if the default model is unavailable
 
 ## License
 
