@@ -5,7 +5,11 @@
   "description": "Classify your emails with local AI via Ollama",
   "type": "module",
   "scripts": {
-    "build": "vite build && vite build --config vite.popup.config.ts",
+    "build": "tsx scripts/build-standard.ts",
+    "build:standard": "tsx scripts/build-standard.ts",
+    "build:integrated": "tsx scripts/build-integrated.ts",
+    "package:standard": "tsx scripts/package-standard.ts",
+    "package:integrated": "tsx scripts/package-integrated.ts",
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",

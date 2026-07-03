@@ -1,6 +1,14 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'fs';
+import { fileURLToPath } from 'url';
+
+// scripts/build-standard.ts and scripts/build-integrated.ts (Task 12) import
+// this config object directly via tsx rather than going through Vite's own
+// CLI config loader, which normally shims __dirname/__filename for CJS
+// compat. Under plain ESM (this repo's package.json has "type": "module"),
+// tsx does NOT provide __dirname, so it must be derived from import.meta.url.
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   build: {
