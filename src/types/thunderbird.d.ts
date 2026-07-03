@@ -107,7 +107,8 @@ declare namespace BrowserNS {
     ): Promise<string>;
   }
 
-  interface BrowserAction {
+  /** Manifest V3: `action` replaces the MV2 `browserAction` namespace */
+  interface Action {
     onClicked: ChromeEvent;
   }
 
@@ -146,7 +147,7 @@ declare namespace BrowserNS {
 
   // ── Menus API ────────────────────────────────────────────
   type ContextType =
-    | 'browser_action'
+    | 'action'
     | 'message_list'
     | 'tab'
     | 'all';
@@ -209,7 +210,7 @@ declare namespace BrowserNS {
     messages: Messages;
     tags: Tags;
     notifications: Notifications;
-    browserAction: BrowserAction;
+    action: Action;
     runtime: Runtime;
     storage: Storage;
     menus: Menus;
