@@ -41,7 +41,7 @@ function initialize(): void {
   useCase = new ClassifySelectedEmailUseCase();
 
   // Register toolbar button handler
-  browser.browserAction.onClicked.addListener(handleToolbarClick);
+  browser.action.onClicked.addListener(handleToolbarClick);
 
   // Register context menu items
   browser.menus.create({
@@ -54,7 +54,7 @@ function initialize(): void {
   browser.menus.create({
     id: 'view-history',
     title: 'Ver histórico de classificações',
-    contexts: ['browser_action'],
+    contexts: ['action'],
   });
 
   browser.menus.onClicked.addListener(handleMenuClick);
