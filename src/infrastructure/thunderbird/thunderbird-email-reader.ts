@@ -47,8 +47,32 @@ export class ThunderbirdEmailReader {
       // Get full message content
       const full = await browser.messages.getFull(header.id);
 
+      // Debug: log what we got back
+      logger.info(
+        `Full message contentType=${full.contentType} ` +
+        `body.length=${(full.body ?? '').length} ` +
+        `parts=${full.parts?.length ?? 0} ` +
+        `partName=${full.partName ?? '(none)'}`
+      );
+      if (full.parts && full.parts.length > 0) {
+        for (let i = 0; i < full.parts.length; i++) {
+          const p = full.parts[i] as any;
+          logger.info(
+            `  Part[${i}]: contentType=${p.contentType} ` +
+            `body.length=${(p.body ?? '').length} ` +
+            `parts=${p.parts?.length ?? 0}`
+          );
+        }
+      }
+
       // Extract text body
       const textBody = this.extractTextBody(full);
+
+      logger.info(
+        `Extracted body length=${textBody.length}, ` +
+        `first 80 chars: "${textBody.slice(0, 80).replace(/\n/g, '\\n')}"`
+      );
+
       const truncatedBody = truncateBody(textBody);
 
       if (!truncatedBody || truncatedBody.trim().length === 0) {
@@ -74,52 +98,39 @@ export class ThunderbirdEmailReader {
   /**
    * Extracts the text body from a MessagePart recursively.
    *
-   * Prefers text/plain. Falls back to converting text/html
-   * to plain text (strip tags).
+   * Prefers text/plain at any depth. Falls back to converting
+   * text/html to plain text (strip tags).
    */
-  private extractTextBody(part: {
-    contentType: string;
-    body?: string;
-    parts?: unknown[];
-  }): string {
-    // If this part has a body directly
-    if (part.body) {
-      const ct = part.contentType?.toLowerCase() || '';
-
-      if (ct.startsWith('text/plain')) {
-        return part.body;
-      }
-
-      if (ct.startsWith('text/html')) {
-        return this.htmlToPlainText(part.body);
-      }
-
-      // Other types (attachments, etc.) — ignore
-      return '';
+  private extractTextBody(part: BrowserNS.MessagePart): string {
+    const plain = this.findBodyByType(part, 'text/plain');
+    if (plain) {
+      return plain;
     }
 
-    // Search recursively in sub-parts
-    if (part.parts && part.parts.length > 0) {
-      let plainText = '';
-      let htmlText = '';
+    const html = this.findBodyByType(part, 'text/html');
+    return html ? this.htmlToPlainText(html) : '';
+  }
 
-      for (const subPart of part.parts as Array<{
-        contentType: string;
-        body?: string;
-        parts?: unknown[];
-      }>) {
-        const text = this.extractTextBody(subPart);
+  /**
+   * Depth-first search for the first part whose contentType matches,
+   * descending into multipart containers (multipart/alternative,
+   * multipart/mixed, message/rfc822, ...) at any nesting level.
+   */
+  private findBodyByType(
+    part: BrowserNS.MessagePart,
+    contentType: string
+  ): string {
+    const ct = part.contentType?.toLowerCase() || '';
 
-        const ct = subPart.contentType?.toLowerCase() || '';
-        if (ct.startsWith('text/plain') && text) {
-          plainText = text;
-        } else if (ct.startsWith('text/html') && text && !plainText) {
-          htmlText = text;
-        }
+    if (ct.startsWith(contentType) && part.body) {
+      return part.body;
+    }
+
+    for (const subPart of part.parts ?? []) {
+      const found = this.findBodyByType(subPart, contentType);
+      if (found) {
+        return found;
       }
-
-      // Prefer plain text
-      return plainText || htmlText;
     }
 
     return '';

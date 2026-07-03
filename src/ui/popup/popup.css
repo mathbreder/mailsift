@@ -7,6 +7,12 @@
   padding: 0;
 }
 
+/* Author display rules (e.g. .state { display: flex }) override the
+   UA [hidden] rule, so hidden must be re-enforced here. */
+[hidden] {
+  display: none !important;
+}
+
 :root {
   --bg: #1e1e2e;
   --surface: #2a2a3e;

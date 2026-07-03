@@ -1,5 +1,6 @@
 import type { EmailClassification } from '../../domain/email-classification.js';
 import type { InjectionSuspicion } from '../../domain/prompt-injection-detector.js';
+import { logger } from '../../shared/logger.js';
 
 /**
  * Thunderbird notification service.
@@ -31,6 +32,9 @@ export class ThunderbirdNotificationService {
       `📝 ${classification.summary}`,
     ];
 
+    // Also log to console
+    logger.info(`Classification result: ${messageParts.slice(0, 4).join(' | ')}`);
+
     // If there's a low-severity injection warning, add an alert
     if (injectionWarning && injectionWarning.patterns.length > 0) {
       messageParts.unshift(
@@ -52,9 +56,10 @@ export class ThunderbirdNotificationService {
   }
 
   /**
-   * Shows a friendly error notification.
+   * Shows a friendly error notification and logs to console.
    */
   async showError(error: Error): Promise<void> {
+    logger.error(`Classification error: ${error.message}`);
     await browser.notifications.create(undefined, {
       type: 'basic',
       title: '❌ Classification error',
