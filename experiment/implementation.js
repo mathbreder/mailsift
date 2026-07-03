@@ -1,4 +1,4 @@
-/* global ExtensionCommon, ChromeUtils */
+/* global ExtensionCommon, ChromeUtils, Components */
 
 /**
  * Privileged bridge to the local Ollama HTTP API.
@@ -11,6 +11,11 @@
  *   sizes, so the same "no email body in logs" rule as the rest
  *   of the add-on holds here too.
  */
+
+// The Experiment API's privileged sandbox does not expose web-platform
+// globals like `fetch`/`AbortController` by default — they must be
+// imported explicitly, unlike a normal window/worker global scope.
+Components.utils.importGlobalProperties(['fetch', 'AbortController']);
 
 const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 const REQUEST_TIMEOUT_MS = 30_000;
