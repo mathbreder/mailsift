@@ -204,6 +204,23 @@ declare namespace BrowserNS {
     ): Promise<Tab>;
   }
 
+  // ── ollamaBridge Experiment API (Integrated mode only) ────
+  interface OllamaBridgeChatRequest {
+    model: string;
+    prompt: string;
+  }
+
+  interface OllamaBridgeChatResult {
+    ok: boolean;
+    content?: string;
+    error?: { code: string; message: string };
+  }
+
+  interface OllamaBridge {
+    chat(request: OllamaBridgeChatRequest): Promise<OllamaBridgeChatResult>;
+    healthCheck(): Promise<{ reachable: boolean }>;
+  }
+
   /** Forma completa do objeto browser global */
   interface Browser {
     mailTabs: MailTabs;
@@ -215,6 +232,8 @@ declare namespace BrowserNS {
     storage: Storage;
     menus: Menus;
     tabs: Tabs;
+    /** Only present in the Integrated build (registers experiment_apis). */
+    ollamaBridge?: OllamaBridge;
   }
 }
 
