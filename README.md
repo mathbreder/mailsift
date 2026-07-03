@@ -15,6 +15,37 @@ Classify your emails with local AI via **Ollama**, without sending data to exter
 - 📋 Notification with summary: categories, priority, risk, and suggested action
 - 🛡️ No data leaves your computer
 
+## Escolha seu modo
+
+Este add-on é distribuído em dois builds separados, a partir do mesmo código-base. Escolha um:
+
+| | **Standard** | **Integrated** |
+|---|---|---|
+| Permissão exibida na instalação | Permissões normais (leitura/tags de e-mail, notificações, armazenamento) | **Acesso completo e irrestrito ao Thunderbird e ao computador** |
+| Configuração extra necessária | Sim — `OLLAMA_ORIGINS` (uma vez) | Não |
+| Como fala com o Ollama | `fetch` direto do WebExtension | Thunderbird Experiment API (`ollamaBridge`), roda no processo privilegiado |
+| Recomendado para | Quem prefere permissões menores e aceita configurar o Ollama uma vez | Quem aceita a permissão forte em troca de instalação mais simples |
+| Pacote | `thunderbird-ollama-organizer-standard.xpi` | `thunderbird-ollama-organizer-integrated.xpi` |
+
+### Configurar o Standard Mode no Windows
+
+O Ollama rejeita por padrão requisições vindas de `moz-extension://`. Configure a variável de ambiente uma única vez:
+
+```powershell
+setx OLLAMA_ORIGINS "moz-extension://*,chrome-extension://*,safari-web-extension://*"
+```
+
+Depois:
+
+1. Feche o Ollama pelo ícone da bandeja do sistema.
+2. Abra o Ollama novamente (para que ele releia a variável de ambiente).
+3. Recarregue o add-on no Thunderbird (`Ferramentas → Depurar complementos` → remover e carregar novamente).
+4. Teste a classificação de um e-mail.
+
+### Integrated Mode
+
+Não precisa de nenhuma configuração de `OLLAMA_ORIGINS`. Basta instalar o add-on e ter o Ollama rodando localmente (`ollama serve`). Em compensação, o Thunderbird exibirá o aviso de **acesso completo e irrestrito ao Thunderbird e ao computador** durante a instalação — isso é esperado, é como o Thunderbird sinaliza o uso de uma Experiment API.
+
 ## Prerequisites
 
 - **Thunderbird** 115 or higher
@@ -32,11 +63,23 @@ pnpm install
 
 ### 2. Build
 
+Choose a mode (see "Escolha seu modo" above):
+
 ```bash
-pnpm build
+pnpm build:standard
+# or
+pnpm build:integrated
 ```
 
-The `dist/` directory will contain the files ready for Thunderbird.
+The `dist/` directory will contain the files ready for Thunderbird. To produce an installable `.xpi` instead of loading a temporary add-on:
+
+```bash
+pnpm package:standard
+# or
+pnpm package:integrated
+```
+
+This creates `dist/packages/thunderbird-ollama-organizer-standard.xpi` or `dist/packages/thunderbird-ollama-organizer-integrated.xpi`.
 
 ### 3. Load in Thunderbird
 
