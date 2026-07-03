@@ -1,14 +1,14 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "Thunderbird Ollama Organizer",
   "version": "0.1.0",
   "description": "Classify your emails with local AI via Ollama",
   "author": "Thunderbird AI",
   "homepage_url": "https://github.com/thunderbird-ai/thunderbird-ollama-organizer",
-  "applications": {
+  "browser_specific_settings": {
     "gecko": {
       "id": "thunderbird-ollama-organizer@thunderbird-ai.github.io",
-      "strict_min_version": "115.0"
+      "strict_min_version": "128.0"
     }
   },
   "permissions": [
@@ -21,7 +21,8 @@
     "storage",
     "menus"
   ],
-  "browser_action": {
+  "host_permissions": ["http://localhost:11434/*"],
+  "action": {
     "default_title": "Classify with Ollama",
     "default_icon": "icons/icon-32.svg"
   },
