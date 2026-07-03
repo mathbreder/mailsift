@@ -56,6 +56,11 @@ export default defineConfig({
         // Copy popup HTML + CSS (built separately)
         copyFileSync(resolve(srcDir, 'ui', 'popup', 'popup.html'), resolve(dist, 'popup.html'));
         copyFileSync(resolve(srcDir, 'ui', 'popup', 'popup.css'), resolve(dist, 'popup.css'));
+
+        // Copy background.html (persistent background page — event pages with
+        // "scripts" can be unloaded during long-running Ollama requests,
+        // destroying the Experiment API IPC conduit).
+        copyFileSync(resolve(srcDir, 'addon', 'background.html'), resolve(dist, 'background.html'));
       },
     },
   ],
