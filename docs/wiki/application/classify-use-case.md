@@ -1,0 +1,89 @@
+# ClassifySelectedEmailUseCase
+
+> The main use case orchestrating the full email classification flow.
+
+**File:** `src/application/classify-selected-email.use-case.ts`
+
+---
+
+## Purpose
+
+Coordinates the end-to-end classification pipeline: read email → detect injection → classify with AI → validate response → apply tags → notify → save history.
+
+## Flow
+
+```
+execute()
+  ├─ 1. emailReader.getSelectedEmail()
+  ├─ 2. detectPromptInjection(subject, body)
+  │     └─ if detected → block + saveHistory + notify → return
+  ├─ 3. classifyWithOllama(email)
+  │     ├─ buildClassificationPrompt(...)
+  │     ├─ ollamaClient.chat(prompt)
+  │     └─ parseClassification(rawResponse)
+  │           └─ if invalid → fail + saveHistory + notify → return
+  ├─ 4. tagService.applyClassificationTags(id, classification)
+  │     └─ if fails → saveHistory + notify → return
+  ├─ 5. saveHistory(success)
+  └─ 6. notificationService.showClassificationResult(...)
+```
+
+## Architecture
+
+### Constructor dependencies
+
+| Dependency | Class | File |
+|-----------|-------|------|
+| `emailReader` | `ThunderbirdEmailReader` | `infrastructure/thunderbird/` |
+| `tagService` | `ThunderbirdTagService` | `infrastructure/thunderbird/` |
+| `notificationService` | `ThunderbirdNotificationService` | `infrastructure/thunderbird/` |
+| `ollamaClient` | `OllamaClient` | `infrastructure/ollama/` |
+
+### Model
+
+```typescript
+private readonly model: string = 'qwen3.5:9b';
+```
+
+Currently hardcoded. Must be kept in sync with the `DEFAULT_MODEL` constant in [OllamaClient](../infrastructure/ollama-client.md).
+
+## Key methods
+
+### `execute(): Promise<void>`
+
+The main entry point. Handles all error cases with appropriate notifications and history entries. Never throws — all errors are caught and displayed to the user.
+
+### `classifyWithOllama(email): Promise<ClassifyResult>`
+
+Internal method that:
+
+1. Builds the safe prompt via [buildClassificationPrompt](../infrastructure/classification-prompt.md)
+2. Sends it via [OllamaClient.chat()](../infrastructure/ollama-client.md)
+3. Parses and validates the response via `parseClassification()`
+
+### `parseClassification(raw: string): Result<EmailClassification>`
+
+Validates the AI response against:
+
+- JSON validity
+- Field presence and types
+- [AllowedCategories](../domain/allowed-categories.md) whitelists
+
+Returns a `Result` — if invalid, returns a failure with a user-friendly message in `OllamaInvalidResponseError`.
+
+### `saveHistory(input)`
+
+Persists the classification result (success or failure) via [historyRepo](../infrastructure/ollama-history.md). Includes the raw prompt/response exchange for transparency.
+
+## Error handling
+
+- No partial tags are ever applied
+- Every error path shows a notification
+- Failed attempts are saved to history for review
+- Unexpected errors (bugs) are caught by the outer try/catch
+
+## Relationships
+
+- **Domain:** [EmailMessage](../domain/email-message.md), [EmailClassification](../domain/email-classification.md), [AllowedCategories](../domain/allowed-categories.md), [PromptInjectionDetector](../domain/prompt-injection-detector.md)
+- **Infrastructure:** [ThunderbirdEmailReader](../infrastructure/email-reader.md), [ThunderbirdTagService](../infrastructure/tag-service.md), [ThunderbirdNotificationService](../infrastructure/notification-service.md), [OllamaClient](../infrastructure/ollama-client.md), [OllamaHistory](../infrastructure/ollama-history.md), [ClassificationPrompt](../infrastructure/classification-prompt.md)
+- **Triggered by:** [Background script](../extension/background.md)

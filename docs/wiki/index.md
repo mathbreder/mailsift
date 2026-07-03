@@ -1,0 +1,53 @@
+# Thunderbird Ollama Organizer — Wiki
+
+> Classify your emails with local AI via **Ollama**, without sending data to external services.
+
+---
+
+## Navigation
+
+### Overview
+
+- [Architecture](architecture.md) — Clean Architecture layers and principles
+- [Classification Flow](classification-flow.md) — end-to-end step-by-step flow
+- [Security Overview](security-overview.md) — security concerns, privacy, and protection
+
+### Domain Layer
+
+- [EmailMessage](domain/email-message.md) — email entity
+- [EmailClassification](domain/email-classification.md) — classification result
+- [AllowedCategories](domain/allowed-categories.md) — allowed values for validation
+- [PromptInjectionDetector](domain/prompt-injection-detector.md) — injection detection
+
+### Application Layer
+
+- [ClassifySelectedEmailUseCase](application/classify-use-case.md) — the main use case
+
+### Infrastructure Layer
+
+- [OllamaClient](infrastructure/ollama-client.md) — Ollama HTTP communication
+- [OllamaHistory](infrastructure/ollama-history.md) — classification history
+- [ClassificationPrompt](infrastructure/classification-prompt.md) — safe prompt engineering
+- [ThunderbirdEmailReader](infrastructure/email-reader.md) — email reading
+- [ThunderbirdTagService](infrastructure/tag-service.md) — tag management
+- [ThunderbirdNotificationService](infrastructure/notification-service.md) — notifications
+
+### User Interface
+
+- [History Popup](ui/popup.md) — classification history viewer
+
+### Extension
+
+- [Manifest & Permissions](extension/manifest.md) — manifest.json configuration
+- [Background Script](extension/background.md) — extension entry point
+- [Build System](extension/build-system.md) — Vite build pipeline
+
+---
+
+## Design Principles
+
+1. **Privacy first** — no data leaves the user's machine
+2. **Layered independence** — business logic does not depend on Thunderbird API
+3. **Rigorous validation** — every AI response is validated before being applied
+4. **Untrusted content handling** — emails are treated as data, not instructions
+5. **Separation of concerns** — each file has a single, clear responsibility
