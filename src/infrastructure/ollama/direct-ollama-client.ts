@@ -16,8 +16,8 @@ import type {
  */
 const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
-/** Timeout for the Ollama request (30 seconds). */
-const REQUEST_TIMEOUT = 30_000;
+/** Timeout for the Ollama request (5 minutes, matching the Integrated transport). */
+const REQUEST_TIMEOUT = 300_000;
 
 /** Expected response shape from the Ollama chat API. */
 interface OllamaChatResponse {
@@ -100,7 +100,7 @@ export class DirectOllamaClient implements OllamaClient {
       if (error instanceof Error) {
         // fetch() cannot distinguish "server offline" from "CORS block" —
         // both throw a generic TypeError. See OllamaCorsOrOfflineError.
-        if (error instanceof TypeError && error.message.includes('fetch')) {
+        if (error instanceof TypeError) {
           return fail(new OllamaCorsOrOfflineError());
         }
 

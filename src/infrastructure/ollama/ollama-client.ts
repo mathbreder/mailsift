@@ -4,7 +4,7 @@ import { Result } from '../../shared/result.js';
  * Default model used for classification.
  * Can be changed in future versions via settings.
  */
-export const DEFAULT_MODEL = 'qwen3.5:9b';
+export const DEFAULT_MODEL = 'qwen3:8b';
 
 /**
  * Request payload shared by both Ollama transports
