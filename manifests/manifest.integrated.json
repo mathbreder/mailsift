@@ -1,27 +1,24 @@
 {
   "manifest_version": 3,
-  "name": "Thunderbird Ollama Organizer",
+  "name": "Thunderbird Ollama Organizer Integrated",
   "version": "0.1.0",
-  "description": "Classify your emails with local AI via Ollama",
+  "description": "Classify your emails with local AI via Ollama (Integrated mode — simpler install, uses a Thunderbird Experiment API, no OLLAMA_ORIGINS needed).",
   "author": "Thunderbird AI",
   "homepage_url": "https://github.com/thunderbird-ai/thunderbird-ollama-organizer",
   "browser_specific_settings": {
     "gecko": {
-      "id": "thunderbird-ollama-organizer@thunderbird-ai.github.io",
+      "id": "thunderbird-ollama-organizer-integrated@thunderbird-ai.github.io",
       "strict_min_version": "128.0"
     }
   },
   "permissions": [
-    "accountsRead",
     "messagesRead",
     "messagesUpdate",
     "messagesTags",
-    "messagesTagsList",
-    "notifications",
     "storage",
+    "notifications",
     "menus"
   ],
-  "host_permissions": ["http://localhost:11434/*"],
   "action": {
     "default_title": "Classify with Ollama",
     "default_icon": "icons/icon-32.svg"
@@ -33,5 +30,15 @@
     "16": "icons/icon-16.svg",
     "32": "icons/icon-32.svg",
     "64": "icons/icon-64.svg"
+  },
+  "experiment_apis": {
+    "ollamaBridge": {
+      "schema": "experiment/schema.json",
+      "parent": {
+        "scopes": ["addon_parent"],
+        "paths": [["ollamaBridge"]],
+        "script": "experiment/implementation.js"
+      }
+    }
   }
 }

@@ -5,10 +5,13 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'fs';
 export default defineConfig({
   build: {
     outDir: resolve(__dirname, 'dist'),
-    emptyOutDir: true,
+    // false, not true: dist/packages/*.xpi must survive when the OTHER
+    // mode is built next (build:standard then build:integrated must
+    // leave both .xpi files in place — see Task 12).
+    emptyOutDir: false,
     minify: false,
     rollupOptions: {
-      input: resolve(__dirname, 'src/background/background.ts'),
+      input: resolve(__dirname, 'src/addon/background.ts'),
       output: {
         entryFileNames: 'background.js',
         format: 'iife',
@@ -25,8 +28,9 @@ export default defineConfig({
 
         mkdirSync(dist, { recursive: true });
 
-        // Copy manifest.json
-        copyFileSync(resolve(__dirname, 'manifest.json'), resolve(dist, 'manifest.json'));
+        // NOTE: manifest.json is intentionally NOT copied here.
+        // scripts/build-standard.ts and scripts/build-integrated.ts
+        // each copy their own manifests/*.json after calling `build()`.
 
         // Copy icons
         const iconsDir = resolve(__dirname, 'icons');
