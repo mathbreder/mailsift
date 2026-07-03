@@ -21,7 +21,9 @@ import {
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
-import { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
+import type { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
+import { DEFAULT_MODEL } from '../infrastructure/ollama/ollama-client.js';
+import { createOllamaClient } from '../infrastructure/ollama/ollama-client-factory.js';
 import { buildClassificationPrompt } from '../infrastructure/prompts/classify-email.prompt.js';
 import { historyRepo, type RawAiExchange } from '../infrastructure/ollama/ollama-history.js';
 
@@ -74,8 +76,8 @@ export class ClassifySelectedEmailUseCase {
     this.emailReader = new ThunderbirdEmailReader();
     this.tagService = new ThunderbirdTagService();
     this.notificationService = new ThunderbirdNotificationService();
-    this.ollamaClient = new OllamaClient();
-    this.model = 'qwen3.5:9b'; // keep in sync with DEFAULT_MODEL
+    this.ollamaClient = createOllamaClient();
+    this.model = DEFAULT_MODEL;
   }
 
   /**
@@ -105,12 +107,19 @@ export class ClassifySelectedEmailUseCase {
         logger.warn(
           `Prompt injection detected in email #${email.id}. Patterns: ${injectionCheck.patterns.join(', ')}`
         );
-        await this.notificationService.showError(
-          new PromptInjectionDetectedError(
-            [...injectionCheck.patterns],
-            injectionCheck.severity
-          )
+        const injectionError = new PromptInjectionDetectedError(
+          [...injectionCheck.patterns],
+          injectionCheck.severity
         );
+
+        await this.saveHistory({
+          email,
+          injectionCheck,
+          success: false,
+          error: injectionError.message,
+        });
+
+        await this.notificationService.showError(injectionError);
         return;
       }
 
@@ -140,6 +149,15 @@ export class ClassifySelectedEmailUseCase {
       );
 
       if (!tagResult.success) {
+        await this.saveHistory({
+          email,
+          injectionCheck,
+          success: false,
+          error: tagResult.error.message,
+          classification,
+          raw,
+        });
+
         await this.notificationService.showError(tagResult.error);
         return;
       }
@@ -188,7 +206,10 @@ export class ClassifySelectedEmailUseCase {
     );
 
     // Call Ollama
-    const ollamaResult = await this.ollamaClient.chat(prompt);
+    const ollamaResult = await this.ollamaClient.chat({
+      model: this.model,
+      prompt,
+    });
 
     const raw: RawAiExchange = { prompt, response: '' };
 
@@ -328,10 +349,10 @@ export class ClassifySelectedEmailUseCase {
   // ── History logging ─────────────────────────────────────────────
 
   /**
-   * Saves a history entry to local storage (fire-and-forget).
+   * Saves a history entry to local storage.
    */
   private async saveHistory(input: SaveHistoryInput): Promise<void> {
-    historyRepo.add({
+    await historyRepo.add({
       model: this.model,
       emailSubject: input.email.subject,
       emailFrom: input.email.sender,
