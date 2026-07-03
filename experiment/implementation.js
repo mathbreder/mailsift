@@ -13,12 +13,20 @@
  */
 
 // The Experiment API's privileged sandbox does not expose web-platform
-// globals like `fetch`/`AbortController` by default — they must be
-// imported explicitly, unlike a normal window/worker global scope.
+// globals like `fetch`/`AbortController`/`setTimeout`/`clearTimeout`
+// by default — they must be imported explicitly, unlike a normal
+// window/worker global scope.
 Components.utils.importGlobalProperties(['fetch', 'AbortController']);
 
+// Timer globals need the system ES module import rather than
+// importGlobalProperties, which does not support setTimeout/clearTimeout.
+// Thunderbird 128+ ships Timer.sys.mjs for this purpose.
+const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
+  'resource://gre/modules/Timer.sys.mjs'
+);
+
 const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 300_000;
 
 function structuredError(code, message) {
   return { ok: false, error: { code, message } };
