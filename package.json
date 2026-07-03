@@ -10,6 +10,8 @@
     "build:integrated": "tsx scripts/build-integrated.ts",
     "package:standard": "tsx scripts/package-standard.ts",
     "package:integrated": "tsx scripts/package-integrated.ts",
+    "build+package:standard": "pnpm build:standard && pnpm package:standard",
+    "build+package:integrated": "pnpm build:integrated && pnpm package:integrated",
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
