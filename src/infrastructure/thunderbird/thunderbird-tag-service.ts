@@ -146,7 +146,7 @@ export class ThunderbirdTagService {
    * Checks if tags exist and creates them if needed.
    */
   private async ensureTagsExist(tagKeys: string[]): Promise<void> {
-    const existingTags = await browser.tags.list();
+    const existingTags = await browser.messages.tags.list();
     const existingKeys = new Set(existingTags.map((t) => t.key));
 
     for (const key of tagKeys) {
@@ -154,7 +154,7 @@ export class ThunderbirdTagService {
         const def = AI_TAG_DEFINITIONS[key];
         if (def) {
           try {
-            await browser.tags.create(key, def.title, def.color);
+            await browser.messages.tags.create(key, def.title, def.color);
             logger.info(`Tag created: ${key} — "${def.title}"`);
           } catch (createError) {
             // May fail if another process concurrently created the tag

@@ -89,6 +89,8 @@ declare namespace BrowserNS {
       messageId: number,
       properties: { tags?: string[] }
     ): Promise<MessageHeader>;
+    /** Tag management (MV3 — moved from top-level `browser.tags`). */
+    tags: Tags;
   }
 
   interface Tags {
@@ -225,7 +227,6 @@ declare namespace BrowserNS {
   interface Browser {
     mailTabs: MailTabs;
     messages: Messages;
-    tags: Tags;
     notifications: Notifications;
     action: Action;
     runtime: Runtime;
