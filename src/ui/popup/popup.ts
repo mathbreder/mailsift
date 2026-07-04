@@ -7,6 +7,7 @@
  */
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
+import { settingsRepo, getProviderDefaults, type AiSettings, type AiProvider } from '../../infrastructure/settings/settings.js';
 
 // ── DOM refs ────────────────────────────────────────────────
 
@@ -261,6 +262,248 @@ clearBtn.addEventListener('click', async function () {
 refreshBtn.addEventListener('click', loadHistory);
 retryBtn.addEventListener('click', loadHistory);
 
+// ── Tab system ──────────────────────────────────────────────
+
+const tabHistory = $('tabHistory');
+const tabSettings = $('tabSettings');
+const historySection = $('historySection');
+const settingsSection = $('settingsSection');
+
+function switchTab(tab: 'history' | 'settings'): void {
+  tabHistory.classList.toggle('tab-btn--active', tab === 'history');
+  tabSettings.classList.toggle('tab-btn--active', tab === 'settings');
+  historySection.classList.toggle('tab-content--active', tab === 'history');
+  settingsSection.classList.toggle('tab-content--active', tab === 'settings');
+}
+
+tabHistory.addEventListener('click', () => switchTab('history'));
+tabSettings.addEventListener('click', () => switchTab('settings'));
+
+// ── Settings ────────────────────────────────────────────────
+
+const providerEl = $('settingsProvider') as HTMLSelectElement;
+const baseUrlEl = $('settingsBaseUrl') as HTMLInputElement;
+const modelEl = $('settingsModel') as HTMLInputElement;
+const modelListEl = $('modelList') as HTMLDataListElement;
+const modelStatusEl = $('modelStatus');
+const apiKeyField = $('apiKeyField');
+const apiKeyEl = $('settingsApiKey') as HTMLInputElement;
+const toggleApiKeyBtn = $('toggleApiKey') as HTMLButtonElement;
+const timeoutEl = $('settingsTimeout') as HTMLInputElement;
+const transportField = $('transportField');
+const transportEl = $('settingsTransport') as HTMLSelectElement;
+const saveStatusEl = $('saveStatus');
+const testBtn = $('testConnectionBtn') as HTMLButtonElement;
+const testResultEl = $('testResult');
+
+let currentSettings: AiSettings | null = null;
+let saveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+function updateFieldVisibility(provider: AiProvider): void {
+  const needsApiKey = provider === 'openrouter' || provider === 'deepseek';
+  apiKeyField.hidden = !needsApiKey;
+  transportField.hidden = provider !== 'ollama';
+}
+
+async function fetchOllamaModels(baseUrl: string): Promise<void> {
+  modelStatusEl.textContent = 'Buscando modelos…';
+  modelListEl.innerHTML = '';
+  const normalizedUrl = baseUrl.replace(/\/+$/, '');
+  const url = `${normalizedUrl}/api/tags`;
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (!response.ok) {
+      modelStatusEl.textContent = 'Erro ao conectar ao Ollama';
+      return;
+    }
+    const data = await response.json() as { models?: Array<{ name: string; size?: number }> };
+    const models = data.models ?? [];
+    if (models.length === 0) {
+      modelStatusEl.textContent = 'Nenhum modelo encontrado';
+      return;
+    }
+    interface ModelInfo { name: string; params: number | null }
+    const parsed: ModelInfo[] = models.map(m => {
+      const match = m.name.match(/:(\d+(?:\.\d+)?)b/i);
+      const params = match ? parseFloat(match[1]) : null;
+      return { name: m.name, params };
+    });
+    parsed.sort((a, b) => {
+      if (a.params !== null && b.params !== null) return b.params - a.params;
+      if (a.params !== null) return -1;
+      if (b.params !== null) return 1;
+      return a.name.localeCompare(b.name);
+    });
+    for (const m of parsed) {
+      const opt = document.createElement('option');
+      opt.value = m.name;
+      modelListEl.appendChild(opt);
+    }
+    const best = parsed.find(m => m.params !== null && m.params <= 9);
+    if (best && !currentSettings?.model) {
+      modelEl.value = best.name;
+      triggerAutoSave();
+    }
+    modelStatusEl.textContent = `${models.length} modelo(s) disponível(is)`;
+  } catch {
+    modelStatusEl.textContent = 'Erro ao conectar ao Ollama';
+  }
+}
+
+function getFormValues(): AiSettings {
+  return {
+    provider: providerEl.value as AiProvider,
+    baseUrl: baseUrlEl.value.trim(),
+    model: modelEl.value.trim(),
+    apiKey: apiKeyEl.value.trim() || undefined,
+    timeout: parseInt(timeoutEl.value, 10) || 300,
+    transportMode: transportEl.value as 'standard' | 'integrated',
+  };
+}
+
+function applySettings(settings: AiSettings): void {
+  providerEl.value = settings.provider;
+  baseUrlEl.value = settings.baseUrl;
+  modelEl.value = settings.model;
+  apiKeyEl.value = settings.apiKey ?? '';
+  timeoutEl.value = String(settings.timeout);
+  transportEl.value = settings.transportMode;
+  updateFieldVisibility(settings.provider);
+  currentSettings = settings;
+  if (settings.provider === 'ollama') {
+    fetchOllamaModels(settings.baseUrl);
+  }
+}
+
+function showSaveStatus(type: 'success' | 'error', msg: string): void {
+  saveStatusEl.textContent = msg;
+  saveStatusEl.className = 'settings__status settings__status--' + type;
+}
+
+function triggerAutoSave(): void {
+  if (saveTimeoutId) clearTimeout(saveTimeoutId);
+  saveTimeoutId = setTimeout(async () => {
+    const values = getFormValues();
+    try {
+      await settingsRepo.save(values);
+      currentSettings = values;
+      showSaveStatus('success', 'Salvo ✓');
+    } catch {
+      showSaveStatus('error', 'Erro ao salvar ✗');
+    }
+  }, 500);
+}
+
+providerEl.addEventListener('change', () => {
+  const provider = providerEl.value as AiProvider;
+  const defaults = getProviderDefaults(provider);
+  baseUrlEl.value = defaults.baseUrl;
+  modelEl.value = '';
+  apiKeyEl.value = '';
+  updateFieldVisibility(provider);
+  triggerAutoSave();
+  if (provider === 'ollama') {
+    fetchOllamaModels(baseUrlEl.value);
+  }
+});
+
+baseUrlEl.addEventListener('input', () => {
+  triggerAutoSave();
+});
+
+modelEl.addEventListener('input', triggerAutoSave);
+apiKeyEl.addEventListener('input', triggerAutoSave);
+timeoutEl.addEventListener('input', triggerAutoSave);
+transportEl.addEventListener('change', triggerAutoSave);
+
+toggleApiKeyBtn.addEventListener('click', () => {
+  if (apiKeyEl.type === 'password') {
+    apiKeyEl.type = 'text';
+    toggleApiKeyBtn.textContent = '🙈';
+  } else {
+    apiKeyEl.type = 'password';
+    toggleApiKeyBtn.textContent = '👁️';
+  }
+});
+
+testBtn.addEventListener('click', async () => {
+  const settings = getFormValues();
+  testBtn.disabled = true;
+  testBtn.textContent = 'Testando…';
+  testResultEl.textContent = '';
+  testResultEl.className = 'settings__test-result';
+  try {
+    let reachable = false;
+    let detail = '';
+    if (settings.provider === 'ollama') {
+      const url = `${settings.baseUrl.replace(/\/+$/, '')}/api/tags`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), (settings.timeout || 300) * 1000);
+      const response = await fetch(url, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      reachable = response.ok;
+      if (response.ok) {
+        const data = await response.json() as { models?: unknown[] };
+        detail = `modelos: ${(data.models ?? []).length}`;
+      } else {
+        detail = `HTTP ${response.status}`;
+      }
+    } else {
+      const url = `${settings.baseUrl.replace(/\/+$/, '')}/v1/models`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), (settings.timeout || 300) * 1000);
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: settings.apiKey ? { 'Authorization': `Bearer ${settings.apiKey}` } : undefined,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      reachable = response.ok;
+      detail = reachable ? 'conexão OK' : `HTTP ${response.status}`;
+    }
+    if (reachable) {
+      testResultEl.textContent = `✓ Conexão OK (${detail})`;
+      testResultEl.className = 'settings__test-result settings__test-result--success';
+    } else {
+      testResultEl.textContent = `✗ ${detail}`;
+      testResultEl.className = 'settings__test-result settings__test-result--error';
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Erro desconhecido';
+    testResultEl.textContent = `✗ ${msg}`;
+    testResultEl.className = 'settings__test-result settings__test-result--error';
+  } finally {
+    testBtn.disabled = false;
+    testBtn.textContent = 'Testar conexão';
+  }
+});
+
+async function loadSettings(): Promise<void> {
+  try {
+    const settings = await settingsRepo.get();
+    applySettings(settings);
+    if (settings.provider !== 'ollama' && !settings.model) {
+      const defaults: Record<string, string> = {
+        openrouter: 'openai/gpt-4o-mini',
+        deepseek: 'deepseek-chat',
+      };
+      if (defaults[settings.provider]) {
+        modelEl.value = defaults[settings.provider];
+        triggerAutoSave();
+      }
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Erro ao carregar configurações';
+    showSaveStatus('error', msg);
+  }
+}
+
 // ── Init ────────────────────────────────────────────────────
 
-document.addEventListener('DOMContentLoaded', loadHistory);
+document.addEventListener('DOMContentLoaded', () => {
+  loadHistory();
+  loadSettings();
+});
