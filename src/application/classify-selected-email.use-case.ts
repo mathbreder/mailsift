@@ -192,9 +192,17 @@ export class ClassifySelectedEmailUseCase {
   /**
    * Sends the email to Ollama and validates the response.
    *
-   * Creates a pending history entry with the prompt BEFORE calling Ollama,
-   * so the prompt is visible in the history immediately. The entry is later
-   * updated with the response by `saveHistory()`.
+   * NOTE: The history entry is NOT saved before the bridge call because
+   * `browser.storage.local.set()` (used internally by `historyRepo.add()`)
+   * can trigger a Thunderbird event-page suspension check *before* the
+   * asynchronous `bridge.chat()` starts. When the bridge call eventually
+   * begins, the Conduits IPC channel may already have been destroyed,
+   * causing:
+   *
+   *   AbortError: Actor 'Conduits' destroyed before query 'RunListener'
+   *
+   * The history entry is created after the classification completes,
+   * in `saveHistory()`, which calls `historyRepo.add()` instead.
    */
   private async classifyWithOllama(
     email: EmailMessage
@@ -209,20 +217,10 @@ export class ClassifySelectedEmailUseCase {
       email.textBody
     );
 
-    // Create pending entry with prompt BEFORE the API call
+    // Call Ollama *before* any storage.local operation to avoid a race
+    // condition where the storage transaction triggers an event-page
+    // suspension check that closes the Experiment API IPC conduit.
     const raw: RawAiExchange = { prompt, response: '' };
-    const historyId = await historyRepo.add({
-      model: this.model,
-      emailSubject: email.subject,
-      emailFrom: email.sender,
-      success: false,
-      raw,
-    });
-    if (historyId) {
-      raw.historyId = historyId;
-    }
-
-    // Call Ollama
     const ollamaResult = await this.ollamaClient.chat({
       model: this.model,
       prompt,

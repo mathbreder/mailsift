@@ -35,6 +35,21 @@ type HistoryResponse =
 let useCase: ClassifySelectedEmailUseCase;
 
 /**
+ * Tracks whether a classification is in-flight so the
+ * `runtime.onSuspend` handler can prevent premature event-page
+ * suspension during long Ollama requests (e.g., initial model
+ * loading), which would destroy the Experiment API IPC conduit
+ * mid-request.
+ *
+ * Flag set synchronously before `useCase.execute()` so it is
+ * visible to onSuspend as soon as it fires.
+ */
+let isClassifying = false;
+
+/** Keepalive key written to storage.local during suspension attempts. */
+const KEEPALIVE_KEY = '_thunderbird_ai_keepalive';
+
+/**
  * Initializes the add-on when Thunderbird loads the background script.
  */
 function initialize(): void {
@@ -61,6 +76,21 @@ function initialize(): void {
 
   // Listen for messages from the popup
   browser.runtime.onMessage.addListener(handleMessage);
+
+  // Prevent event-page suspension during long-running classifications.
+  // When the page is about to be suspended while a classification is
+  // in-flight, start an async storage operation. Thunderbird detects
+  // this "more activity" and fires onSuspendCanceled, keeping the page
+  // alive until the classification completes.
+  browser.runtime.onSuspend.addListener(() => {
+    if (isClassifying) {
+      // Fire-and-forget — deliberately NOT awaited so the sync handler
+      // returns immediately while the async write begins, which is what
+      // Thunderbird recognises as "more activity."
+      // eslint-disable-next-line @typescript-eslint/no-floating-promises
+      browser.storage.local.set({ [KEEPALIVE_KEY]: Date.now() });
+    }
+  });
 
   logger.info('Thunderbird Ollama Organizer loaded. Button + context menu registered.');
 }
@@ -108,7 +138,12 @@ async function handleMessage(
  */
 async function handleToolbarClick(): Promise<void> {
   logger.info('"Classify with Ollama" button clicked.');
-  await useCase.execute();
+  isClassifying = true;
+  try {
+    await useCase.execute();
+  } finally {
+    isClassifying = false;
+  }
 }
 
 /**
@@ -121,7 +156,12 @@ async function handleMenuClick(
   switch (info.menuItemId) {
     case 'classify-email':
       logger.info('Context menu: classify email triggered.');
-      await useCase.execute();
+      isClassifying = true;
+      try {
+        await useCase.execute();
+      } finally {
+        isClassifying = false;
+      }
       break;
 
     case 'view-history':

@@ -32,9 +32,28 @@ function structuredError(code, message) {
   return { ok: false, error: { code, message } };
 }
 
-async function callOllamaChat(model, prompt) {
+/**
+ * Calls the Ollama chat API with dual-signal cancellation.
+ *
+ * @param {string} model
+ * @param {string} prompt
+ * @param {AbortSignal} [contextSignal] - Optional signal from the ExtensionAPI
+ *        context. When the Conduits IPC channel is destroyed (e.g., the
+ *        background event page is suspended), this signal fires so the fetch
+ *        is aborted cleanly instead of letting it complete and then failing
+ *        to deliver the response over a closed conduit:
+ *
+ *          AbortError: Actor 'Conduits' destroyed before query 'RunListener'
+ */
+async function callOllamaChat(model, prompt, contextSignal) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  // Forward context destruction to the per-request controller.
+  if (contextSignal) {
+    const onContextAbort = () => controller.abort();
+    contextSignal.addEventListener('abort', onContextAbort, { once: true });
+  }
 
   let response;
   try {
@@ -51,6 +70,12 @@ async function callOllamaChat(model, prompt) {
     });
   } catch (error) {
     if (error && error.name === 'AbortError') {
+      if (contextSignal && contextSignal.aborted) {
+        return structuredError(
+          'context_closed',
+          'The extension context was closed during the request (Conduits IPC channel destroyed).'
+        );
+      }
       return structuredError(
         'timeout',
         `Ollama did not respond within ${REQUEST_TIMEOUT_MS / 1000} seconds. The model might be loading for the first time.`
@@ -92,7 +117,27 @@ async function callOllamaChat(model, prompt) {
 }
 
 var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
-  getAPI(_context) {
+  getAPI(context) {
+    /**
+     * Track every in-flight AbortController so we can abort all pending
+     * fetch requests when the extension context is destroyed (event-page
+     * suspension, add-on reload, etc.). Without this, a fetch that
+     * completes *after* the Conduits IPC channel is torn down would try
+     * to send a response through a closed pipe and fail with:
+     *
+     *   AbortError: Actor 'Conduits' destroyed before query 'RunListener'
+     */
+    const activeControllers = new Set();
+
+    context.callOnClose({
+      close() {
+        for (const ctrl of activeControllers) {
+          ctrl.abort();
+        }
+        activeControllers.clear();
+      },
+    });
+
     return {
       ollamaBridge: {
         async chat(request) {
@@ -101,7 +146,17 @@ var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
           if (typeof model !== 'string' || typeof prompt !== 'string') {
             return structuredError('invalid_request', 'chat() requires { model: string, prompt: string }.');
           }
-          return callOllamaChat(model, prompt);
+
+          // Build an AbortController that will be aborted by callOnClose
+          // when the extension context is destroyed.
+          const controller = new AbortController();
+          activeControllers.add(controller);
+
+          try {
+            return await callOllamaChat(model, prompt, controller.signal);
+          } finally {
+            activeControllers.delete(controller);
+          }
         },
 
         async healthCheck() {

@@ -9,7 +9,7 @@ Classify your emails with local AI via **Ollama**, without sending data to exter
 ## Features
 
 - 🔘 **"Classify with Ollama"** button in the Thunderbird toolbar
-- 🤖 Local classification via Ollama (default model: `qwen3:8b`)
+- 🤖 Local classification via Ollama (default model: `qwen3.5:9b`)
 - 🏷️ Automatic tag application with `AI/` prefix (e.g., `AI/Work`, `AI/Urgent`)
 - 🔒 Emails treated as data — the AI **never** follows commands in the email body
 - 📋 Notification with summary: categories, priority, risk, and suggested action
@@ -50,7 +50,7 @@ Não precisa de nenhuma configuração de `OLLAMA_ORIGINS`. Basta instalar o add
 
 - **Thunderbird** 115 or higher
 - **Ollama** installed and running at `http://localhost:11434`
-- **AI model** downloaded in Ollama (default: `qwen3:8b`)
+- **AI model** downloaded in Ollama (default: `qwen3.5:9b`)
 - **pnpm** (package manager)
 
 ## Installation
@@ -102,7 +102,7 @@ The **"Classify with Ollama"** button will appear in the toolbar.
 
 2. Verify the default model is available:
    ```bash
-   ollama pull qwen3:8b
+   ollama pull qwen3.5:9b
    ```
 
 3. In Thunderbird, **select an email** in your inbox
@@ -299,18 +299,18 @@ All tags use the `AI/` prefix for easy identification:
 
 Install the model:
 ```bash
-ollama pull qwen3:8b
+ollama pull qwen3.5:9b
 ```
 
 ### "The AI returned an invalid response"
 
 Some smaller models may struggle with the exact JSON format. Try:
-- Using a larger model (e.g., `qwen3:8b` instead of `qwen3:4b`)
+- Using a larger model (e.g., `qwen3.5:9b` instead of `qwen3:4b`)
 - Checking if the model supports format instructions
 
 ## MVP limitations
 
-- **Fixed model**: uses `qwen3:8b` — to change, edit `DEFAULT_MODEL` in `src/infrastructure/ollama/ollama-client.ts`
+- **Fixed model**: uses `qwen3.5:9b` — to change, edit `DEFAULT_MODEL` in `src/infrastructure/ollama/ollama-client.ts`
 - **No settings UI**: changing the model requires editing the source code
 - **No history**: each classification is independent
 - **Tags are only added**: no automatic removal of previous tags
