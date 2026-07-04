@@ -17,7 +17,8 @@
     "messagesTags",
     "storage",
     "notifications",
-    "menus"
+    "menus",
+    "alarms"
   ],
   "action": {
     "default_title": "Classify with Ollama",

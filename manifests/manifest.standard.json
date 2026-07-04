@@ -17,7 +17,8 @@
     "messagesTags",
     "storage",
     "notifications",
-    "menus"
+    "menus",
+    "alarms"
   ],
   "host_permissions": [
     "http://localhost:11434/*",
