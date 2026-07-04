@@ -10,8 +10,8 @@
   <div id="app">
     <!-- Tab navigation -->
     <nav class="tab-nav">
-      <button class="tab-btn tab-btn--active" data-tab="history">Histórico</button>
-      <button class="tab-btn" data-tab="settings">Configurações</button>
+      <button id="tabHistory" class="tab-btn tab-btn--active" data-tab="history">Histórico</button>
+      <button id="tabSettings" class="tab-btn" data-tab="settings">Configurações</button>
     </nav>
 
     <!-- History section -->
@@ -83,6 +83,7 @@
           <option value="deepseek-r1:8b"></option>
           <option value="qwen2.5:7b"></option>
         </datalist>
+        <div id="modelStatus" class="settings__model-status"></div>
       </div>
 
       <div id="apiKeyField" class="field" hidden>
