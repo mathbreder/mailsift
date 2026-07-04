@@ -8,43 +8,108 @@
 </head>
 <body>
   <div id="app">
-    <!-- Header -->
-    <header class="header">
-      <h1 class="header__title">Histórico de Classificações</h1>
-      <div class="header__actions">
-        <span id="entryCount" class="header__count"></span>
-        <button id="clearBtn" class="btn btn--danger" title="Apagar todo o histórico">Apagar</button>
-        <button id="refreshBtn" class="btn btn--secondary" title="Atualizar">⟳</button>
+    <!-- Tab navigation -->
+    <nav class="tab-nav">
+      <button class="tab-btn tab-btn--active" data-tab="history">Histórico</button>
+      <button class="tab-btn" data-tab="settings">Configurações</button>
+    </nav>
+
+    <!-- History section -->
+    <div id="historySection" class="tab-content tab-content--active">
+      <!-- Header -->
+      <header class="header">
+        <h1 class="header__title">Histórico de Classificações</h1>
+        <div class="header__actions">
+          <span id="entryCount" class="header__count"></span>
+          <button id="clearBtn" class="btn btn--danger" title="Apagar todo o histórico">Apagar</button>
+          <button id="refreshBtn" class="btn btn--secondary" title="Atualizar">⟳</button>
+        </div>
+      </header>
+
+      <!-- Loading state -->
+      <div id="loadingState" class="state state--loading">
+        <p>Carregando histórico…</p>
       </div>
-    </header>
 
-    <!-- Loading state -->
-    <div id="loadingState" class="state state--loading">
-      <p>Carregando histórico…</p>
+      <!-- Empty state -->
+      <div id="emptyState" class="state state--empty" hidden>
+        <div class="state__icon">📭</div>
+        <p class="state__title">Nenhuma classificação encontrada</p>
+        <p class="state__desc">
+          Selecione um e-mail no Thunderbird e clique no botão
+          <strong>"Classify with Ollama"</strong> na barra de ferramentas.
+          Os resultados aparecerão aqui.
+        </p>
+      </div>
+
+      <!-- Error state -->
+      <div id="errorState" class="state state--error" hidden>
+        <div class="state__icon">⚠️</div>
+        <p class="state__title">Erro ao carregar histórico</p>
+        <p id="errorMessage" class="state__desc"></p>
+        <button id="retryBtn" class="btn btn--primary">Tentar novamente</button>
+      </div>
+
+      <!-- History list -->
+      <div id="historyList" class="history" hidden>
+        <!-- Entries rendered by popup.ts -->
+      </div>
     </div>
 
-    <!-- Empty state -->
-    <div id="emptyState" class="state state--empty" hidden>
-      <div class="state__icon">📭</div>
-      <p class="state__title">Nenhuma classificação encontrada</p>
-      <p class="state__desc">
-        Selecione um e-mail no Thunderbird e clique no botão
-        <strong>"Classify with Ollama"</strong> na barra de ferramentas.
-        Os resultados aparecerão aqui.
-      </p>
-    </div>
+    <!-- Settings section -->
+    <div id="settingsSection" class="tab-content settings">
+      <div class="field">
+        <label class="field__label" for="settingsProvider">Provedor</label>
+        <select id="settingsProvider" class="field__select">
+          <option value="ollama">Ollama</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </div>
 
-    <!-- Error state -->
-    <div id="errorState" class="state state--error" hidden>
-      <div class="state__icon">⚠️</div>
-      <p class="state__title">Erro ao carregar histórico</p>
-      <p id="errorMessage" class="state__desc"></p>
-      <button id="retryBtn" class="btn btn--primary">Tentar novamente</button>
-    </div>
+      <div class="field">
+        <label class="field__label" for="settingsBaseUrl">Endpoint (Base URL)</label>
+        <input type="url" id="settingsBaseUrl" class="field__input" placeholder="http://localhost:11434" />
+      </div>
 
-    <!-- History list -->
-    <div id="historyList" class="history" hidden>
-      <!-- Entries rendered by popup.ts -->
+      <div class="field">
+        <label class="field__label" for="settingsModel">Modelo</label>
+        <input id="settingsModel" class="field__input" list="modelList" placeholder="llama3.1:8b" />
+        <datalist id="modelList">
+          <option value="llama3.1:8b"></option>
+          <option value="llama3.2:3b"></option>
+          <option value="mistral:7b"></option>
+          <option value="gemma3:12b"></option>
+          <option value="deepseek-r1:8b"></option>
+          <option value="qwen2.5:7b"></option>
+        </datalist>
+      </div>
+
+      <div id="apiKeyField" class="field" hidden>
+        <label class="field__label" for="settingsApiKey">Chave API</label>
+        <div class="field__password">
+          <input type="password" id="settingsApiKey" class="field__input" placeholder="sk-…" />
+          <button type="button" id="toggleApiKey" class="field__toggle" title="Mostrar/ocultar chave">👁</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="settingsTimeout">Timeout (segundos)</label>
+        <input type="number" id="settingsTimeout" class="field__input field__input--short" min="30" max="600" value="120" />
+      </div>
+
+      <div id="transportField" class="field">
+        <label class="field__label" for="settingsTransport">Modo de transporte</label>
+        <select id="settingsTransport" class="field__select">
+          <option value="standard">Standard</option>
+          <option value="integrated">Integrated</option>
+        </select>
+      </div>
+
+      <div id="saveStatus" class="settings__status"></div>
+
+      <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
+      <div id="testResult" class="settings__test-result"></div>
     </div>
   </div>
 
