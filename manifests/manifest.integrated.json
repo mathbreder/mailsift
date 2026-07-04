@@ -15,6 +15,7 @@
     "messagesRead",
     "messagesUpdate",
     "messagesTags",
+    "messagesTagsList",
     "storage",
     "notifications",
     "menus",
