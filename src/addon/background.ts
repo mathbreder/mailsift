@@ -16,18 +16,22 @@ import { ClassifySelectedEmailUseCase } from '../application/classify-selected-e
 import { logger } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
+import { settingsRepo } from '../infrastructure/settings/settings.js';
+import type { AiSettings } from '../infrastructure/settings/settings.js';
 
 // ── Message protocol ────────────────────────────────────────────
 
 /** Messages the popup can send to the background. */
-type HistoryMessage =
+type ExtensionMessage =
   | { type: 'history:getAll' }
   | { type: 'history:delete'; id: string }
-  | { type: 'history:clear' };
+  | { type: 'history:clear' }
+  | { type: 'settings:get' }
+  | { type: 'settings:save'; settings: AiSettings };
 
 /** Response sent back to the popup. */
-type HistoryResponse =
-  | { ok: true; entries?: HistoryEntry[] }
+type ExtensionResponse =
+  | { ok: true; entries?: HistoryEntry[]; settings?: AiSettings }
   | { ok: false; error: string };
 
 // ── Init ────────────────────────────────────────────────────────
@@ -35,38 +39,54 @@ type HistoryResponse =
 let useCase: ClassifySelectedEmailUseCase;
 
 /**
- * Tracks whether a classification is in-flight so the
- * `runtime.onSuspend` handler can prevent premature event-page
- * suspension during long Ollama requests (e.g., initial model
- * loading), which would destroy the Experiment API IPC conduit
- * mid-request.
+ * Tracks whether a classification is in-flight so the keepalive
+ * alarm can prevent event-page suspension during long Ollama
+ * requests (e.g., initial model loading). Without this, the
+ * Experiment API IPC conduit is destroyed mid-request and the
+ * bridge response cannot be delivered back to the extension:
+ *
+ *   AbortError: Actor 'Conduits' destroyed before query 'RunListener'
  *
  * Flag set synchronously before `useCase.execute()` so it is
- * visible to onSuspend as soon as it fires.
+ * visible to all listeners as soon as it fires.
  */
 let isClassifying = false;
 
-/** Keepalive key written to storage.local during suspension attempts. */
-const KEEPALIVE_KEY = '_thunderbird_ai_keepalive';
+/** Name of the keepalive alarm that prevents event-page suspension. */
+const KEEPALIVE_ALARM = 'classify-keepalive';
+
+/**
+ * Interval (minutes) for the keepalive alarm. Must be short enough
+ * that the event page stays alive between firings, but long enough
+ * not to add meaningful overhead. 30 seconds = 0.5 min.
+ */
+const KEEPALIVE_INTERVAL = 0.5;
 
 /**
  * Initializes the add-on when Thunderbird loads the background script.
+ *
+ * Uses `menus.removeAll()` first to clear stale menu items from a
+ * previous session or add-on reload, avoiding "menu id already exists"
+ * errors in the console during development.
  */
-function initialize(): void {
+async function initialize(): Promise<void> {
   useCase = new ClassifySelectedEmailUseCase();
+
+  // Clear stale menus from prior reloads.
+  await browser.menus.removeAll();
 
   // Register toolbar button handler
   browser.action.onClicked.addListener(handleToolbarClick);
 
   // Register context menu items
-  browser.menus.create({
+  await browser.menus.create({
     id: 'classify-email',
     title: 'Classificar com Ollama',
     contexts: ['message_list'],
     icons: { '32': 'icons/icon-32.svg' },
   });
 
-  browser.menus.create({
+  await browser.menus.create({
     id: 'view-history',
     title: 'Ver histórico de classificações',
     contexts: ['action'],
@@ -77,18 +97,21 @@ function initialize(): void {
   // Listen for messages from the popup
   browser.runtime.onMessage.addListener(handleMessage);
 
-  // Prevent event-page suspension during long-running classifications.
-  // When the page is about to be suspended while a classification is
-  // in-flight, start an async storage operation. Thunderbird detects
-  // this "more activity" and fires onSuspendCanceled, keeping the page
-  // alive until the classification completes.
-  browser.runtime.onSuspend.addListener(() => {
-    if (isClassifying) {
-      // Fire-and-forget — deliberately NOT awaited so the sync handler
-      // returns immediately while the async write begins, which is what
-      // Thunderbird recognises as "more activity."
+  // Keepalive alarm: prevents Thunderbird from suspending the event page
+  // while a classification is in-flight. The alarm is created before the
+  // classification starts and cleared when it finishes (see the
+  // handleToolbarClick and handleMenuClick handlers). As long as an
+  // un-fired alarm exists, the event page is considered "active" and
+  // won't be suspended, keeping the Conduits IPC channel alive for the
+  // Experiment API bridge response.
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === KEEPALIVE_ALARM && isClassifying) {
+      // Recreation is intentionally NOT awaited — the alarm system
+      // tracks pending alarms in the parent process, so the mere act
+      // of scheduling the next fire is enough to keep the page alive
+      // regardless of when the promise microtask executes.
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      browser.storage.local.set({ [KEEPALIVE_KEY]: Date.now() });
+      browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
     }
   });
 
@@ -103,8 +126,8 @@ function initialize(): void {
  */
 async function handleMessage(
   message: unknown
-): Promise<HistoryResponse> {
-  const msg = message as HistoryMessage;
+): Promise<ExtensionResponse> {
+  const msg = message as ExtensionMessage;
 
   try {
     switch (msg.type) {
@@ -120,6 +143,16 @@ async function handleMessage(
 
       case 'history:clear': {
         await historyRepo.clear();
+        return { ok: true };
+      }
+
+      case 'settings:get': {
+        const settings = await settingsRepo.get();
+        return { ok: true, settings };
+      }
+
+      case 'settings:save': {
+        await settingsRepo.save(msg.settings);
         return { ok: true };
       }
 
@@ -139,10 +172,12 @@ async function handleMessage(
 async function handleToolbarClick(): Promise<void> {
   logger.info('"Classify with Ollama" button clicked.');
   isClassifying = true;
+  await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
   try {
     await useCase.execute();
   } finally {
     isClassifying = false;
+    await browser.alarms.clear(KEEPALIVE_ALARM);
   }
 }
 
@@ -157,10 +192,12 @@ async function handleMenuClick(
     case 'classify-email':
       logger.info('Context menu: classify email triggered.');
       isClassifying = true;
+      await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
         await useCase.execute();
       } finally {
         isClassifying = false;
+        await browser.alarms.clear(KEEPALIVE_ALARM);
       }
       break;
 
@@ -179,5 +216,7 @@ async function openHistoryPage(): Promise<void> {
   await browser.tabs.create({ url, active: true });
 }
 
-// Initialize
+// Initialize (async — deliberately not awaited so the background page
+// finishes loading while initialization proceeds).
+// eslint-disable-next-line @typescript-eslint/no-floating-promises
 initialize();
