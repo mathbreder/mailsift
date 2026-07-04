@@ -10,15 +10,6 @@ import type {
   OllamaChatResult,
 } from './ollama-client.js';
 
-/**
- * Base URL for the Ollama API.
- * Standard mode always talks to 127.0.0.1, never 0.0.0.0 or a LAN address.
- */
-const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
-
-/** Timeout for the Ollama request (5 minutes, matching the Integrated transport). */
-const REQUEST_TIMEOUT = 300_000;
-
 /** Expected response shape from the Ollama chat API. */
 interface OllamaChatResponse {
   model: string;
@@ -45,8 +36,16 @@ interface OllamaChatResponse {
  * on the Ollama side instead (see README "Standard Mode").
  */
 export class DirectOllamaClient implements OllamaClient {
+  private baseUrl: string;
+  private timeout: number;
+
+  constructor(baseUrl: string = 'http://127.0.0.1:11434', timeout: number = 300) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.timeout = timeout * 1000;
+  }
+
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
-    const url = `${OLLAMA_BASE_URL}/api/chat`;
+    const url = `${this.baseUrl}/api/chat`;
 
     logger.info(
       `[direct] Sending request to Ollama (model: ${request.model}, prompt size: ${request.prompt.length} chars)`
@@ -54,7 +53,7 @@ export class DirectOllamaClient implements OllamaClient {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+      const timeoutId = setTimeout(() => controller.abort(), this.timeout);
 
       const response = await fetch(url, {
         method: 'POST',
@@ -107,7 +106,7 @@ export class DirectOllamaClient implements OllamaClient {
         if (error.name === 'AbortError') {
           return fail(
             new Error(
-              `Ollama did not respond within ${REQUEST_TIMEOUT / 1000} seconds.` +
+              `Ollama did not respond within ${this.timeout / 1000} seconds.` +
                 '\nThe model might be loading for the first time.'
             )
           );

@@ -22,8 +22,8 @@ import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbir
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import type { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
-import { DEFAULT_MODEL } from '../infrastructure/ollama/ollama-client.js';
-import { createOllamaClient } from '../infrastructure/ollama/ollama-client-factory.js';
+import { settingsRepo } from '../infrastructure/settings/settings.js';
+import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
 import { buildClassificationPrompt } from '../infrastructure/prompts/classify-email.prompt.js';
 import { historyRepo, type RawAiExchange } from '../infrastructure/ollama/ollama-history.js';
 
@@ -67,17 +67,16 @@ export class ClassifySelectedEmailUseCase {
   private readonly emailReader: ThunderbirdEmailReader;
   private readonly tagService: ThunderbirdTagService;
   private readonly notificationService: ThunderbirdNotificationService;
-  private readonly ollamaClient: OllamaClient;
+  private ollamaClient!: OllamaClient;
 
   /** Model used by the client — read for history logging. */
-  private readonly model: string;
+  private model!: string;
 
   constructor() {
     this.emailReader = new ThunderbirdEmailReader();
     this.tagService = new ThunderbirdTagService();
     this.notificationService = new ThunderbirdNotificationService();
-    this.ollamaClient = createOllamaClient();
-    this.model = DEFAULT_MODEL;
+    // Client and model are initialized in execute() from settings
   }
 
   /**
@@ -85,8 +84,12 @@ export class ClassifySelectedEmailUseCase {
    */
   async execute(): Promise<void> {
     try {
-      // 1. Read email
-      logger.info('Starting classification...');
+      // Read settings from storage and create client fresh each execution
+      const settings = await settingsRepo.get();
+      this.ollamaClient = createOllamaClient(settings);
+      this.model = resolveModel(settings);
+
+      logger.info(`Starting classification with provider=${settings.provider}, model=${this.model}...`);
       const emailResult = await this.emailReader.getSelectedEmail();
 
       if (!emailResult.success) {

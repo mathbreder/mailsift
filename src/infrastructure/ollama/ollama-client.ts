@@ -1,10 +1,9 @@
 import { Result } from '../../shared/result.js';
 
 /**
- * Default model used for classification.
- * Can be changed in future versions via settings.
+ * Fallback model used when no model is configured in settings.
  */
-export const DEFAULT_MODEL = 'qwen3.5:9b';
+export const FALLBACK_MODEL = 'qwen3.5:9b';
 
 /**
  * Request payload shared by both Ollama transports
