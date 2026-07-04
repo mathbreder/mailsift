@@ -305,22 +305,43 @@ function updateFieldVisibility(provider: AiProvider): void {
   transportField.hidden = provider !== 'ollama';
 }
 
+/**
+ * Checks whether the ollamaBridge Experiment API is available.
+ * When true, API calls go through the privileged parent process
+ * (no CORS). When false, direct fetch is used (Standard mode,
+ * requires OLLAMA_ORIGINS).
+ */
+function hasBridge(): boolean {
+  return typeof (browser as unknown as { ollamaBridge?: unknown }).ollamaBridge !== 'undefined';
+}
+
 async function fetchOllamaModels(baseUrl: string): Promise<void> {
   modelStatusEl.textContent = 'Buscando modelos…';
   modelListEl.innerHTML = '';
-  const normalizedUrl = baseUrl.replace(/\/+$/, '');
-  const url = `${normalizedUrl}/api/tags`;
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    const response = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    if (!response.ok) {
-      modelStatusEl.textContent = 'Erro ao conectar ao Ollama';
-      return;
+    let models: Array<{ name: string; size?: number }> = [];
+
+    if (hasBridge()) {
+      const result = await (browser as any).ollamaBridge.listModels();
+      if (!result.ok) {
+        modelStatusEl.textContent = `Erro: ${result.error}`;
+        return;
+      }
+      models = result.models ?? [];
+    } else {
+      const normalizedUrl = baseUrl.replace(/\/+$/, '');
+      const url = `${normalizedUrl}/api/tags`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const response = await fetch(url, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (!response.ok) {
+        modelStatusEl.textContent = 'Erro ao conectar ao Ollama';
+        return;
+      }
+      const data = await response.json() as { models?: Array<{ name: string; size?: number }> };
+      models = data.models ?? [];
     }
-    const data = await response.json() as { models?: Array<{ name: string; size?: number }> };
-    const models = data.models ?? [];
     if (models.length === 0) {
       modelStatusEl.textContent = 'Nenhum modelo encontrado';
       return;
@@ -438,7 +459,11 @@ testBtn.addEventListener('click', async () => {
   try {
     let reachable = false;
     let detail = '';
-    if (settings.provider === 'ollama') {
+    if (settings.provider === 'ollama' && hasBridge()) {
+      const result = await (browser as any).ollamaBridge.healthCheck();
+      reachable = result.reachable;
+      detail = reachable ? 'conectado' : 'sem resposta';
+    } else if (settings.provider === 'ollama') {
       const url = `${settings.baseUrl.replace(/\/+$/, '')}/api/tags`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), (settings.timeout || 300) * 1000);

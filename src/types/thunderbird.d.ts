@@ -221,6 +221,7 @@ declare namespace BrowserNS {
   interface OllamaBridge {
     chat(request: OllamaBridgeChatRequest): Promise<OllamaBridgeChatResult>;
     healthCheck(): Promise<{ reachable: boolean }>;
+    listModels(): Promise<{ ok: boolean; models?: Array<{ name: string; size?: number }>; error?: string }>;
   }
 
   /** Forma completa do objeto browser global */

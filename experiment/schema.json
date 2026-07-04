@@ -26,6 +26,13 @@
         "async": true,
         "description": "Checks whether the local Ollama server is reachable at 127.0.0.1:11434.",
         "parameters": []
+      },
+      {
+        "name": "listModels",
+        "type": "function",
+        "async": true,
+        "description": "Lists available models from the local Ollama server. Returns the parsed /api/tags response so the caller gets model names without CORS issues.",
+        "parameters": []
       }
     ]
   }

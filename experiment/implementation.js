@@ -172,6 +172,24 @@ var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
             return { reachable: false };
           }
         },
+
+        async listModels() {
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10_000);
+            const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
+              signal: controller.signal,
+            });
+            clearTimeout(timeoutId);
+            if (!response.ok) {
+              return { ok: false, error: `HTTP ${response.status}` };
+            }
+            const data = await response.json();
+            return { ok: true, models: data.models ?? [] };
+          } catch (error) {
+            return { ok: false, error: String(error) };
+          }
+        },
       },
     };
   }
