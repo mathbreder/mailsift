@@ -452,7 +452,7 @@ testBtn.addEventListener('click', async () => {
         detail = `HTTP ${response.status}`;
       }
     } else {
-      const url = `${settings.baseUrl.replace(/\/+$/, '')}/v1/models`;
+      const url = `${settings.baseUrl.replace(/\/+$/, '')}/models`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), (settings.timeout || 300) * 1000);
       const response = await fetch(url, {

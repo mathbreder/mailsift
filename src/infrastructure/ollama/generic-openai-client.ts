@@ -31,7 +31,7 @@ interface OpenAIChatResponse {
 /**
  * Client for OpenAI-compatible chat APIs (OpenRouter, DeepSeek).
  *
- * Uses the /v1/chat/completions endpoint format.
+ * Uses the /chat/completions endpoint format.
  * Requires an API key passed via Authorization header.
  */
 export class GenericOpenAIClient implements OllamaClient {
@@ -46,7 +46,7 @@ export class GenericOpenAIClient implements OllamaClient {
   }
 
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
-    const url = `${this.baseUrl}/v1/chat/completions`;
+    const url = `${this.baseUrl}/chat/completions`;
 
     logger.info(
       `[openai] Sending request (model: ${request.model}, prompt size: ${request.prompt.length} chars, endpoint: ${this.baseUrl})`
@@ -61,9 +61,9 @@ export class GenericOpenAIClient implements OllamaClient {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${this.apiKey}`,
-          // OpenRouter requires these headers
+          // OpenRouter uses these headers for rankings
           'HTTP-Referer': 'https://github.com/thunderbird-ai/thunderbird-ollama-organizer',
-          'X-Title': 'Thunderbird Ollama Organizer',
+          'X-OpenRouter-Title': 'Thunderbird Ollama Organizer',
         },
         body: JSON.stringify({
           model: request.model,
