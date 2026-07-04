@@ -6,22 +6,30 @@ import { GenericOpenAIClient } from './generic-openai-client.js';
 import type { AiSettings } from '../settings/settings.js';
 
 /**
- * Picks the right client based on settings.
+ * Checks whether the `ollamaBridge` Experiment API is available at
+ * runtime. When the add-on is built in Integrated mode, the manifest
+ * registers `experiment_apis` and `browser.ollamaBridge` exists. In
+ * Standard mode it does not.
  *
- * For Ollama:
- *   - Standard mode -> DirectOllamaClient
- *   - Integrated mode -> ExperimentOllamaClient
- *
- * For OpenRouter/DeepSeek:
- *   - GenericOpenAIClient (OpenAI-compatible API)
+ * Auto-detection ensures the bridge is used even when settings were
+ * saved under a different transport mode (e.g., a fresh install with
+ * defaults) or when the add-on was rebuilt between Standard and
+ * Integrated without clearing storage.
  */
+function hasExperimentBridge(): boolean {
+  return typeof (browser as unknown as { ollamaBridge?: unknown }).ollamaBridge !== 'undefined';
+}
+
 export function createOllamaClient(settings: AiSettings): OllamaClient {
   const baseUrl = settings.baseUrl;
   const timeout = settings.timeout;
 
   switch (settings.provider) {
     case 'ollama': {
-      if (settings.transportMode === 'integrated') {
+      // Prefer the Experiment API bridge when available, regardless of
+      // the persisted transportMode — the manifest layout (Integrated vs
+      // Standard) is the source of truth, not stale settings.
+      if (settings.transportMode === 'integrated' || hasExperimentBridge()) {
         return new ExperimentOllamaClient();
       }
       return new DirectOllamaClient(baseUrl, timeout);
