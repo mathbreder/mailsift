@@ -17,6 +17,18 @@ export function extractEmailAddress(raw: string): string {
 }
 
 /**
+ * Extracts and normalizes the domain portion of an address, using the
+ * same display-name-aware extraction as `extractEmailAddress` (e.g.
+ * "Name <user@example.com>" or "user@example.com" → "example.com").
+ * Returns an empty string if no `@` is found.
+ */
+export function domainOf(raw: string): string {
+  const address = extractEmailAddress(raw);
+  const at = address.lastIndexOf('@');
+  return at === -1 ? '' : address.slice(at + 1);
+}
+
+/**
  * Whether any address in `recipients` matches any of `myEmails`
  * (case-insensitive, ignoring display names).
  */
