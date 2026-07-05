@@ -40,18 +40,22 @@ type ExtensionResponse =
 let useCase: ClassifySelectedEmailUseCase;
 
 /**
- * Tracks whether a classification is in-flight so the keepalive
- * alarm can prevent event-page suspension during long Ollama
- * requests (e.g., initial model loading). Without this, the
- * Experiment API IPC conduit is destroyed mid-request and the
- * bridge response cannot be delivered back to the extension:
+ * Counts in-flight classifications so the keepalive alarm can prevent
+ * event-page suspension during long Ollama requests (e.g., initial
+ * model loading). Without this, the Experiment API IPC conduit is
+ * destroyed mid-request and the bridge response cannot be delivered
+ * back to the extension:
  *
  *   AbortError: Actor 'Conduits' destroyed before query 'RunListener'
  *
- * Flag set synchronously before `useCase.execute()` so it is
- * visible to all listeners as soon as it fires.
+ * A counter (not a boolean) because manual (toolbar/context-menu) and
+ * automatic (scheduled queue) classifications can interleave across
+ * `await` points — a boolean would let one call's completion clear the
+ * alarm while another classification is still genuinely in flight.
+ * Incremented synchronously before `useCase.execute()` so it is visible
+ * to all listeners as soon as it fires.
  */
-let isClassifying = false;
+let activeClassifications = 0;
 
 /** Name of the keepalive alarm that prevents event-page suspension. */
 const KEEPALIVE_ALARM = 'classify-keepalive';
@@ -119,7 +123,7 @@ async function initialize(): Promise<void> {
   // won't be suspended, keeping the Conduits IPC channel alive for the
   // Experiment API bridge response.
   browser.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === KEEPALIVE_ALARM && isClassifying) {
+    if (alarm.name === KEEPALIVE_ALARM && activeClassifications > 0) {
       // Recreation is intentionally NOT awaited — the alarm system
       // tracks pending alarms in the parent process, so the mere act
       // of scheduling the next fire is enough to keep the page alive
@@ -130,12 +134,14 @@ async function initialize(): Promise<void> {
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
       runAutoAnalysisTick(useCase, {
         begin: async () => {
-          isClassifying = true;
+          activeClassifications++;
           await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
         },
         end: async () => {
-          isClassifying = false;
-          await browser.alarms.clear(KEEPALIVE_ALARM);
+          activeClassifications--;
+          if (activeClassifications === 0) {
+            await browser.alarms.clear(KEEPALIVE_ALARM);
+          }
         },
       }).catch((error) => {
         logger.error('Auto-analysis tick failed:', error);
@@ -199,13 +205,15 @@ async function handleMessage(
  */
 async function handleToolbarClick(): Promise<void> {
   logger.info('"Classify with Ollama" button clicked.');
-  isClassifying = true;
+  activeClassifications++;
   await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
   try {
     await useCase.execute();
   } finally {
-    isClassifying = false;
-    await browser.alarms.clear(KEEPALIVE_ALARM);
+    activeClassifications--;
+    if (activeClassifications === 0) {
+      await browser.alarms.clear(KEEPALIVE_ALARM);
+    }
   }
 }
 
@@ -223,13 +231,15 @@ async function handleMenuClick(
       // right-clicked, especially with a message already open elsewhere.
       const messageId = info.selectedMessages?.messages?.[0]?.id;
       logger.info(`Context menu: classify email triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
-      isClassifying = true;
+      activeClassifications++;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
         await useCase.execute(messageId);
       } finally {
-        isClassifying = false;
-        await browser.alarms.clear(KEEPALIVE_ALARM);
+        activeClassifications--;
+        if (activeClassifications === 0) {
+          await browser.alarms.clear(KEEPALIVE_ALARM);
+        }
       }
       break;
     }
