@@ -189,17 +189,22 @@ async function handleMenuClick(
   _tab?: BrowserNS.Tab
 ): Promise<void> {
   switch (info.menuItemId) {
-    case 'classify-email':
-      logger.info('Context menu: classify email triggered.');
+    case 'classify-email': {
+      // Use the message the context menu was actually opened on — the
+      // mail tab's "selected" message can differ from the row that was
+      // right-clicked, especially with a message already open elsewhere.
+      const messageId = info.selectedMessages?.messages?.[0]?.id;
+      logger.info(`Context menu: classify email triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
       isClassifying = true;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
-        await useCase.execute();
+        await useCase.execute(messageId);
       } finally {
         isClassifying = false;
         await browser.alarms.clear(KEEPALIVE_ALARM);
       }
       break;
+    }
 
     case 'view-history':
       logger.info('Context menu: open history requested.');

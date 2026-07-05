@@ -50,8 +50,8 @@ declare namespace BrowserNS {
 
   interface MailTag {
     key: string;
-    /** Display name as returned by the Thunderbird API. */
-    name: string;
+    /** Display title, returned as `tag` by the Thunderbird API (not `name`). */
+    tag: string;
     color: string;
     ordinal: string;
   }
@@ -169,6 +169,14 @@ declare namespace BrowserNS {
     parentMenuItemId?: string;
     checked?: boolean;
     wasChecked?: boolean;
+    /**
+     * The message(s) the context menu was actually opened on, for
+     * `contexts: ['message_list']` menu items. Must be used instead of
+     * `mailTabs.getSelectedMessages()` — that call returns whatever is
+     * currently selected/open in the active mail tab, which is not
+     * necessarily the message the user right-clicked.
+     */
+    selectedMessages?: MailMessageListPart;
   }
 
   interface Menus {
