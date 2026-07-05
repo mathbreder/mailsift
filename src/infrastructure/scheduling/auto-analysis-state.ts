@@ -46,8 +46,13 @@ async function writeAll(records: Record<string, EmailAnalysisRecord>): Promise<v
 export const autoAnalysisStateRepo = {
   /** Returns the record for a message, or undefined if never seen. */
   async get(headerMessageId: string): Promise<EmailAnalysisRecord | undefined> {
-    const all = await readAll();
-    return all[headerMessageId];
+    try {
+      const all = await readAll();
+      return all[headerMessageId];
+    } catch (error) {
+      logger.error(`Failed to read analysis state for ${headerMessageId}:`, error);
+      return undefined;
+    }
   },
 
   /** True when the message has a terminal state — discovery must skip it. */
@@ -92,17 +97,28 @@ export const autoAnalysisStateRepo = {
     accountId: string,
     folderPath: string
   ): Promise<number> {
-    const all = await readAll();
-    const existing = all[headerMessageId];
-    const attempts = (existing?.attempts ?? 0) + 1;
-    all[headerMessageId] = {
-      state: 'not_analyzed',
-      accountId,
-      folderPath,
-      attempts,
-      updatedAt: new Date().toISOString(),
-    };
-    await writeAll(all);
-    return attempts;
+    try {
+      const all = await readAll();
+      const existing = all[headerMessageId];
+      const attempts = (existing?.attempts ?? 0) + 1;
+      all[headerMessageId] = {
+        state: 'not_analyzed',
+        accountId,
+        folderPath,
+        attempts,
+        updatedAt: new Date().toISOString(),
+      };
+      await writeAll(all);
+      return attempts;
+    } catch (error) {
+      logger.error(`Failed to increment analysis attempts for ${headerMessageId}:`, error);
+      // Try to safely read the current attempt count without persisting changes
+      try {
+        const all = await readAll();
+        return all[headerMessageId]?.attempts ?? 0;
+      } catch {
+        return 0;
+      }
+    }
   },
 };
