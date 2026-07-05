@@ -1,0 +1,110 @@
+/**
+ * History store for security verdicts — separate from
+ * `ollama-history.ts` (the organizational classification's history),
+ * since the two have different shapes and different concerns.
+ *
+ * SECURITY: All data stays local to the user's machine. Nothing is
+ * transmitted outside the extension.
+ */
+
+import { logger } from '../../shared/logger.js';
+
+/** Maximum number of entries retained in storage. */
+const MAX_ENTRIES = 200;
+
+/** Storage key used for the security verdict history array. */
+const STORAGE_KEY = 'security_verdict_history';
+
+export interface SecurityRawAiExchange {
+  prompt: string;
+  response: string;
+}
+
+/** A single security verdict history entry. */
+export interface SecurityHistoryEntry {
+  id: string;
+  timestamp: string;
+  model: string;
+  emailSubject: string;
+  emailFrom: string;
+  success: boolean;
+  error?: string;
+
+  // Only present when success is true:
+  classification?: string;
+  riskScore?: number;
+  confidence?: string;
+  summary?: string;
+  reasons?: readonly string[];
+
+  raw?: SecurityRawAiExchange;
+}
+
+function generateId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+async function readAllEntries(): Promise<SecurityHistoryEntry[]> {
+  const result = await browser.storage.local.get(STORAGE_KEY);
+  const data = result[STORAGE_KEY];
+  return Array.isArray(data) ? data : [];
+}
+
+async function writeAllEntries(entries: SecurityHistoryEntry[]): Promise<void> {
+  await browser.storage.local.set({ [STORAGE_KEY]: entries });
+}
+
+/**
+ * Repository for security verdict history.
+ * All methods are resilient to missing or corrupt storage.
+ */
+export const securityVerdictHistoryRepo = {
+  /** Returns all history entries, newest first. */
+  async getAll(): Promise<SecurityHistoryEntry[]> {
+    try {
+      const entries = await readAllEntries();
+      return entries.sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      );
+    } catch (error) {
+      logger.error('Failed to read security verdict history:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Appends a new entry. Automatically evicts the oldest entries when
+   * MAX_ENTRIES is exceeded.
+   */
+  async add(entry: Omit<SecurityHistoryEntry, 'id' | 'timestamp'>): Promise<string> {
+    try {
+      const entries = await readAllEntries();
+
+      const fullEntry: SecurityHistoryEntry = {
+        ...entry,
+        id: generateId(),
+        timestamp: new Date().toISOString(),
+      };
+
+      entries.push(fullEntry);
+
+      while (entries.length > MAX_ENTRIES) {
+        const oldestIdx = entries.reduce(
+          (minIdx, e, i, arr) =>
+            new Date(e.timestamp).getTime() < new Date(arr[minIdx].timestamp).getTime()
+              ? i
+              : minIdx,
+          0
+        );
+        entries.splice(oldestIdx, 1);
+      }
+
+      await writeAllEntries(entries);
+      logger.info(`Security verdict history entry saved (#${fullEntry.id})`);
+      return fullEntry.id;
+    } catch (error) {
+      logger.error('Failed to save security verdict history:', error);
+      return '';
+    }
+  },
+};
