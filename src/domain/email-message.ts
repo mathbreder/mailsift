@@ -30,7 +30,20 @@ export interface EmailMessage {
    * - Attachments are NOT included.
    */
   readonly textBody: string;
+
+  /**
+   * Attachment file names only — their content is NEVER read or opened
+   * (attachments can be malicious). Given to the AI purely as metadata
+   * for context (e.g. "invoice.pdf" hints at a billing email).
+   */
+  readonly attachmentNames: readonly string[];
 }
+
+/** Maximum number of attachment names forwarded to the AI. */
+export const MAX_ATTACHMENT_NAMES = 20;
+
+/** Maximum length of a single attachment name forwarded to the AI. */
+export const ATTACHMENT_NAME_LIMIT = 200;
 
 /**
  * Maximum character count for the body sent to the AI.

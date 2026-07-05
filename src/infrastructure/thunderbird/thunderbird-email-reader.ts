@@ -4,7 +4,12 @@ import {
   NoMailTabError,
   EmptyMessageError,
 } from '../../shared/errors.js';
-import { EmailMessage, truncateBody } from '../../domain/email-message.js';
+import {
+  EmailMessage,
+  truncateBody,
+  MAX_ATTACHMENT_NAMES,
+  ATTACHMENT_NAME_LIMIT,
+} from '../../domain/email-message.js';
 import { logger } from '../../shared/logger.js';
 
 /**
@@ -21,26 +26,40 @@ import { logger } from '../../shared/logger.js';
  */
 export class ThunderbirdEmailReader {
   /**
-   * Gets the currently selected email in the active tab.
+   * Gets the target email: either the message explicitly identified by
+   * `messageId` (e.g. from a context-menu click on a specific row), or,
+   * when omitted, whatever is currently selected in the active mail tab
+   * (toolbar button click).
+   *
+   * `messageId` must be honored over the mail tab's selection state —
+   * right-clicking a message in the list does not necessarily update
+   * `mailTabs.getSelectedMessages()`, so falling back to it would
+   * silently classify the wrong email.
    */
-  async getSelectedEmail(): Promise<Result<EmailMessage>> {
+  async getSelectedEmail(messageId?: number): Promise<Result<EmailMessage>> {
     try {
-      const tabs = await browser.mailTabs.query({
-        active: true,
-        currentWindow: true,
-      });
+      let header: BrowserNS.MessageHeader;
 
-      if (!tabs || tabs.length === 0) {
-        return fail(new NoMailTabError());
+      if (messageId !== undefined) {
+        header = await browser.messages.get(messageId);
+      } else {
+        const tabs = await browser.mailTabs.query({
+          active: true,
+          currentWindow: true,
+        });
+
+        if (!tabs || tabs.length === 0) {
+          return fail(new NoMailTabError());
+        }
+
+        const selected = await browser.mailTabs.getSelectedMessages(tabs[0].id);
+
+        if (!selected || !selected.messages || selected.messages.length === 0) {
+          return fail(new NoMessageSelectedError());
+        }
+
+        header = selected.messages[0];
       }
-
-      const selected = await browser.mailTabs.getSelectedMessages(tabs[0].id);
-
-      if (!selected || !selected.messages || selected.messages.length === 0) {
-        return fail(new NoMessageSelectedError());
-      }
-
-      const header = selected.messages[0];
 
       logger.emailMeta(header.subject, header.id);
 
@@ -79,6 +98,11 @@ export class ThunderbirdEmailReader {
         return fail(new EmptyMessageError());
       }
 
+      // Attachment names only — never read `.body` for these parts.
+      const attachmentNames = this.collectAttachmentNames(full)
+        .map((name) => name.slice(0, ATTACHMENT_NAME_LIMIT))
+        .slice(0, MAX_ATTACHMENT_NAMES);
+
       return ok({
         id: header.id,
         subject: header.subject || '(no subject)',
@@ -86,6 +110,7 @@ export class ThunderbirdEmailReader {
         recipients: header.recipients || [],
         date: header.date || new Date(),
         textBody: truncatedBody,
+        attachmentNames,
       });
     } catch (error) {
       if (error instanceof Error) {
@@ -93,6 +118,27 @@ export class ThunderbirdEmailReader {
       }
       return fail(new Error('Unknown error while reading the email.'));
     }
+  }
+
+  /**
+   * Collects attachment file names recursively.
+   *
+   * SECURITY: only reads `part.name` (the file name metadata) — never
+   * `part.body`. Attachment content is never fetched, decoded, or
+   * inspected in any way; it may be malicious.
+   */
+  private collectAttachmentNames(part: BrowserNS.MessagePart): string[] {
+    const names: string[] = [];
+
+    if (part.name) {
+      names.push(part.name);
+    }
+
+    for (const subPart of part.parts ?? []) {
+      names.push(...this.collectAttachmentNames(subPart));
+    }
+
+    return names;
   }
 
   /**

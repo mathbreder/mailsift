@@ -3,39 +3,45 @@ import { logger } from '../../shared/logger.js';
 import type { EmailClassification } from '../../domain/email-classification.js';
 
 /**
- * Maps categories to Thunderbird tag keys (using underscores for compatibility).
+ * Maps categories to Thunderbird tag keys.
+ *
+ * Keys must be lowercase: `browser.messages.tags.create()` silently
+ * normalizes the key to lowercase, so a mixed-case key here would never
+ * match `existingTags` on subsequent runs and would be silently dropped
+ * by `messages.update()` (Thunderbird ignores unknown tag keys instead
+ * of erroring).
  */
 export const CATEGORY_TO_TAG_KEY: Record<string, string> = {
-  urgent: 'AI_Urgent',
-  work: 'AI_Work',
-  financial: 'AI_Financial',
-  client: 'AI_Client',
-  personal: 'AI_Personal',
-  newsletter: 'AI_Newsletter',
-  advertisement: 'AI_Advertisement',
-  billing: 'AI_Billing',
-  invoice: 'AI_Invoice',
-  support: 'AI_Support',
-  schedule: 'AI_Schedule',
-  needs_reply: 'AI_Needs_Reply',
-  low_priority: 'AI_Low_Priority',
-  suspicious: 'AI_Suspicious',
+  urgent: 'ai_urgent',
+  work: 'ai_work',
+  financial: 'ai_financial',
+  client: 'ai_client',
+  personal: 'ai_personal',
+  newsletter: 'ai_newsletter',
+  advertisement: 'ai_advertisement',
+  billing: 'ai_billing',
+  invoice: 'ai_invoice',
+  support: 'ai_support',
+  schedule: 'ai_schedule',
+  needs_reply: 'ai_needs_reply',
+  low_priority: 'ai_low_priority',
+  suspicious: 'ai_suspicious',
 };
 
 /**
  * Maps priority to tag key.
  */
 export const PRIORITY_TO_TAG_KEY: Record<string, string> = {
-  high: 'AI_Priority_High',
-  medium: 'AI_Priority_Medium',
-  low: 'AI_Priority_Low',
+  high: 'ai_priority_high',
+  medium: 'ai_priority_medium',
+  low: 'ai_priority_low',
 };
 
 /**
  * Maps risk to additional tag key.
  */
 export const RISK_TO_TAG_KEY: Record<string, string> = {
-  possible_phishing: 'AI_Possible_Phishing',
+  possible_phishing: 'ai_possible_phishing',
 };
 
 /**
@@ -45,24 +51,24 @@ export const AI_TAG_DEFINITIONS: Record<
   string,
   { title: string; color: string }
 > = {
-  AI_Urgent: { title: 'AI/Urgent', color: '#E53935' },
-  AI_Work: { title: 'AI/Work', color: '#1E88E5' },
-  AI_Financial: { title: 'AI/Financial', color: '#43A047' },
-  AI_Client: { title: 'AI/Client', color: '#FB8C00' },
-  AI_Personal: { title: 'AI/Personal', color: '#8E24AA' },
-  AI_Newsletter: { title: 'AI/Newsletter', color: '#BDBDBD' },
-  AI_Advertisement: { title: 'AI/Advertisement', color: '#757575' },
-  AI_Billing: { title: 'AI/Billing', color: '#C62828' },
-  AI_Invoice: { title: 'AI/Invoice', color: '#2E7D32' },
-  AI_Support: { title: 'AI/Support', color: '#00ACC1' },
-  AI_Schedule: { title: 'AI/Schedule', color: '#FDD835' },
-  AI_Needs_Reply: { title: 'AI/Needs Reply', color: '#00897B' },
-  AI_Low_Priority: { title: 'AI/Low Priority', color: '#E0E0E0' },
-  AI_Suspicious: { title: 'AI/Suspicious', color: '#FF6D00' },
-  AI_Priority_High: { title: 'AI/Priority High', color: '#D50000' },
-  AI_Priority_Medium: { title: 'AI/Priority Medium', color: '#FFA000' },
-  AI_Priority_Low: { title: 'AI/Priority Low', color: '#9E9E9E' },
-  AI_Possible_Phishing: {
+  ai_urgent: { title: 'AI/Urgent', color: '#E53935' },
+  ai_work: { title: 'AI/Work', color: '#1E88E5' },
+  ai_financial: { title: 'AI/Financial', color: '#43A047' },
+  ai_client: { title: 'AI/Client', color: '#FB8C00' },
+  ai_personal: { title: 'AI/Personal', color: '#8E24AA' },
+  ai_newsletter: { title: 'AI/Newsletter', color: '#BDBDBD' },
+  ai_advertisement: { title: 'AI/Advertisement', color: '#757575' },
+  ai_billing: { title: 'AI/Billing', color: '#C62828' },
+  ai_invoice: { title: 'AI/Invoice', color: '#2E7D32' },
+  ai_support: { title: 'AI/Support', color: '#00ACC1' },
+  ai_schedule: { title: 'AI/Schedule', color: '#FDD835' },
+  ai_needs_reply: { title: 'AI/Needs Reply', color: '#00897B' },
+  ai_low_priority: { title: 'AI/Low Priority', color: '#E0E0E0' },
+  ai_suspicious: { title: 'AI/Suspicious', color: '#FF6D00' },
+  ai_priority_high: { title: 'AI/Priority High', color: '#D50000' },
+  ai_priority_medium: { title: 'AI/Priority Medium', color: '#FFA000' },
+  ai_priority_low: { title: 'AI/Priority Low', color: '#9E9E9E' },
+  ai_possible_phishing: {
     title: 'AI/Possible Phishing',
     color: '#B71C1C',
   },
@@ -73,7 +79,9 @@ export const AI_TAG_DEFINITIONS: Record<
  *
  * Responsibilities:
  * - Ensure AI tags exist (create if needed).
- * - Apply tags to the selected email without removing previous tags.
+ * - Apply the new classification's tags to the email, replacing any
+ *   previous `AI_*` tags that no longer apply (e.g. priority changed
+ *   from high to medium) while preserving the user's own, non-AI tags.
  */
 export class ThunderbirdTagService {
   /**
@@ -98,8 +106,11 @@ export class ThunderbirdTagService {
       const header = await browser.messages.get(messageId);
       const currentTags = header.tags || [];
 
-      // 4. Merge tags (preserve previous, add new ones)
-      const mergedTags = [...new Set([...currentTags, ...tagKeys])];
+      // 4. Drop stale AI tags from a previous classification (e.g. a
+      // superseded "AI/Priority High") but keep the user's own tags
+      // untouched, then add the current classification's tags.
+      const nonAiTags = currentTags.filter((t) => !(t in AI_TAG_DEFINITIONS));
+      const mergedTags = [...new Set([...nonAiTags, ...tagKeys])];
 
       // 5. Apply
       await browser.messages.update(messageId, { tags: mergedTags });
@@ -152,9 +163,10 @@ export class ThunderbirdTagService {
   /**
    * Checks if tags exist and creates them if needed.
    *
-   * Also migrates legacy tags that used `/` in their key (e.g. `AI/Work`)
-   * to the current `_` format (e.g. `AI_Work`), preventing silent failures
-   * where the tag key doesn't match any existing tag and Thunderbird ignores it.
+   * Also migrates legacy tags whose key doesn't match the current lowercase
+   * `ai_*` scheme (e.g. an old `AI_Work` or `AI/Work` key), preventing silent
+   * failures where the tag key doesn't match any existing tag and Thunderbird
+   * ignores it.
    *
    * Migration is attempted in two ways:
    * 1. Proactive — find a tag whose title matches the desired title and delete it first.
@@ -164,16 +176,10 @@ export class ThunderbirdTagService {
   private async ensureTagsExist(tagKeys: string[]): Promise<void> {
     const existingTags = await browser.messages.tags.list();
 
-    // DEBUG: dump all existing tags to understand their actual shape
-    for (const tag of existingTags) {
-      const keys = Object.keys(tag) as (keyof typeof tag)[];
-      const props = keys.map((k) => `${k}=${JSON.stringify(tag[k])}`).join(', ');
-      logger.warn(`Existing tag: { ${props} }`);
-    }
     const existingKeys = new Set(existingTags.map((t) => t.key));
-    // Map display name → existing tag for migration lookup
+    // Map display title → existing tag for migration lookup
     const titleToTag = new Map(
-      existingTags.map((t) => [t.name, t])
+      existingTags.map((t) => [t.tag, t])
     );
 
     for (const key of tagKeys) {
@@ -207,7 +213,7 @@ export class ThunderbirdTagService {
         const errMsg = String(createError);
         if (errMsg.includes('already exists')) {
           const allTags = await browser.messages.tags.list();
-          const conflicting = allTags.find((t) => t.name === def.title);
+          const conflicting = allTags.find((t) => t.tag === def.title);
           if (conflicting) {
             logger.warn(
               `Reactive migration: deleting "${conflicting.key}" (title="${def.title}"), then retrying create "${key}"`
