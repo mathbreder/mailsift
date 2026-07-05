@@ -13,6 +13,7 @@
  */
 
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
+import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-scheduler.js';
 import { logger } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
@@ -62,6 +63,12 @@ const KEEPALIVE_ALARM = 'classify-keepalive';
  */
 const KEEPALIVE_INTERVAL = 0.5;
 
+/** Name of the alarm that periodically checks the auto-analysis schedule. */
+const AUTO_ANALYSIS_ALARM = 'auto-analysis-tick';
+
+/** How often (minutes) the auto-analysis tick fires. */
+const AUTO_ANALYSIS_TICK_MINUTES = 1;
+
 /**
  * Initializes the add-on when Thunderbird loads the background script.
  *
@@ -97,6 +104,13 @@ async function initialize(): Promise<void> {
   // Listen for messages from the popup
   browser.runtime.onMessage.addListener(handleMessage);
 
+  // Periodic tick that drives the scheduled auto-analysis queue — see
+  // src/infrastructure/scheduling/auto-analysis-scheduler.ts. Recreated
+  // on every background script load, so it survives Thunderbird restarts.
+  await browser.alarms.create(AUTO_ANALYSIS_ALARM, {
+    periodInMinutes: AUTO_ANALYSIS_TICK_MINUTES,
+  });
+
   // Keepalive alarm: prevents Thunderbird from suspending the event page
   // while a classification is in-flight. The alarm is created before the
   // classification starts and cleared when it finishes (see the
@@ -112,6 +126,11 @@ async function initialize(): Promise<void> {
       // regardless of when the promise microtask executes.
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
       browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
+    } else if (alarm.name === AUTO_ANALYSIS_ALARM) {
+      // eslint-disable-next-line @typescript-eslint/no-floating-promises
+      runAutoAnalysisTick(useCase).catch((error) => {
+        logger.error('Auto-analysis tick failed:', error);
+      });
     }
   });
 
