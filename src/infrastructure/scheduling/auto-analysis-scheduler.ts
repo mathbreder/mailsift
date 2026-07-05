@@ -99,21 +99,24 @@ async function processQueuedEmail(
     return;
   }
 
-  await autoAnalysisStateRepo.setState(item.headerMessageId, {
-    state: 'in_progress',
-    accountId: item.accountId,
-    folderPath: item.folderPath,
-  });
-
   const numericId = await resolveMessageId(item.headerMessageId);
   if (numericId === undefined) {
     // The message no longer exists where expected (moved/deleted between
-    // discovery and processing) — not a user or AI error, just drop it.
+    // discovery and processing). No state is written for it, so if it
+    // reappears later (e.g. moved to another monitored folder under the
+    // same Message-ID), a future discovery pass picks it up again instead
+    // of it being stuck behind a stale `in_progress` record forever.
     logger.warn(
       `Auto-analysis: message ${item.headerMessageId} could not be resolved, dropping from queue.`
     );
     return;
   }
+
+  await autoAnalysisStateRepo.setState(item.headerMessageId, {
+    state: 'in_progress',
+    accountId: item.accountId,
+    folderPath: item.folderPath,
+  });
 
   await keepalive.begin();
   let outcome: ExecuteOutcome;
