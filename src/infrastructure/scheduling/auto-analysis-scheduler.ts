@@ -11,6 +11,7 @@ import type {
   ClassifySelectedEmailUseCase,
   ExecuteOutcome,
 } from '../../application/classify-selected-email.use-case.js';
+import type { AnalyzeEmailSecurityUseCase } from '../../application/analyze-email-security.use-case.js';
 import { autoAnalysisSettingsRepo, type AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
 import { autoAnalysisQueueRepo, type QueuedEmail } from './auto-analysis-queue.js';
 import { autoAnalysisStateRepo } from './auto-analysis-state.js';
@@ -92,6 +93,7 @@ function isWithinOvernightWindow(
  */
 export async function runAutoAnalysisTick(
   useCase: ClassifySelectedEmailUseCase,
+  securityUseCase: AnalyzeEmailSecurityUseCase,
   keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
   const settings = await autoAnalysisSettingsRepo.get();
@@ -127,12 +129,13 @@ export async function runAutoAnalysisTick(
     return;
   }
 
-  await processQueuedEmail(useCase, item, keepalive);
+  await processQueuedEmail(useCase, securityUseCase, item, keepalive);
 }
 
 /** Processes a single queued email, applying the retry policy on failure. */
 async function processQueuedEmail(
   useCase: ClassifySelectedEmailUseCase,
+  securityUseCase: AnalyzeEmailSecurityUseCase,
   item: QueuedEmail,
   keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
@@ -163,6 +166,20 @@ async function processQueuedEmail(
   let outcome: ExecuteOutcome;
   try {
     outcome = await useCase.execute(numericId, 'auto');
+
+    // Best-effort security analysis, only after a successful
+    // organizational classification, and still inside the keepalive
+    // bracket (it makes its own Ollama call). A failure here is logged
+    // and swallowed — it never affects the queue/retry policy below,
+    // since the email is already `analyzed` by the classification that
+    // just succeeded.
+    if (outcome.outcome === 'success') {
+      try {
+        await securityUseCase.execute(numericId, 'auto');
+      } catch (error) {
+        logger.error('Auto-analysis: security analysis step failed (best-effort, not retried):', error);
+      }
+    }
   } finally {
     await keepalive.end();
   }

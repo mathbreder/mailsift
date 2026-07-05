@@ -112,7 +112,7 @@ async function setupAlarmListeners(): Promise<void> {
       browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
     } else if (alarm.name === AUTO_ANALYSIS_ALARM) {
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      runAutoAnalysisTick(useCase, {
+      runAutoAnalysisTick(useCase, securityUseCase, {
         begin: async () => {
           activeClassifications++;
           await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
