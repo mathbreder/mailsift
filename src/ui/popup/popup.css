@@ -480,3 +480,55 @@ body {
 .settings__test-result--error {
   color: var(--danger);
 }
+
+.field__hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.settings__email-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.settings__email-input-row .field__input {
+  flex: 1;
+}
+
+.settings__email-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings__email-list:not(:empty) {
+  margin-top: 6px;
+}
+
+.settings__email-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  padding: 3px 6px 3px 10px;
+  border-radius: 999px;
+  background: rgba(137, 180, 250, 0.15);
+  color: var(--primary);
+}
+
+.settings__email-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 50%;
+}
+
+.settings__email-remove:hover {
+  background: rgba(243, 139, 168, 0.2);
+  color: var(--danger);
+}

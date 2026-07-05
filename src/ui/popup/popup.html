@@ -107,6 +107,16 @@
         </select>
       </div>
 
+      <div class="field">
+        <label class="field__label" for="settingsMyEmailInput">Meus e-mails</label>
+        <div class="settings__email-input-row">
+          <input type="email" id="settingsMyEmailInput" class="field__input" placeholder="voce@dominio.com" />
+          <button type="button" id="addMyEmailBtn" class="btn btn--secondary">Adicionar</button>
+        </div>
+        <div id="myEmailsList" class="settings__email-list"></div>
+        <p class="field__hint">Usado para informar à IA se o e-mail foi endereçado diretamente a você (em vez de, por exemplo, uma lista de e-mails).</p>
+      </div>
+
       <div id="saveStatus" class="settings__status"></div>
 
       <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>

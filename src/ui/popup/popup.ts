@@ -295,9 +295,60 @@ const transportEl = $('settingsTransport') as HTMLSelectElement;
 const saveStatusEl = $('saveStatus');
 const testBtn = $('testConnectionBtn') as HTMLButtonElement;
 const testResultEl = $('testResult');
+const myEmailInputEl = $('settingsMyEmailInput') as HTMLInputElement;
+const addMyEmailBtn = $('addMyEmailBtn') as HTMLButtonElement;
+const myEmailsListEl = $('myEmailsList') as HTMLDivElement;
 
 let currentSettings: AiSettings | null = null;
 let saveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+let myEmails: string[] = [];
+
+// ── "My emails" list ────────────────────────────────────────
+
+function renderMyEmails(): void {
+  myEmailsListEl.innerHTML = '';
+  for (const email of myEmails) {
+    const chip = document.createElement('span');
+    chip.className = 'settings__email-chip';
+
+    const label = document.createElement('span');
+    label.textContent = email;
+    chip.appendChild(label);
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'settings__email-remove';
+    removeBtn.title = 'Remover';
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', () => {
+      myEmails = myEmails.filter((e) => e !== email);
+      renderMyEmails();
+      triggerAutoSave();
+    });
+    chip.appendChild(removeBtn);
+
+    myEmailsListEl.appendChild(chip);
+  }
+}
+
+function addMyEmail(): void {
+  const value = myEmailInputEl.value.trim().toLowerCase();
+  if (!value) return;
+  if (!myEmails.includes(value)) {
+    myEmails.push(value);
+    renderMyEmails();
+    triggerAutoSave();
+  }
+  myEmailInputEl.value = '';
+}
+
+addMyEmailBtn.addEventListener('click', addMyEmail);
+myEmailInputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addMyEmail();
+  }
+});
 
 function updateFieldVisibility(provider: AiProvider): void {
   const needsApiKey = provider === 'openrouter' || provider === 'deepseek';
@@ -382,6 +433,7 @@ function getFormValues(): AiSettings {
     apiKey: apiKeyEl.value.trim() || undefined,
     timeout: parseInt(timeoutEl.value, 10) || 300,
     transportMode: transportEl.value as 'standard' | 'integrated',
+    myEmails: [...myEmails],
   };
 }
 
@@ -392,6 +444,8 @@ function applySettings(settings: AiSettings): void {
   apiKeyEl.value = settings.apiKey ?? '';
   timeoutEl.value = String(settings.timeout);
   transportEl.value = settings.transportMode;
+  myEmails = [...(settings.myEmails ?? [])];
+  renderMyEmails();
   updateFieldVisibility(settings.provider);
   currentSettings = settings;
   if (settings.provider === 'ollama') {

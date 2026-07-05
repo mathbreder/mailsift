@@ -25,6 +25,7 @@ import type { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
 import { settingsRepo } from '../infrastructure/settings/settings.js';
 import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
 import { buildClassificationPrompt } from '../infrastructure/prompts/classify-email.prompt.js';
+import { isAddressedToAny } from '../domain/email-address.js';
 import { historyRepo, type RawAiExchange } from '../infrastructure/ollama/ollama-history.js';
 
 // ── Internal helpers ────────────────────────────────────────────
@@ -81,8 +82,12 @@ export class ClassifySelectedEmailUseCase {
 
   /**
    * Runs the full classification flow.
+   *
+   * @param messageId - Explicit message to classify (e.g. from a
+   * context-menu click on a specific row). When omitted, falls back to
+   * whatever is currently selected in the active mail tab (toolbar click).
    */
-  async execute(): Promise<void> {
+  async execute(messageId?: number): Promise<void> {
     try {
       // Read settings from storage and create client fresh each execution
       const settings = await settingsRepo.get();
@@ -90,7 +95,7 @@ export class ClassifySelectedEmailUseCase {
       this.model = resolveModel(settings);
 
       logger.info(`Starting classification with provider=${settings.provider}, model=${this.model}...`);
-      const emailResult = await this.emailReader.getSelectedEmail();
+      const emailResult = await this.emailReader.getSelectedEmail(messageId);
 
       if (!emailResult.success) {
         await this.notificationService.showError(emailResult.error);
@@ -102,7 +107,8 @@ export class ClassifySelectedEmailUseCase {
       // 2. Detect prompt injection BEFORE sending to AI
       const injectionCheck = detectPromptInjection(
         email.subject,
-        email.textBody
+        email.textBody,
+        email.attachmentNames
       );
 
       if (injectionCheck.detected) {
@@ -127,7 +133,10 @@ export class ClassifySelectedEmailUseCase {
       }
 
       // 3 & 4. Build prompt and call Ollama
-      const classificationResult = await this.classifyWithOllama(email);
+      const classificationResult = await this.classifyWithOllama(
+        email,
+        settings.myEmails
+      );
 
       if (!classificationResult.success) {
         // Save failed history entry
@@ -208,17 +217,24 @@ export class ClassifySelectedEmailUseCase {
    * in `saveHistory()`, which calls `historyRepo.add()` instead.
    */
   private async classifyWithOllama(
-    email: EmailMessage
+    email: EmailMessage,
+    myEmails: readonly string[]
   ): Promise<
     | { success: true; value: ClassifyResult }
     | { success: false; error: Error; raw: RawAiExchange }
   > {
     // Build safe prompt
-    const prompt = buildClassificationPrompt(
-      email.subject,
-      email.sender,
-      email.textBody
-    );
+    const prompt = buildClassificationPrompt({
+      subject: email.subject,
+      sender: email.sender,
+      recipients: email.recipients,
+      body: email.textBody,
+      attachmentNames: email.attachmentNames,
+      isAddressedToUser:
+        myEmails.length > 0
+          ? isAddressedToAny(email.recipients, myEmails)
+          : undefined,
+    });
 
     // Call Ollama *before* any storage.local operation to avoid a race
     // condition where the storage transaction triggers an event-page
@@ -304,8 +320,15 @@ export class ClassifySelectedEmailUseCase {
       );
     }
 
-    // Validate priority
-    const priority = parsed['priority'];
+    // Validate priority. Smaller models sometimes echo the "low_priority"
+    // category name here instead of the plain priority scale (e.g.
+    // "low_priority" instead of "low") — normalize that specific,
+    // predictable confusion before rejecting the response.
+    const rawPriority = parsed['priority'];
+    const priority =
+      typeof rawPriority === 'string' && rawPriority.endsWith('_priority')
+        ? rawPriority.slice(0, -'_priority'.length)
+        : rawPriority;
     if (
       typeof priority !== 'string' ||
       !ALLOWED_PRIORITIES.includes(priority)

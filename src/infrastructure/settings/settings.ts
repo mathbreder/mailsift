@@ -32,6 +32,12 @@ export interface AiSettings {
   timeout: number;
   /** Transport mode for Ollama (ignored for other providers). */
   transportMode: TransportMode;
+  /**
+   * The user's own email addresses (across accounts/aliases). Used to
+   * tell the AI whether a classified email was addressed directly to
+   * the user, versus e.g. a mailing list or a forward.
+   */
+  myEmails: string[];
 }
 
 /** Storage key used for the settings object. */
@@ -45,6 +51,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
   apiKey: undefined,
   timeout: 300,
   transportMode: 'standard',
+  myEmails: [],
 };
 
 /**

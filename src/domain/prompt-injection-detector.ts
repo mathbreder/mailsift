@@ -192,20 +192,28 @@ const THRESHOLD_HIGH = 60;
  *
  * @param subject - Email subject.
  * @param body - Text body of the email (already extracted).
+ * @param attachmentNames - Attachment file names (metadata only —
+ *   attachment content is never read, but names are still
+ *   attacker-controlled strings and must be scanned like any other data).
  * @returns Analysis result.
  */
 export function detectPromptInjection(
   subject: string,
-  body: string
+  body: string,
+  attachmentNames: readonly string[] = []
 ): InjectionSuspicion {
   const matchedPatterns: string[] = [];
   let totalScore = 0;
+  const bodyWithAttachmentNames =
+    attachmentNames.length > 0
+      ? `${body}\n${attachmentNames.join('\n')}`
+      : body;
 
   for (const pattern of INJECTION_PATTERNS) {
     let textToSearch = '';
 
     if (pattern.flags === 'content' || pattern.flags === 'both') {
-      textToSearch += body + '\n';
+      textToSearch += bodyWithAttachmentNames + '\n';
     }
     if (pattern.flags === 'subject' || pattern.flags === 'both') {
       textToSearch += subject;
