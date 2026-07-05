@@ -7,7 +7,10 @@
  * email, applying the retry policy for failures.
  */
 
-import type { ClassifySelectedEmailUseCase } from '../../application/classify-selected-email.use-case.js';
+import type {
+  ClassifySelectedEmailUseCase,
+  ExecuteOutcome,
+} from '../../application/classify-selected-email.use-case.js';
 import { autoAnalysisSettingsRepo, type AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
 import { autoAnalysisQueueRepo, type QueuedEmail } from './auto-analysis-queue.js';
 import { autoAnalysisStateRepo } from './auto-analysis-state.js';
@@ -43,7 +46,10 @@ function isWithinWindow(
  * hasn't elapsed, the run's batch limit was reached, or nothing is
  * pending.
  */
-export async function runAutoAnalysisTick(useCase: ClassifySelectedEmailUseCase): Promise<void> {
+export async function runAutoAnalysisTick(
+  useCase: ClassifySelectedEmailUseCase,
+  keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
+): Promise<void> {
   const settings = await autoAnalysisSettingsRepo.get();
 
   if (!settings.enabled) {
@@ -77,14 +83,22 @@ export async function runAutoAnalysisTick(useCase: ClassifySelectedEmailUseCase)
     return;
   }
 
-  await processQueuedEmail(useCase, item);
+  await processQueuedEmail(useCase, item, keepalive);
 }
 
 /** Processes a single queued email, applying the retry policy on failure. */
 async function processQueuedEmail(
   useCase: ClassifySelectedEmailUseCase,
-  item: QueuedEmail
+  item: QueuedEmail,
+  keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
+  if (await autoAnalysisStateRepo.isTerminal(item.headerMessageId)) {
+    // Already analyzed/failed/ignored by a manual action or an earlier
+    // auto run while it was still sitting in the queue — expected,
+    // silent no-op. Never reprocess a terminal email.
+    return;
+  }
+
   await autoAnalysisStateRepo.setState(item.headerMessageId, {
     state: 'in_progress',
     accountId: item.accountId,
@@ -101,7 +115,13 @@ async function processQueuedEmail(
     return;
   }
 
-  const outcome = await useCase.execute(numericId, 'auto');
+  await keepalive.begin();
+  let outcome: ExecuteOutcome;
+  try {
+    outcome = await useCase.execute(numericId, 'auto');
+  } finally {
+    await keepalive.end();
+  }
 
   if (outcome.outcome === 'success') {
     await autoAnalysisSessionRepo.recordProcessed();

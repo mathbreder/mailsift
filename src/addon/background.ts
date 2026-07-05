@@ -128,7 +128,16 @@ async function initialize(): Promise<void> {
       browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
     } else if (alarm.name === AUTO_ANALYSIS_ALARM) {
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      runAutoAnalysisTick(useCase).catch((error) => {
+      runAutoAnalysisTick(useCase, {
+        begin: async () => {
+          isClassifying = true;
+          await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
+        },
+        end: async () => {
+          isClassifying = false;
+          await browser.alarms.clear(KEEPALIVE_ALARM);
+        },
+      }).catch((error) => {
         logger.error('Auto-analysis tick failed:', error);
       });
     }

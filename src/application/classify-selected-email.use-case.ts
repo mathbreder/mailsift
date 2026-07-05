@@ -76,16 +76,11 @@ export class ClassifySelectedEmailUseCase {
   private readonly emailReader: ThunderbirdEmailReader;
   private readonly tagService: ThunderbirdTagService;
   private readonly notificationService: ThunderbirdNotificationService;
-  private ollamaClient!: OllamaClient;
-
-  /** Model used by the client — read for history logging. */
-  private model!: string;
 
   constructor() {
     this.emailReader = new ThunderbirdEmailReader();
     this.tagService = new ThunderbirdTagService();
     this.notificationService = new ThunderbirdNotificationService();
-    // Client and model are initialized in execute() from settings
   }
 
   /**
@@ -110,10 +105,10 @@ export class ClassifySelectedEmailUseCase {
     try {
       // Read settings from storage and create client fresh each execution
       const settings = await settingsRepo.get();
-      this.ollamaClient = createOllamaClient(settings);
-      this.model = resolveModel(settings);
+      const ollamaClient = createOllamaClient(settings);
+      const model = resolveModel(settings);
 
-      logger.info(`Starting classification with provider=${settings.provider}, model=${this.model}...`);
+      logger.info(`Starting classification with provider=${settings.provider}, model=${model}...`);
       const emailResult = await this.emailReader.getSelectedEmail(messageId);
 
       if (!emailResult.success) {
@@ -144,12 +139,15 @@ export class ClassifySelectedEmailUseCase {
           injectionCheck.severity
         );
 
-        await this.saveHistory({
-          email,
-          injectionCheck,
-          success: false,
-          error: injectionError.message,
-        });
+        await this.saveHistory(
+          {
+            email,
+            injectionCheck,
+            success: false,
+            error: injectionError.message,
+          },
+          model
+        );
 
         await this.notificationService.showError(injectionError, { silent: silentErrors });
         return { outcome: 'error', errorKind: 'content', error: injectionError };
@@ -158,18 +156,23 @@ export class ClassifySelectedEmailUseCase {
       // 3 & 4. Build prompt and call Ollama
       const classificationResult = await this.classifyWithOllama(
         email,
-        settings.myEmails
+        settings.myEmails,
+        ollamaClient,
+        model
       );
 
       if (!classificationResult.success) {
         // Save failed history entry
-        await this.saveHistory({
-          email,
-          injectionCheck,
-          success: false,
-          error: classificationResult.error.message,
-          raw: classificationResult.raw,
-        });
+        await this.saveHistory(
+          {
+            email,
+            injectionCheck,
+            success: false,
+            error: classificationResult.error.message,
+            raw: classificationResult.raw,
+          },
+          model
+        );
 
         await this.notificationService.showError(classificationResult.error, { silent: silentErrors });
         return {
@@ -188,27 +191,33 @@ export class ClassifySelectedEmailUseCase {
       );
 
       if (!tagResult.success) {
-        await this.saveHistory({
-          email,
-          injectionCheck,
-          success: false,
-          error: tagResult.error.message,
-          classification,
-          raw,
-        });
+        await this.saveHistory(
+          {
+            email,
+            injectionCheck,
+            success: false,
+            error: tagResult.error.message,
+            classification,
+            raw,
+          },
+          model
+        );
 
         await this.notificationService.showError(tagResult.error, { silent: silentErrors });
         return { outcome: 'error', errorKind: 'content', error: tagResult.error };
       }
 
       // 6. Save success history entry
-      await this.saveHistory({
-        email,
-        injectionCheck,
-        success: true,
-        classification,
-        raw,
-      });
+      await this.saveHistory(
+        {
+          email,
+          injectionCheck,
+          success: true,
+          classification,
+          raw,
+        },
+        model
+      );
 
       // Unify manual/automatic flows: mark the email as analyzed so the
       // scheduled queue never reprocesses something the user (or an
@@ -272,7 +281,9 @@ export class ClassifySelectedEmailUseCase {
    */
   private async classifyWithOllama(
     email: EmailMessage,
-    myEmails: readonly string[]
+    myEmails: readonly string[],
+    ollamaClient: OllamaClient,
+    model: string
   ): Promise<
     | { success: true; value: ClassifyResult }
     | { success: false; error: Error; raw: RawAiExchange }
@@ -294,8 +305,8 @@ export class ClassifySelectedEmailUseCase {
     // condition where the storage transaction triggers an event-page
     // suspension check that closes the Experiment API IPC conduit.
     const raw: RawAiExchange = { prompt, response: '' };
-    const ollamaResult = await this.ollamaClient.chat({
-      model: this.model,
+    const ollamaResult = await ollamaClient.chat({
+      model,
       prompt,
     });
 
@@ -449,9 +460,9 @@ export class ClassifySelectedEmailUseCase {
    * creating a duplicate — preserving the prompt that was saved before
    * the API call.
    */
-  private async saveHistory(input: SaveHistoryInput): Promise<void> {
+  private async saveHistory(input: SaveHistoryInput, model: string): Promise<void> {
     const data = {
-      model: this.model,
+      model,
       emailSubject: input.email.subject,
       emailFrom: input.email.sender,
       success: input.success,
