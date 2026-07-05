@@ -8,6 +8,16 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import { settingsRepo, getProviderDefaults, type AiSettings, type AiProvider } from '../../infrastructure/settings/settings.js';
+import {
+  autoAnalysisSettingsRepo,
+  type AutoAnalysisSettings,
+  type MonitoredFolder,
+} from '../../infrastructure/settings/auto-analysis-settings.js';
+import {
+  listAccountsWithFolders,
+  getInboxFolders,
+  flattenFolders,
+} from '../../infrastructure/scheduling/mail-folder-discovery.js';
 
 // ── DOM refs ────────────────────────────────────────────────
 
@@ -295,6 +305,15 @@ const transportEl = $('settingsTransport') as HTMLSelectElement;
 const saveStatusEl = $('saveStatus');
 const testBtn = $('testConnectionBtn') as HTMLButtonElement;
 const testResultEl = $('testResult');
+const autoAnalysisEnabledEl = $('autoAnalysisEnabled') as HTMLInputElement;
+const autoAnalysisFieldsEl = $('autoAnalysisFields');
+const autoAnalysisStartTimeEl = $('autoAnalysisStartTime') as HTMLInputElement;
+const autoAnalysisEndTimeEl = $('autoAnalysisEndTime') as HTMLInputElement;
+const autoAnalysisBatchLimitEl = $('autoAnalysisBatchLimit') as HTMLInputElement;
+const autoAnalysisIntervalEl = $('autoAnalysisInterval') as HTMLInputElement;
+const autoAnalysisFolderTreeEl = $('autoAnalysisFolderTree') as HTMLDivElement;
+
+let autoAnalysisSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
 const myEmailInputEl = $('settingsMyEmailInput') as HTMLInputElement;
 const addMyEmailBtn = $('addMyEmailBtn') as HTMLButtonElement;
 const myEmailsListEl = $('myEmailsList') as HTMLDivElement;
@@ -580,9 +599,145 @@ async function loadSettings(): Promise<void> {
   }
 }
 
+// ── Auto-analysis settings ───────────────────────────────────
+
+function getSelectedDays(): number[] {
+  const checkboxes = document.querySelectorAll<HTMLInputElement>('.auto-analysis__day');
+  return Array.from(checkboxes)
+    .filter((cb) => cb.checked)
+    .map((cb) => Number(cb.value));
+}
+
+function setSelectedDays(days: readonly number[]): void {
+  const checkboxes = document.querySelectorAll<HTMLInputElement>('.auto-analysis__day');
+  checkboxes.forEach((cb) => {
+    cb.checked = days.includes(Number(cb.value));
+  });
+}
+
+function getSelectedFolders(): MonitoredFolder[] {
+  const checkboxes = document.querySelectorAll<HTMLInputElement>(
+    '.auto-analysis__folder-checkbox:not(:disabled)'
+  );
+  return Array.from(checkboxes)
+    .filter((cb) => cb.checked)
+    .map((cb) => ({
+      accountId: cb.dataset.accountId ?? '',
+      folderPath: cb.dataset.folderPath ?? '',
+    }));
+}
+
+async function renderFolderTree(selectedFolders: readonly MonitoredFolder[]): Promise<void> {
+  while (autoAnalysisFolderTreeEl.firstChild) {
+    autoAnalysisFolderTreeEl.removeChild(autoAnalysisFolderTreeEl.firstChild);
+  }
+  const accounts = await listAccountsWithFolders();
+  const inboxRefs = getInboxFolders(accounts);
+
+  for (const account of accounts) {
+    const accountLabel = document.createElement('div');
+    accountLabel.className = 'auto-analysis__folder-item auto-analysis__folder-item--account';
+    accountLabel.textContent = account.name;
+    autoAnalysisFolderTreeEl.appendChild(accountLabel);
+
+    for (const folder of flattenFolders(account.folders)) {
+      const isInbox = inboxRefs.some(
+        (r) => r.accountId === account.id && r.folderPath === folder.path
+      );
+      const isSelected =
+        isInbox ||
+        selectedFolders.some(
+          (f) => f.accountId === account.id && f.folderPath === folder.path
+        );
+
+      const item = document.createElement('label');
+      item.className =
+        'auto-analysis__folder-item' + (isInbox ? ' auto-analysis__folder-item--disabled' : '');
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'auto-analysis__folder-checkbox';
+      checkbox.dataset.accountId = account.id;
+      checkbox.dataset.folderPath = folder.path;
+      checkbox.checked = isSelected;
+      checkbox.disabled = isInbox;
+      checkbox.addEventListener('change', triggerAutoAnalysisAutoSave);
+
+      const text = document.createElement('span');
+      text.textContent = folder.path + (isInbox ? ' (sempre incluída)' : '');
+
+      item.appendChild(checkbox);
+      item.appendChild(text);
+      autoAnalysisFolderTreeEl.appendChild(item);
+    }
+  }
+}
+
+function applyAutoAnalysisSettings(settings: AutoAnalysisSettings): void {
+  autoAnalysisEnabledEl.checked = settings.enabled;
+  autoAnalysisFieldsEl.hidden = !settings.enabled;
+  autoAnalysisStartTimeEl.value = settings.startTime;
+  autoAnalysisEndTimeEl.value = settings.endTime;
+  autoAnalysisBatchLimitEl.value = String(settings.batchLimitPerRun);
+  autoAnalysisIntervalEl.value = String(settings.intervalBetweenAnalysesSeconds);
+  setSelectedDays(settings.activeDays);
+  renderFolderTree(settings.folders);
+}
+
+function getAutoAnalysisFormValues(): AutoAnalysisSettings {
+  return {
+    enabled: autoAnalysisEnabledEl.checked,
+    startTime: autoAnalysisStartTimeEl.value || '08:00',
+    endTime: autoAnalysisEndTimeEl.value || '18:00',
+    activeDays: getSelectedDays(),
+    batchLimitPerRun: parseInt(autoAnalysisBatchLimitEl.value, 10) || 20,
+    intervalBetweenAnalysesSeconds: parseInt(autoAnalysisIntervalEl.value, 10) || 30,
+    folders: getSelectedFolders(),
+  };
+}
+
+function triggerAutoAnalysisAutoSave(): void {
+  if (autoAnalysisSaveTimeoutId) clearTimeout(autoAnalysisSaveTimeoutId);
+  autoAnalysisSaveTimeoutId = setTimeout(async () => {
+    const values = getAutoAnalysisFormValues();
+    try {
+      await autoAnalysisSettingsRepo.save(values);
+      showSaveStatus('success', 'Salvo ✓');
+    } catch {
+      showSaveStatus('error', 'Erro ao salvar ✗');
+    }
+  }, 500);
+}
+
+autoAnalysisEnabledEl.addEventListener('change', () => {
+  autoAnalysisFieldsEl.hidden = !autoAnalysisEnabledEl.checked;
+  triggerAutoAnalysisAutoSave();
+});
+autoAnalysisStartTimeEl.addEventListener('input', triggerAutoAnalysisAutoSave);
+autoAnalysisEndTimeEl.addEventListener('input', triggerAutoAnalysisAutoSave);
+autoAnalysisBatchLimitEl.addEventListener('input', triggerAutoAnalysisAutoSave);
+autoAnalysisIntervalEl.addEventListener('input', triggerAutoAnalysisAutoSave);
+document
+  .querySelectorAll('.auto-analysis__day')
+  .forEach((cb) => cb.addEventListener('change', triggerAutoAnalysisAutoSave));
+
+async function loadAutoAnalysisSettings(): Promise<void> {
+  try {
+    const settings = await autoAnalysisSettingsRepo.get();
+    applyAutoAnalysisSettings(settings);
+  } catch (error) {
+    const msg =
+      error instanceof Error
+        ? error.message
+        : 'Erro ao carregar configurações de análise automática';
+    showSaveStatus('error', msg);
+  }
+}
+
 // ── Init ────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
   loadHistory();
   loadSettings();
+  loadAutoAnalysisSettings();
 });
