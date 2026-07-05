@@ -117,6 +117,56 @@
         <p class="field__hint">Usado para informar à IA se o e-mail foi endereçado diretamente a você (em vez de, por exemplo, uma lista de e-mails).</p>
       </div>
 
+      <div class="field">
+        <label class="field__label">
+          <input type="checkbox" id="autoAnalysisEnabled" />
+          Análise automática agendada
+        </label>
+      </div>
+
+      <div id="autoAnalysisFields" class="auto-analysis" hidden>
+        <div class="field">
+          <label class="field__label" for="autoAnalysisStartTime">Horário inicial</label>
+          <input type="time" id="autoAnalysisStartTime" class="field__input field__input--short" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="autoAnalysisEndTime">Horário final</label>
+          <input type="time" id="autoAnalysisEndTime" class="field__input field__input--short" />
+        </div>
+
+        <div class="field">
+          <label class="field__label">Dias ativos</label>
+          <div class="auto-analysis__days">
+            <label><input type="checkbox" class="auto-analysis__day" value="0" />Dom</label>
+            <label><input type="checkbox" class="auto-analysis__day" value="1" />Seg</label>
+            <label><input type="checkbox" class="auto-analysis__day" value="2" />Ter</label>
+            <label><input type="checkbox" class="auto-analysis__day" value="3" />Qua</label>
+            <label><input type="checkbox" class="auto-analysis__day" value="4" />Qui</label>
+            <label><input type="checkbox" class="auto-analysis__day" value="5" />Sex</label>
+            <label><input type="checkbox" class="auto-analysis__day" value="6" />Sáb</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="autoAnalysisBatchLimit">Limite de e-mails por execução</label>
+          <input type="number" id="autoAnalysisBatchLimit" class="field__input field__input--short" min="1" max="500" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="autoAnalysisInterval">Intervalo entre análises (segundos)</label>
+          <input type="number" id="autoAnalysisInterval" class="field__input field__input--short" min="1" max="3600" />
+        </div>
+
+        <div class="field">
+          <label class="field__label">Pastas monitoradas</label>
+          <div id="autoAnalysisFolderTree" class="auto-analysis__folder-tree">
+            <!-- Rendered by popup.ts -->
+          </div>
+          <p class="field__hint">A Inbox de cada conta é sempre incluída e não pode ser desmarcada.</p>
+        </div>
+      </div>
+
       <div id="saveStatus" class="settings__status"></div>
 
       <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
