@@ -19,7 +19,9 @@
     "storage",
     "notifications",
     "menus",
-    "alarms"
+    "alarms",
+    "accounts",
+    "unlimitedStorage"
   ],
   "action": {
     "default_title": "Classify with Ollama",

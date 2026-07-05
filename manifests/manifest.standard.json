@@ -19,7 +19,9 @@
     "storage",
     "notifications",
     "menus",
-    "alarms"
+    "alarms",
+    "accounts",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "http://localhost:11434/*",

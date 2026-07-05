@@ -20,10 +20,13 @@ declare namespace BrowserNS {
     name: string;
     path: string;
     type: string;
+    accountId: string;
+    subFolders?: MailFolder[];
   }
 
   interface MailMessageListPart {
-    id: number;
+    /** Continuation token for `messages.continueList`; null when there are no more pages. */
+    id: string | null;
     messages: MessageHeader[];
   }
 
@@ -36,6 +39,14 @@ declare namespace BrowserNS {
     flagged: boolean;
     tags: string[];
     read: boolean;
+    /**
+     * The RFC 822 `Message-ID` header — a stable identity across
+     * sessions/reindexing, unlike the numeric `id` above which is only
+     * stable within the current session.
+     */
+    headerMessageId: string;
+    /** The folder this message currently lives in. */
+    folder?: MailFolder;
   }
 
   interface MessagePart {
@@ -83,6 +94,11 @@ declare namespace BrowserNS {
     getSelectedMessages(tabId: number): Promise<MailMessageListPart>;
   }
 
+  interface MessageQueryInfo {
+    folder?: MailFolder;
+    headerMessageId?: string;
+  }
+
   interface Messages {
     get(messageId: number): Promise<MessageHeader>;
     getFull(messageId: number): Promise<MessagePart>;
@@ -92,6 +108,12 @@ declare namespace BrowserNS {
     ): Promise<MessageHeader>;
     /** Tag management (MV3 — moved from top-level `browser.tags`). */
     tags: Tags;
+    /** Lists messages in a folder, paginated. */
+    list(folder: MailFolder): Promise<MailMessageListPart>;
+    /** Continues a paginated list from a previous `list()`/`query()` call. */
+    continueList(messageListId: string): Promise<MailMessageListPart>;
+    /** Queries messages by criteria (e.g. resolving a `headerMessageId` back to a live message). */
+    query(queryInfo: MessageQueryInfo): Promise<MailMessageListPart>;
   }
 
   interface Tags {
@@ -181,6 +203,7 @@ declare namespace BrowserNS {
 
   interface Menus {
     create(options: CreateMenuOptions): void;
+    removeAll(): Promise<void>;
     onClicked: {
       addListener(
         callback: (info: OnClickData, tab?: Tab) => void
@@ -217,6 +240,39 @@ declare namespace BrowserNS {
     ): Promise<Tab>;
   }
 
+  // ── Alarms API ───────────────────────────────────────────
+  interface AlarmCreateInfo {
+    delayInMinutes?: number;
+    periodInMinutes?: number;
+  }
+
+  interface Alarm {
+    name: string;
+    scheduledTime: number;
+    periodInMinutes?: number;
+  }
+
+  interface Alarms {
+    create(name: string, alarmInfo: AlarmCreateInfo): Promise<void>;
+    clear(name: string): Promise<boolean>;
+    onAlarm: {
+      addListener(callback: (alarm: Alarm) => void): void;
+      removeListener(callback: (alarm: Alarm) => void): void;
+    };
+  }
+
+  // ── Accounts API ─────────────────────────────────────────
+  interface MailAccount {
+    id: string;
+    name: string;
+    type: string;
+    folders: MailFolder[];
+  }
+
+  interface Accounts {
+    list(): Promise<MailAccount[]>;
+  }
+
   // ── ollamaBridge Experiment API (Integrated mode only) ────
   interface OllamaBridgeChatRequest {
     model: string;
@@ -245,6 +301,8 @@ declare namespace BrowserNS {
     storage: Storage;
     menus: Menus;
     tabs: Tabs;
+    alarms: Alarms;
+    accounts: Accounts;
     /** Only present in the Integrated build (registers experiment_apis). */
     ollamaBridge?: OllamaBridge;
   }
