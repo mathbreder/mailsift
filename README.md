@@ -225,6 +225,8 @@ The add-on requests only the minimum permissions for the MVP:
 | `tags` | Create and manage AI tags |
 | `notifications` | Display classification results |
 | `storage` | Reserved for future settings |
+| `accounts` | List accounts/folders for the auto-analysis folder picker |
+| `unlimitedStorage` | Per-email analysis state can exceed the default ~5MB `storage.local` quota on large mailboxes |
 
 **The add-on does NOT request permission to:**
 - Send emails ✗
@@ -343,7 +345,7 @@ EMFET, Abnormal AI, and MISP/VirusTotal/urlscan) are recorded in
 [`docs/superpowers/specs/2026-07-05-security-assistant-roadmap-notes.md`](docs/superpowers/specs/2026-07-05-security-assistant-roadmap-notes.md)
 for when each one reaches its own brainstorm:
 
-1. **Scheduling & queue** *(design written, implementation pending)* — a
+1. **Scheduling & queue** *(implemented)* — a
    configurable time window (e.g. only scan 08:00–18:00, chosen weekdays),
    a persistent per-account/folder queue of not-yet-analyzed emails, per-email
    state tracking (`not_analyzed` / `in_progress` / `analyzed` / `failed`),
