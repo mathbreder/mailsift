@@ -324,20 +324,85 @@ Some smaller models may struggle with the exact JSON format. Try:
 - ✅ **Read full message via `messages.getFull`** — extracts complete email content including multipart MIME structure
 - ✅ **HTML→text conversion** — strips tags, scripts, and styles before sending to the AI
 - ✅ **Preserve existing tags** — tags are added without removing or altering existing ones; no email moving or deleting
+- ✅ **Replace stale tags on reclassification** — a superseded tag (e.g. `AI/Priority High` after a re-analysis says `medium`) is removed instead of piling up alongside the new one
+- ✅ **Multi-provider support** — Ollama, OpenRouter, and DeepSeek behind a common client interface (`ollama-client-factory.ts`)
+- ✅ **Settings UI** — preferences page (popup) to choose provider, model, endpoint, API key, timeout, and transport mode
+- ✅ **Attachment metadata only** — attachment file names are given to the AI as context; content is never opened, read, or analyzed
+- ✅ **Sender/recipient awareness** — the AI is told the recipients and whether one of the user's own configured addresses is a direct recipient (vs. e.g. a mailing list)
+- ✅ **Context-menu targets the right email** — classifying via right-click uses the message actually clicked, not whatever happens to be selected/open elsewhere
 
-### Next steps (planned)
+### Email Security Assistant (in progress)
 
-1. **Auto-classify on new mail** — use `messages.onNewMailReceived` to automatically classify emails as they arrive, with configurable opt-in per folder
-2. **Multi-provider support** — abstract the AI provider behind a common interface, supporting Ollama, OpenAI, Google Gemini, Anthropic Claude, Mistral, and DeepSeek
-3. **Customizable tags** — let users configure tag names, colors, and which categories map to which tags via a settings UI
-4. **Settings UI** — a preferences page to choose model, provider, temperature, language, and auto-classify behavior
-5. **Runtime permissions** — use `messenger.permissions.request` to request optional permissions (e.g., accountsRead) only when needed, instead of at install time
-6. **Batch classification** — classify multiple selected emails at once
-7. **Custom rules** — let users define their own classification categories and override AI suggestions
-8. **Classification cache** — avoid re-classifying already processed emails by storing result hashes
-9. **Automatic actions** — optional archive, move, or flag based on classification (with user confirmation)
-10. **Statistics** — classification dashboard with category distribution and trends
-11. **Fallback model** — automatic fallback if the default model is unavailable
+A larger initiative to turn the add-on into a background security assistant —
+scheduled analysis, phishing/spam risk scoring, a locally-learned knowledge
+base, and user feedback. Too large for one pass, so it's split into six
+sub-projects, each with its own design → plan → implementation cycle. Detailed
+technical signals and schema sketches for sub-projects 2, 3, and 6 (drawn from
+comparing SpamAssassin, Rspamd, Microsoft Defender, Gmail, PhishTool, ThePhish,
+EMFET, Abnormal AI, and MISP/VirusTotal/urlscan) are recorded in
+[`docs/superpowers/specs/2026-07-05-security-assistant-roadmap-notes.md`](docs/superpowers/specs/2026-07-05-security-assistant-roadmap-notes.md)
+for when each one reaches its own brainstorm:
+
+1. **Scheduling & queue** *(design written, implementation pending)* — a
+   configurable time window (e.g. only scan 08:00–18:00, chosen weekdays),
+   a persistent per-account/folder queue of not-yet-analyzed emails, per-email
+   state tracking (`not_analyzed` / `in_progress` / `analyzed` / `failed`),
+   and a retry policy that tells connection outages (Ollama down) apart from
+   content errors (bad AI response). Reuses the existing classifier —
+   see [`docs/superpowers/specs/2026-07-05-scheduled-analysis-queue-design.md`](docs/superpowers/specs/2026-07-05-scheduled-analysis-queue-design.md).
+2. **Security/risk-scoring engine** *(not started)* — a new classification
+   dimension beyond today's categories/priority: a 0–100 risk score and a
+   dedicated taxonomy (confiável / provavelmente legítimo / suspeito /
+   possível phishing / spam / golpe provável / precisa revisão manual), with
+   a short human-readable justification, built from sender domain, links,
+   headers, and language — still without ever opening attachments or
+   following links. Signal sources to fold in: header analysis (From/Reply-To
+   mismatch, SPF/DKIM/DMARC as one signal among several — never "passed = safe"
+   on its own, domain lookalikes), link analysis (anchor text vs. real target,
+   homoglyphs/punycode, shorteners), and attachment triage by extension/hash
+   only (never opening/executing).
+3. **Local memory / knowledge base + feedback loop** *(not started)* — a
+   persistent store of trusted/suspicious senders and domains, recurring
+   scam patterns, and the user's manual corrections ("mark as trustworthy",
+   "never trust this domain", etc.), consulted before each analysis so the
+   add-on gets more accurate over time without sending anything off-device.
+   Includes per-sender behavioral profiles (usual link domains, attachment
+   types, subject patterns) so a message is compared against that specific
+   sender's own history, not just generic red flags; also covers retroactive
+   re-analysis of previously "safe" messages when the memory changes (a
+   domain gets blocklisted, a new pattern is learned).
+4. **History screen with manual correction** *(not started)* — extends the
+   existing history popup with risk score, reasons, and per-entry actions to
+   correct a classification, feeding sub-project 3's memory.
+5. **Optional automatic actions** *(not started)* — user-controlled actions
+   beyond tagging: move probable spam to a folder, warn before opening
+   links/attachments in suspicious emails, block remote images. Off by
+   default — manual review stays the priority.
+6. **Optional external threat intelligence** *(not started)* — opt-in lookups
+   against VirusTotal, urlscan, or MISP for URLs/domains/attachment hashes.
+   This is the one piece that conflicts with today's "no data leaves
+   localhost" principle, so it gets its own privacy review and spec, ships
+   disabled by default, and must offer explicit, clearly labeled modes
+   (local-only / hash-only / full lookup) rather than being bundled silently
+   into another sub-project's MVP.
+
+Explicitly **not** planned for any of the above: click-time link interception
+and in-message warning banners (would require manipulating message display,
+a capability the add-on doesn't use today — reconsider only after sub-project
+5, if requested) and real attachment sandboxing/detonation (not feasible from
+a local WebExtension; hash/extension triage in sub-project 2 is the
+deliberate substitute).
+
+### Other next steps (planned)
+
+1. **Customizable tags** — let users configure tag names, colors, and which categories map to which tags via the settings UI
+2. **Batch classification** — classify multiple selected emails at once, on demand (distinct from the scheduled background queue above)
+3. **Runtime permissions** — use `messenger.permissions.request` to request optional permissions (e.g., accountsRead) only when needed, instead of at install time
+4. **Custom rules** — let users define their own classification categories and override AI suggestions
+5. **Statistics** — classification dashboard with category distribution and trends
+6. **Fallback model** — automatic fallback if the default model is unavailable
+
+> Superseded by the Email Security Assistant roadmap above: "auto-classify on new mail" (replaced by the scheduled, pull-based queue) and "classification cache" (replaced by the per-email state tracking in sub-project 1).
 
 ## License
 
