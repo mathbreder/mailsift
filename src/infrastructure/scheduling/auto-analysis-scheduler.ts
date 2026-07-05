@@ -66,11 +66,21 @@ function isWithinWindow(
     return nowMinutes >= startMinutes && nowMinutes < endMinutes;
   }
 
-  // Overnight window (e.g. 22:00–06:00): active from start through
-  // midnight, then from midnight through end. The activeDays check
-  // above still only considers *today's* weekday — the post-midnight
-  // portion of the window is bound to today's date, not "yesterday
-  // night's" configured day.
+  return isWithinOvernightWindow(startMinutes, endMinutes, nowMinutes);
+}
+
+/**
+ * Checks whether `nowMinutes` falls within an overnight window that
+ * crosses midnight (e.g. 22:00–06:00). The `activeDays` check in
+ * the caller already verified today's weekday — the post-midnight
+ * portion of the window is bound to today's date, not the previous
+ * night's configured day.
+ */
+function isWithinOvernightWindow(
+  startMinutes: number,
+  endMinutes: number,
+  nowMinutes: number
+): boolean {
   return nowMinutes >= startMinutes || nowMinutes < endMinutes;
 }
 

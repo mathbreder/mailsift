@@ -219,10 +219,7 @@ async function handleMenuClick(
 ): Promise<void> {
   switch (info.menuItemId) {
     case 'classify-email': {
-      // Use the message the context menu was actually opened on — the
-      // mail tab's "selected" message can differ from the row that was
-      // right-clicked, especially with a message already open elsewhere.
-      const messageId = info.selectedMessages?.messages?.[0]?.id;
+      const messageId = getContextMenuMessageId(info);
       logger.info(`Context menu: classify email triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
       activeClassifications++;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
@@ -250,6 +247,18 @@ async function handleMenuClick(
 async function openHistoryPage(): Promise<void> {
   const url = browser.runtime.getURL('popup.html');
   await browser.tabs.create({ url, active: true });
+}
+
+/**
+ * Extracts the message ID from a context menu click, preferring the
+ * message the context menu was actually opened on rather than the
+ * mail tab's currently "selected" message, which can differ when a
+ * message is already open elsewhere.
+ */
+function getContextMenuMessageId(
+  info: BrowserNS.OnClickData
+): number | undefined {
+  return info.selectedMessages?.messages?.[0]?.id;
 }
 
 /**
