@@ -1,6 +1,7 @@
 import { Result, ok, fail } from '../../shared/result.js';
 import { logger } from '../../shared/logger.js';
 import type { EmailClassification } from '../../domain/email-classification.js';
+import type { SecurityVerdict } from '../../domain/security-verdict.js';
 
 /**
  * Maps categories to Thunderbird tag keys.
@@ -45,7 +46,27 @@ export const RISK_TO_TAG_KEY: Record<string, string> = {
 };
 
 /**
- * Definitions for all AI tags with color and display name.
+ * Maps a security verdict's classification (see
+ * `src/domain/security-verdict.ts`) to its tag key. A separate
+ * dimension from the organizational category/priority/risk tags above
+ * — see ORGANIZATIONAL_TAG_KEYS/SECURITY_TAG_KEYS below for why they
+ * must never be cleared by the same operation.
+ */
+export const SECURITY_CLASSIFICATION_TO_TAG_KEY: Record<string, string> = {
+  trusted: 'ai_security_trusted',
+  probably_safe: 'ai_security_probably_safe',
+  suspicious: 'ai_security_suspicious',
+  possible_phishing: 'ai_security_possible_phishing',
+  spam: 'ai_security_spam',
+  needs_manual_review: 'ai_security_needs_review',
+};
+
+/**
+ * Definitions for all AI tags with color and display name — both the
+ * organizational dimension (categories/priority/risk) and the security
+ * dimension (SECURITY_CLASSIFICATION_TO_TAG_KEY) share this lookup for
+ * tag creation/migration, but ORGANIZATIONAL_TAG_KEYS/SECURITY_TAG_KEYS
+ * below keep the two dimensions' *replacement* logic independent.
  */
 export const AI_TAG_DEFINITIONS: Record<
   string,
@@ -72,7 +93,23 @@ export const AI_TAG_DEFINITIONS: Record<
     title: 'AI/Possible Phishing',
     color: '#B71C1C',
   },
+  ai_security_trusted: { title: 'AI/Security: Trusted', color: '#43A047' },
+  ai_security_probably_safe: { title: 'AI/Security: Probably Safe', color: '#7CB342' },
+  ai_security_suspicious: { title: 'AI/Security: Suspicious', color: '#FFA000' },
+  ai_security_possible_phishing: { title: 'AI/Security: Possible Phishing', color: '#E53935' },
+  ai_security_spam: { title: 'AI/Security: Spam', color: '#757575' },
+  ai_security_needs_review: { title: 'AI/Security: Needs Review', color: '#8E24AA' },
 };
+
+/** Every tag key that belongs to the organizational dimension (categories/priority/risk). */
+const ORGANIZATIONAL_TAG_KEYS = new Set<string>([
+  ...Object.values(CATEGORY_TO_TAG_KEY),
+  ...Object.values(PRIORITY_TO_TAG_KEY),
+  ...Object.values(RISK_TO_TAG_KEY),
+]);
+
+/** Every tag key that belongs to the security-verdict dimension. */
+const SECURITY_TAG_KEYS = new Set<string>(Object.values(SECURITY_CLASSIFICATION_TO_TAG_KEY));
 
 /**
  * Service for managing tags in Thunderbird.
@@ -106,11 +143,13 @@ export class ThunderbirdTagService {
       const header = await browser.messages.get(messageId);
       const currentTags = header.tags || [];
 
-      // 4. Drop stale AI tags from a previous classification (e.g. a
-      // superseded "AI/Priority High") but keep the user's own tags
-      // untouched, then add the current classification's tags.
-      const nonAiTags = currentTags.filter((t) => !(t in AI_TAG_DEFINITIONS));
-      const mergedTags = [...new Set([...nonAiTags, ...tagKeys])];
+      // 4. Drop stale organizational tags from a previous classification
+      // (e.g. a superseded "AI/Priority High"), but keep the user's own
+      // tags AND any security-dimension tag untouched — the two
+      // dimensions are replaced independently (see
+      // ORGANIZATIONAL_TAG_KEYS/SECURITY_TAG_KEYS above).
+      const nonOrganizationalTags = currentTags.filter((t) => !ORGANIZATIONAL_TAG_KEYS.has(t));
+      const mergedTags = [...new Set([...nonOrganizationalTags, ...tagKeys])];
 
       // 5. Apply
       await browser.messages.update(messageId, { tags: mergedTags });
@@ -132,6 +171,45 @@ export class ThunderbirdTagService {
         return fail(error);
       }
       return fail(new Error('Unknown error while applying tags.'));
+    }
+  }
+
+  /**
+   * Applies the security verdict's tag, replacing any previous
+   * security-dimension tag (e.g. a superseded "AI/Security:
+   * Suspicious") while leaving the organizational tags and the user's
+   * own tags untouched.
+   *
+   * @param messageId - Thunderbird message ID.
+   * @param verdict - Security verdict result.
+   * @returns Result indicating success or error.
+   */
+  async applySecurityVerdictTags(
+    messageId: number,
+    verdict: SecurityVerdict
+  ): Promise<Result<void>> {
+    try {
+      const tagKey = SECURITY_CLASSIFICATION_TO_TAG_KEY[verdict.classification];
+      const tagKeys = tagKey ? [tagKey] : [];
+
+      await this.ensureTagsExist(tagKeys);
+
+      const header = await browser.messages.get(messageId);
+      const currentTags = header.tags || [];
+
+      const nonSecurityTags = currentTags.filter((t) => !SECURITY_TAG_KEYS.has(t));
+      const mergedTags = [...new Set([...nonSecurityTags, ...tagKeys])];
+
+      await browser.messages.update(messageId, { tags: mergedTags });
+
+      logger.info(`Security tags applied to email #${messageId}: ${tagKeys.join(', ')}`);
+
+      return ok(undefined);
+    } catch (error) {
+      if (error instanceof Error) {
+        return fail(error);
+      }
+      return fail(new Error('Unknown error while applying security tags.'));
     }
   }
 
