@@ -103,6 +103,14 @@ export class ThunderbirdEmailReader {
         .map((name) => name.slice(0, ATTACHMENT_NAME_LIMIT))
         .slice(0, MAX_ATTACHMENT_NAMES);
 
+      // Links, extracted from the raw HTML BEFORE it's stripped to plain
+      // text below — never followed/fetched, only the (text, href)
+      // strings are kept.
+      const html = this.findBodyByType(full, 'text/html');
+      const links = html ? this.extractLinks(html) : [];
+
+      const replyTo = full.headers?.['reply-to']?.[0];
+
       return ok({
         id: header.id,
         headerMessageId: header.headerMessageId,
@@ -114,6 +122,8 @@ export class ThunderbirdEmailReader {
         date: header.date || new Date(),
         textBody: truncatedBody,
         attachmentNames,
+        links,
+        replyTo,
       });
     } catch (error) {
       if (error instanceof Error) {
@@ -142,6 +152,26 @@ export class ThunderbirdEmailReader {
     }
 
     return names;
+  }
+
+  /**
+   * Extracts `(visible text, href)` pairs from raw HTML via regex —
+   * same style as `htmlToPlainText` below (no `DOMParser`/rendering, so
+   * nothing in the email is ever executed or loaded).
+   */
+  private extractLinks(html: string): { text: string; href: string }[] {
+    const links: { text: string; href: string }[] = [];
+    const linkRegex = /<a\s+[^>]*href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+
+    for (const match of html.matchAll(linkRegex)) {
+      const href = match[1];
+      const text = match[2].replace(/<[^>]+>/g, '').trim();
+      if (href) {
+        links.push({ text, href });
+      }
+    }
+
+    return links;
   }
 
   /**

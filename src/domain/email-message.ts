@@ -50,6 +50,16 @@ export interface EmailMessage {
    * for context (e.g. "invoice.pdf" hints at a billing email).
    */
   readonly attachmentNames: readonly string[];
+
+  /**
+   * Links found in the HTML body, as (visible text, real href) pairs.
+   * Extracted before HTML is stripped to plain text. NEVER followed,
+   * fetched, or loaded — only the strings are inspected.
+   */
+  readonly links: readonly { text: string; href: string }[];
+
+  /** The `Reply-To` header, if present. */
+  readonly replyTo?: string;
 }
 
 /** Maximum number of attachment names forwarded to the AI. */
