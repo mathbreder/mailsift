@@ -25,6 +25,30 @@ const QUEUE_REFILL_THRESHOLD = 20;
 /** Content errors are retried up to this many times before becoming terminal. */
 const MAX_CONTENT_ATTEMPTS = 3;
 
+/**
+ * Checks whether a message has already reached a terminal state
+ * (analyzed, failed, or ignored) by a manual action or an earlier
+ * auto run while it was still sitting in the queue. When true, the
+ * message is silently skipped — terminal emails are never reprocessed.
+ */
+async function isAlreadyTerminal(headerMessageId: string): Promise<boolean> {
+  return autoAnalysisStateRepo.isTerminal(headerMessageId);
+}
+
+/**
+ * Handles a connection-level failure from the AI provider. The item is
+ * requeued at the front so it is retried immediately on the next tick,
+ * rather than burning the attempt budget on a systemic outage. This
+ * tick stops here rather than trying more emails that would also fail.
+ */
+async function handleConnectionError(
+  item: QueuedEmail,
+  errorMessage: string
+): Promise<void> {
+  await autoAnalysisQueueRepo.requeueFront(item);
+  logger.warn(`Auto-analysis: connection error, pausing until next tick. ${errorMessage}`);
+}
+
 function isWithinWindow(
   settings: Pick<AutoAnalysisSettings, 'startTime' | 'endTime' | 'activeDays'>,
   now: Date
@@ -102,10 +126,7 @@ async function processQueuedEmail(
   item: QueuedEmail,
   keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
-  if (await autoAnalysisStateRepo.isTerminal(item.headerMessageId)) {
-    // Already analyzed/failed/ignored by a manual action or an earlier
-    // auto run while it was still sitting in the queue — expected,
-    // silent no-op. Never reprocess a terminal email.
+  if (await isAlreadyTerminal(item.headerMessageId)) {
     return;
   }
 
@@ -142,12 +163,7 @@ async function processQueuedEmail(
   }
 
   if (outcome.errorKind === 'connection') {
-    // Systemic outage — don't burn the attempt budget, and stop this
-    // tick entirely rather than trying (and failing) more emails in a
-    // row. The item goes back to the front so it's the very next thing
-    // tried once Ollama is reachable again.
-    await autoAnalysisQueueRepo.requeueFront(item);
-    logger.warn(`Auto-analysis: connection error, pausing until next tick. ${outcome.error.message}`);
+    await handleConnectionError(item, outcome.error.message);
     return;
   }
 
