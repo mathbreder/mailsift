@@ -104,8 +104,15 @@ export class ThunderbirdTagService {
       // 5. Apply
       await browser.messages.update(messageId, { tags: mergedTags });
 
+      // 6. Verify — read back the tags from the email to confirm they stuck
+      const updated = await browser.messages.get(messageId);
       logger.info(
         `Tags applied to email #${messageId}: ${tagKeys.join(', ')}`
+      );
+      logger.info(
+        `Tags on email #${messageId} after update: ${
+          (updated.tags || []).join(', ') || '(none)'
+        }`
       );
 
       return ok(undefined);
@@ -144,26 +151,90 @@ export class ThunderbirdTagService {
 
   /**
    * Checks if tags exist and creates them if needed.
+   *
+   * Also migrates legacy tags that used `/` in their key (e.g. `AI/Work`)
+   * to the current `_` format (e.g. `AI_Work`), preventing silent failures
+   * where the tag key doesn't match any existing tag and Thunderbird ignores it.
+   *
+   * Migration is attempted in two ways:
+   * 1. Proactive — find a tag whose title matches the desired title and delete it first.
+   * 2. Reactive — if create() fails with "already exists", scan all tags for one with
+   *    a matching title, delete it, and retry the create once.
    */
   private async ensureTagsExist(tagKeys: string[]): Promise<void> {
     const existingTags = await browser.messages.tags.list();
+
+    // DEBUG: dump all existing tags to understand their actual shape
+    for (const tag of existingTags) {
+      const keys = Object.keys(tag) as (keyof typeof tag)[];
+      const props = keys.map((k) => `${k}=${JSON.stringify(tag[k])}`).join(', ');
+      logger.warn(`Existing tag: { ${props} }`);
+    }
     const existingKeys = new Set(existingTags.map((t) => t.key));
+    // Map display name → existing tag for migration lookup
+    const titleToTag = new Map(
+      existingTags.map((t) => [t.name, t])
+    );
 
     for (const key of tagKeys) {
-      if (!existingKeys.has(key)) {
-        const def = AI_TAG_DEFINITIONS[key];
-        if (def) {
-          try {
-            await browser.messages.tags.create(key, def.title, def.color);
-            logger.info(`Tag created: ${key} — "${def.title}"`);
-          } catch (createError) {
-            // May fail if another process concurrently created the tag
+      const def = AI_TAG_DEFINITIONS[key];
+      if (!def) continue;
+
+      if (existingKeys.has(key)) continue;
+
+      // Phase 1: Proactive migration — delete a legacy tag whose title matches
+      const legacyTag = titleToTag.get(def.title);
+      if (legacyTag && legacyTag.key !== key) {
+        logger.warn(
+          `Migrating legacy tag: deleting "${legacyTag.key}" (title="${def.title}"), recreating as "${key}"`
+        );
+        try {
+          await browser.messages.tags.delete(legacyTag.key);
+        } catch (deleteError) {
+          logger.error(
+            `Failed to delete legacy tag "${legacyTag.key}":`,
+            deleteError
+          );
+        }
+      }
+
+      try {
+        await browser.messages.tags.create(key, def.title, def.color);
+        logger.info(`Tag created: ${key} — "${def.title}"`);
+      } catch (createError) {
+        // Phase 2: Reactive migration — create failed; maybe the title
+        // conflicts with a tag we didn't catch proactively.
+        const errMsg = String(createError);
+        if (errMsg.includes('already exists')) {
+          const allTags = await browser.messages.tags.list();
+          const conflicting = allTags.find((t) => t.name === def.title);
+          if (conflicting) {
             logger.warn(
-              `Failed to create tag ${key} (may already exist):`,
-              createError
+              `Reactive migration: deleting "${conflicting.key}" (title="${def.title}"), then retrying create "${key}"`
+            );
+            await browser.messages.tags.delete(conflicting.key);
+            try {
+              await browser.messages.tags.create(key, def.title, def.color);
+              logger.info(
+                `Tag created (after reactive migration): ${key} — "${def.title}"`
+              );
+              continue; // success, skip the final warn below
+            } catch (retryError) {
+              logger.error(
+                `Reactive migration failed even after deleting "${conflicting.key}":`,
+                retryError
+              );
+            }
+          } else {
+            logger.warn(
+              `Failed to create tag "${key}" (title="${def.title}"): no conflicting tag found by title.`
             );
           }
         }
+        logger.warn(
+          `Failed to create tag ${key} (may already exist):`,
+          createError
+        );
       }
     }
   }

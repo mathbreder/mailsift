@@ -50,7 +50,8 @@ declare namespace BrowserNS {
 
   interface MailTag {
     key: string;
-    title: string;
+    /** Display name as returned by the Thunderbird API. */
+    name: string;
     color: string;
     ordinal: string;
   }
@@ -100,6 +101,8 @@ declare namespace BrowserNS {
       title: string,
       color: string
     ): Promise<MailTag>;
+    /** Deletes a tag by key. Available since Thunderbird 128. */
+    delete(key: string): Promise<void>;
   }
 
   interface Notifications {
