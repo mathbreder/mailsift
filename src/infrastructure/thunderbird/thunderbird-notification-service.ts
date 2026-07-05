@@ -1,5 +1,6 @@
 import type { EmailClassification } from '../../domain/email-classification.js';
 import type { InjectionSuspicion } from '../../domain/prompt-injection-detector.js';
+import type { SecurityVerdict } from '../../domain/security-verdict.js';
 import { logger } from '../../shared/logger.js';
 
 /**
@@ -61,6 +62,45 @@ export class ThunderbirdNotificationService {
   }
 
   /**
+   * Shows a notification with the security analysis verdict.
+   *
+   * @param verdict - Security verdict result.
+   */
+  async showSecurityVerdict(
+    verdict: SecurityVerdict,
+    options?: { silent?: boolean }
+  ): Promise<void> {
+    const emoji = this.riskScoreToEmoji(verdict.riskScore);
+    const reasonsList = verdict.reasons.map((r) => `  • ${r}`).join('\n');
+
+    const messageParts: string[] = [
+      `Classificação: ${verdict.classification}`,
+      `Score de risco: ${verdict.riskScore}/100 ${emoji}`,
+      `Confiança: ${verdict.confidence}`,
+      '',
+      `📝 ${verdict.summary}`,
+    ];
+    if (reasonsList) {
+      messageParts.push('', 'Motivos:', reasonsList);
+    }
+
+    logger.info(
+      `Security verdict: classification=${verdict.classification} riskScore=${verdict.riskScore} confidence=${verdict.confidence}`
+    );
+
+    if (options?.silent) {
+      return;
+    }
+
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title: verdict.riskScore >= 61 ? '🚨 Possível risco de segurança' : '🛡️ Análise de segurança concluída',
+      message: messageParts.join('\n'),
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
    * Shows a friendly error notification and logs to console.
    */
   async showError(error: Error, options?: { silent?: boolean }): Promise<void> {
@@ -85,5 +125,13 @@ export class ThunderbirdNotificationService {
       default:
         return '✅';
     }
+  }
+
+  private riskScoreToEmoji(riskScore: number): string {
+    if (riskScore >= 81) return '🔴';
+    if (riskScore >= 61) return '🟠';
+    if (riskScore >= 41) return '🟡';
+    if (riskScore >= 21) return '🟢';
+    return '✅';
   }
 }

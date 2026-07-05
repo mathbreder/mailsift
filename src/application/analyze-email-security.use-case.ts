@@ -1,0 +1,273 @@
+import { Result, ok, fail } from '../shared/result.js';
+import { OllamaInvalidResponseError, PromptInjectionDetectedError } from '../shared/errors.js';
+import { logger } from '../shared/logger.js';
+import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
+import { detectSecuritySignals } from '../domain/security-signal-detector.js';
+import { domainOf } from '../domain/email-address.js';
+import {
+  SecurityVerdict,
+  SecurityClassification,
+  DetectedSignal,
+  ALLOWED_SECURITY_CLASSIFICATIONS,
+} from '../domain/security-verdict.js';
+import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
+import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
+import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
+import { settingsRepo } from '../infrastructure/settings/settings.js';
+import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
+import { buildSecurityVerdictPrompt } from '../infrastructure/prompts/security-verdict.prompt.js';
+import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
+
+/** Auto-trigger notifications only fire at this risk score or above. */
+const NOTIFICATION_RISK_THRESHOLD = 61;
+
+/**
+ * Use case: run the dedicated security analysis on an email.
+ *
+ * Main flow:
+ * 1. Read the selected email (own read — independent of whatever
+ *    organizational classification may have already run on it)
+ * 2. Detect prompt injection attempts (same protection as the
+ *    organizational classifier — cheap regex, safe to duplicate)
+ * 3. Run the deterministic signal detector (no AI)
+ * 4. Build the security prompt and call Ollama for summary/reasons
+ * 5. Validate the JSON response
+ * 6. Apply security-dimension tags
+ * 7. Show notification with the verdict
+ * 8. Save to the security verdict history
+ *
+ * Never throws — every failure path logs and shows a friendly error
+ * (silenced for `trigger: 'auto'`), matching
+ * `ClassifySelectedEmailUseCase`'s conventions. Unlike that use case,
+ * this one returns nothing consumable for retry — see Task 10's plan
+ * notes for why: it runs only as a best-effort step after a
+ * successful organizational classification, never retried on its own.
+ */
+export class AnalyzeEmailSecurityUseCase {
+  private readonly emailReader: ThunderbirdEmailReader;
+  private readonly tagService: ThunderbirdTagService;
+  private readonly notificationService: ThunderbirdNotificationService;
+
+  constructor() {
+    this.emailReader = new ThunderbirdEmailReader();
+    this.tagService = new ThunderbirdTagService();
+    this.notificationService = new ThunderbirdNotificationService();
+  }
+
+  /**
+   * Runs the full security analysis flow.
+   *
+   * @param messageId - Explicit message to analyze. When omitted, falls
+   * back to whatever is currently selected in the active mail tab.
+   * @param trigger - `'manual'` (always notifies) or `'auto'` (notifies
+   * only when `riskScore >= 61`; errors are logged but never popped up).
+   */
+  async execute(
+    messageId?: number,
+    trigger: 'manual' | 'auto' = 'manual'
+  ): Promise<void> {
+    const silentErrors = trigger === 'auto';
+
+    try {
+      const settings = await settingsRepo.get();
+      const ollamaClient = createOllamaClient(settings);
+      const model = resolveModel(settings);
+
+      const emailResult = await this.emailReader.getSelectedEmail(messageId);
+      if (!emailResult.success) {
+        await this.notificationService.showError(emailResult.error, { silent: silentErrors });
+        return;
+      }
+
+      const email = emailResult.value;
+
+      const injectionCheck = detectPromptInjection(
+        email.subject,
+        email.textBody,
+        email.attachmentNames
+      );
+
+      if (injectionCheck.detected) {
+        logger.warn(
+          `Prompt injection detected during security analysis of email #${email.id}.`
+        );
+        const injectionError = new PromptInjectionDetectedError(
+          [...injectionCheck.patterns],
+          injectionCheck.severity
+        );
+        await securityVerdictHistoryRepo.add({
+          model,
+          emailSubject: email.subject,
+          emailFrom: email.sender,
+          success: false,
+          error: injectionError.message,
+        });
+        await this.notificationService.showError(injectionError, { silent: silentErrors });
+        return;
+      }
+
+      const senderDomain = domainOf(email.sender);
+      const replyToDomain = email.replyTo ? domainOf(email.replyTo) : undefined;
+
+      const { signals, riskScore } = detectSecuritySignals({
+        senderDomain,
+        replyToDomain,
+        subject: email.subject,
+        body: email.textBody,
+        links: email.links,
+        attachmentNames: email.attachmentNames,
+      });
+
+      const prompt = buildSecurityVerdictPrompt({
+        subject: email.subject,
+        senderDomain,
+        body: email.textBody,
+        riskScore,
+        signals,
+      });
+
+      const ollamaResult = await ollamaClient.chat({ model, prompt });
+
+      if (!ollamaResult.success) {
+        await securityVerdictHistoryRepo.add({
+          model,
+          emailSubject: email.subject,
+          emailFrom: email.sender,
+          success: false,
+          error: ollamaResult.error.message,
+          raw: { prompt, response: ollamaResult.error.message },
+        });
+        await this.notificationService.showError(ollamaResult.error, { silent: silentErrors });
+        return;
+      }
+
+      const rawResponse = ollamaResult.value;
+      logger.info(
+        `Raw security verdict response (${rawResponse.length} chars): "${rawResponse.slice(0, 100)}..."`
+      );
+
+      const parseResult = this.parseVerdict(rawResponse, riskScore, signals);
+
+      if (!parseResult.success) {
+        await securityVerdictHistoryRepo.add({
+          model,
+          emailSubject: email.subject,
+          emailFrom: email.sender,
+          success: false,
+          error: parseResult.error.message,
+          raw: { prompt, response: rawResponse },
+        });
+        await this.notificationService.showError(parseResult.error, { silent: silentErrors });
+        return;
+      }
+
+      const verdict = parseResult.value;
+
+      const tagResult = await this.tagService.applySecurityVerdictTags(email.id, verdict);
+
+      if (!tagResult.success) {
+        await securityVerdictHistoryRepo.add({
+          model,
+          emailSubject: email.subject,
+          emailFrom: email.sender,
+          success: false,
+          error: tagResult.error.message,
+          classification: verdict.classification,
+          riskScore: verdict.riskScore,
+          confidence: verdict.confidence,
+          summary: verdict.summary,
+          reasons: verdict.reasons,
+          raw: { prompt, response: rawResponse },
+        });
+        await this.notificationService.showError(tagResult.error, { silent: silentErrors });
+        return;
+      }
+
+      await securityVerdictHistoryRepo.add({
+        model,
+        emailSubject: email.subject,
+        emailFrom: email.sender,
+        success: true,
+        classification: verdict.classification,
+        riskScore: verdict.riskScore,
+        confidence: verdict.confidence,
+        summary: verdict.summary,
+        reasons: verdict.reasons,
+        raw: { prompt, response: rawResponse },
+      });
+
+      const silentSuccess = trigger === 'auto' && verdict.riskScore < NOTIFICATION_RISK_THRESHOLD;
+      await this.notificationService.showSecurityVerdict(verdict, { silent: silentSuccess });
+
+      logger.info('Security analysis completed successfully.');
+    } catch (error) {
+      const err =
+        error instanceof Error
+          ? error
+          : new Error('Unexpected error while analyzing email security.');
+      logger.error('Unexpected error in security use case:', error);
+      await this.notificationService.showError(err, { silent: silentErrors });
+    }
+  }
+
+  /**
+   * Parses and validates the AI JSON response. `riskScore` and
+   * `detectedSignals` come from the deterministic detector, not the AI
+   * — they're threaded through here, not read from `raw`.
+   */
+  private parseVerdict(
+    raw: string,
+    riskScore: number,
+    signals: readonly DetectedSignal[]
+  ): Result<SecurityVerdict> {
+    let parsed: Record<string, unknown>;
+
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return fail(
+        new OllamaInvalidResponseError('the AI returned text that is not valid JSON.')
+      );
+    }
+
+    if (typeof parsed !== 'object' || parsed === null) {
+      return fail(new OllamaInvalidResponseError('the response is not a JSON object.'));
+    }
+
+    const classification = parsed['classification'];
+    if (
+      typeof classification !== 'string' ||
+      !ALLOWED_SECURITY_CLASSIFICATIONS.includes(classification as SecurityClassification)
+    ) {
+      return fail(
+        new OllamaInvalidResponseError(
+          `invalid security classification: "${String(classification)}".`
+        )
+      );
+    }
+
+    const confidence = parsed['confidence'];
+    if (typeof confidence !== 'string' || !['low', 'medium', 'high'].includes(confidence)) {
+      return fail(new OllamaInvalidResponseError(`invalid confidence: "${String(confidence)}".`));
+    }
+
+    const summary = parsed['summary'];
+    if (typeof summary !== 'string' || summary.trim().length === 0) {
+      return fail(new OllamaInvalidResponseError('the "summary" field is empty or not text.'));
+    }
+
+    const reasons = parsed['reasons'];
+    if (!Array.isArray(reasons) || reasons.some((r) => typeof r !== 'string')) {
+      return fail(new OllamaInvalidResponseError('the "reasons" field is not a list of strings.'));
+    }
+
+    return ok({
+      classification: classification as SecurityClassification,
+      riskScore,
+      confidence: confidence as 'low' | 'medium' | 'high',
+      summary,
+      reasons: reasons as string[],
+      detectedSignals: signals,
+    });
+  }
+}
