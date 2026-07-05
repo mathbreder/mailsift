@@ -105,6 +105,9 @@ export class ThunderbirdEmailReader {
 
       return ok({
         id: header.id,
+        headerMessageId: header.headerMessageId,
+        accountId: header.folder?.accountId ?? '',
+        folderPath: header.folder?.path ?? '',
         subject: header.subject || '(no subject)',
         sender: header.author || '(unknown sender)',
         recipients: header.recipients || [],

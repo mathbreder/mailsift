@@ -7,8 +7,21 @@
  */
 
 export interface EmailMessage {
-  /** Unique identifier in Thunderbird */
+  /** Unique identifier in Thunderbird (stable only within the current session). */
   readonly id: number;
+
+  /**
+   * The RFC 822 `Message-ID` header — a stable identity across sessions,
+   * used as the key for the automatic-analysis state/queue (see
+   * `src/infrastructure/scheduling/`).
+   */
+  readonly headerMessageId: string;
+
+  /** The Thunderbird account this email belongs to. */
+  readonly accountId: string;
+
+  /** The folder path this email currently lives in. */
+  readonly folderPath: string;
 
   /** Email subject */
   readonly subject: string;
