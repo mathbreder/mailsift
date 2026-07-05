@@ -37,7 +37,17 @@ function isWithinWindow(
   const startMinutes = startH * 60 + startM;
   const endMinutes = endH * 60 + endM;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  return nowMinutes >= startMinutes && nowMinutes < endMinutes;
+
+  if (startMinutes <= endMinutes) {
+    return nowMinutes >= startMinutes && nowMinutes < endMinutes;
+  }
+
+  // Overnight window (e.g. 22:00–06:00): active from start through
+  // midnight, then from midnight through end. The activeDays check
+  // above still only considers *today's* weekday — the post-midnight
+  // portion of the window is bound to today's date, not "yesterday
+  // night's" configured day.
+  return nowMinutes >= startMinutes || nowMinutes < endMinutes;
 }
 
 /**
