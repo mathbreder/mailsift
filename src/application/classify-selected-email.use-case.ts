@@ -1,8 +1,11 @@
 import { Result, ok, fail } from '../shared/result.js';
 import {
+  OllamaConnectionError,
+  OllamaCorsOrOfflineError,
   OllamaInvalidResponseError,
   PromptInjectionDetectedError,
 } from '../shared/errors.js';
+import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { logger } from '../shared/logger.js';
 import { EmailMessage } from '../domain/email-message.js';
 import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
@@ -46,6 +49,11 @@ interface SaveHistoryInput {
   raw?: RawAiExchange;
 }
 
+/** Result of a full classification run, used by the auto-analysis scheduler to decide retry behavior. */
+export type ExecuteOutcome =
+  | { outcome: 'success' }
+  | { outcome: 'error'; errorKind: 'connection' | 'content'; error: Error };
+
 // ── Use case ────────────────────────────────────────────────────
 
 /**
@@ -84,10 +92,21 @@ export class ClassifySelectedEmailUseCase {
    * Runs the full classification flow.
    *
    * @param messageId - Explicit message to classify (e.g. from a
-   * context-menu click on a specific row). When omitted, falls back to
-   * whatever is currently selected in the active mail tab (toolbar click).
+   * context-menu click on a specific row, or from the auto-analysis
+   * scheduler). When omitted, falls back to whatever is currently
+   * selected in the active mail tab (toolbar click).
+   * @param trigger - `'manual'` (toolbar/context menu — always notifies)
+   * or `'auto'` (scheduled queue — notifies only when the result is
+   * `possible_phishing`; errors are logged but never popped up, since
+   * they're expected to happen unattended and are handled by the
+   * scheduler's retry policy).
    */
-  async execute(messageId?: number): Promise<void> {
+  async execute(
+    messageId?: number,
+    trigger: 'manual' | 'auto' = 'manual'
+  ): Promise<ExecuteOutcome> {
+    const silentErrors = trigger === 'auto';
+
     try {
       // Read settings from storage and create client fresh each execution
       const settings = await settingsRepo.get();
@@ -98,8 +117,12 @@ export class ClassifySelectedEmailUseCase {
       const emailResult = await this.emailReader.getSelectedEmail(messageId);
 
       if (!emailResult.success) {
-        await this.notificationService.showError(emailResult.error);
-        return;
+        await this.notificationService.showError(emailResult.error, { silent: silentErrors });
+        return {
+          outcome: 'error',
+          errorKind: this.classifyErrorKind(emailResult.error),
+          error: emailResult.error,
+        };
       }
 
       const email = emailResult.value;
@@ -128,8 +151,8 @@ export class ClassifySelectedEmailUseCase {
           error: injectionError.message,
         });
 
-        await this.notificationService.showError(injectionError);
-        return;
+        await this.notificationService.showError(injectionError, { silent: silentErrors });
+        return { outcome: 'error', errorKind: 'content', error: injectionError };
       }
 
       // 3 & 4. Build prompt and call Ollama
@@ -148,8 +171,12 @@ export class ClassifySelectedEmailUseCase {
           raw: classificationResult.raw,
         });
 
-        await this.notificationService.showError(classificationResult.error);
-        return;
+        await this.notificationService.showError(classificationResult.error, { silent: silentErrors });
+        return {
+          outcome: 'error',
+          errorKind: this.classifyErrorKind(classificationResult.error),
+          error: classificationResult.error,
+        };
       }
 
       const { classification, raw } = classificationResult.value;
@@ -170,8 +197,8 @@ export class ClassifySelectedEmailUseCase {
           raw,
         });
 
-        await this.notificationService.showError(tagResult.error);
-        return;
+        await this.notificationService.showError(tagResult.error, { silent: silentErrors });
+        return { outcome: 'error', errorKind: 'content', error: tagResult.error };
       }
 
       // 6. Save success history entry
@@ -183,22 +210,49 @@ export class ClassifySelectedEmailUseCase {
         raw,
       });
 
-      // 7. Notify success (with injection warning if low-severity patterns found)
+      // Unify manual/automatic flows: mark the email as analyzed so the
+      // scheduled queue never reprocesses something the user (or an
+      // earlier automatic run) already classified.
+      await autoAnalysisStateRepo.setState(email.headerMessageId, {
+        state: 'analyzed',
+        accountId: email.accountId,
+        folderPath: email.folderPath,
+      });
+
+      // 7. Notify success. For 'auto', stay silent unless the result is
+      // the one severity level worth interrupting the user for.
+      const silentSuccess = trigger === 'auto' && classification.risk !== 'possible_phishing';
       await this.notificationService.showClassificationResult(
         classification,
-        injectionCheck.patterns.length > 0 ? injectionCheck : undefined
+        injectionCheck.patterns.length > 0 ? injectionCheck : undefined,
+        { silent: silentSuccess }
       );
 
       logger.info('Classification completed successfully.');
+      return { outcome: 'success' };
     } catch (error) {
       // Unexpected error (bug)
-      const message =
+      const err =
         error instanceof Error
-          ? error.message
-          : 'Unexpected error while classifying email.';
+          ? error
+          : new Error('Unexpected error while classifying email.');
       logger.error('Unexpected error in use case:', error);
-      await this.notificationService.showError(new Error(message));
+      await this.notificationService.showError(err, { silent: silentErrors });
+      return { outcome: 'error', errorKind: this.classifyErrorKind(err), error: err };
     }
+  }
+
+  /**
+   * Categorizes an error for the automatic queue's retry policy:
+   * connection/availability failures (Ollama down) are retried without
+   * burning the content-error attempt budget; everything else is a
+   * content error (bad AI response, injection, empty email, tag failure).
+   */
+  private classifyErrorKind(error: Error): 'connection' | 'content' {
+    if (error instanceof OllamaConnectionError || error instanceof OllamaCorsOrOfflineError) {
+      return 'connection';
+    }
+    return 'content';
   }
 
   /**

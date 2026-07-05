@@ -18,7 +18,8 @@ export class ThunderbirdNotificationService {
    */
   async showClassificationResult(
     classification: EmailClassification,
-    injectionWarning?: InjectionSuspicion
+    injectionWarning?: InjectionSuspicion,
+    options?: { silent?: boolean }
   ): Promise<void> {
     const categoryList = classification.categories.join(', ') || 'none';
     const riskEmoji = this.riskToEmoji(classification.risk);
@@ -45,6 +46,10 @@ export class ThunderbirdNotificationService {
       );
     }
 
+    if (options?.silent) {
+      return;
+    }
+
     await browser.notifications.create(undefined, {
       type: 'basic',
       title: injectionWarning
@@ -58,8 +63,11 @@ export class ThunderbirdNotificationService {
   /**
    * Shows a friendly error notification and logs to console.
    */
-  async showError(error: Error): Promise<void> {
+  async showError(error: Error, options?: { silent?: boolean }): Promise<void> {
     logger.error(`Classification error: ${error.message}`);
+    if (options?.silent) {
+      return;
+    }
     await browser.notifications.create(undefined, {
       type: 'basic',
       title: '❌ Classification error',
