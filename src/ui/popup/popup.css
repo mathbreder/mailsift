@@ -532,3 +532,56 @@ body {
   background: rgba(243, 139, 168, 0.2);
   color: var(--danger);
 }
+
+/* ── Auto-analysis settings ───────────────────────────────── */
+.auto-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.auto-analysis__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.8rem;
+}
+
+.auto-analysis__days label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.auto-analysis__folder-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  background: var(--bg);
+}
+
+.auto-analysis__folder-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  padding: 2px 0;
+}
+
+.auto-analysis__folder-item--account {
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.auto-analysis__folder-item--disabled {
+  color: var(--text-muted);
+}
