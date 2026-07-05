@@ -74,60 +74,38 @@ const AUTO_ANALYSIS_ALARM = 'auto-analysis-tick';
 const AUTO_ANALYSIS_TICK_MINUTES = 1;
 
 /**
- * Initializes the add-on when Thunderbird loads the background script.
+ * Creates the periodic auto-analysis alarm and registers the shared
+ * alarm listener that handles both the keepalive and auto-analysis
+ * tick alarms.
  *
- * Uses `menus.removeAll()` first to clear stale menu items from a
- * previous session or add-on reload, avoiding "menu id already exists"
- * errors in the console during development.
+ * **Keepalive alarm** — prevents Thunderbird from suspending the event
+ * page while a classification is in-flight. It is created before every
+ * classification starts and cleared when all finish (see the counter-
+ * based guard in handleToolbarClick, handleMenuClick, and the auto
+ * keepalive callbacks below). As long as an un-fired alarm exists, the
+ * event page is considered "active" and won't be suspended, keeping
+ * the Conduits IPC channel alive for the Experiment API bridge
+ * response. When the keepalive fires and classifications are still
+ * in-flight, it is recreated immediately (intentionally not awaited)
+ * because the mere act of scheduling the next fire is enough to keep
+ * the page alive.
+ *
+ * **Auto-analysis alarm** — drives the scheduled queue. On each tick
+ * it delegates to runAutoAnalysisTick, passing keepalive callbacks
+ * that synchronize with the shared activeClassifications counter so
+ * manual and automatic classifications do not cancel each other's
+ * keepalive protection.
+ *
+ * The auto-analysis alarm is recreated on every background script
+ * load, so it survives Thunderbird restarts.
  */
-async function initialize(): Promise<void> {
-  useCase = new ClassifySelectedEmailUseCase();
-
-  // Clear stale menus from prior reloads.
-  await browser.menus.removeAll();
-
-  // Register toolbar button handler
-  browser.action.onClicked.addListener(handleToolbarClick);
-
-  // Register context menu items
-  await browser.menus.create({
-    id: 'classify-email',
-    title: 'Classificar com Ollama',
-    contexts: ['message_list'],
-    icons: { '32': 'icons/icon-32.svg' },
-  });
-
-  await browser.menus.create({
-    id: 'view-history',
-    title: 'Ver histórico de classificações',
-    contexts: ['action'],
-  });
-
-  browser.menus.onClicked.addListener(handleMenuClick);
-
-  // Listen for messages from the popup
-  browser.runtime.onMessage.addListener(handleMessage);
-
-  // Periodic tick that drives the scheduled auto-analysis queue — see
-  // src/infrastructure/scheduling/auto-analysis-scheduler.ts. Recreated
-  // on every background script load, so it survives Thunderbird restarts.
+async function setupAlarmListeners(): Promise<void> {
   await browser.alarms.create(AUTO_ANALYSIS_ALARM, {
     periodInMinutes: AUTO_ANALYSIS_TICK_MINUTES,
   });
 
-  // Keepalive alarm: prevents Thunderbird from suspending the event page
-  // while a classification is in-flight. The alarm is created before the
-  // classification starts and cleared when it finishes (see the
-  // handleToolbarClick and handleMenuClick handlers). As long as an
-  // un-fired alarm exists, the event page is considered "active" and
-  // won't be suspended, keeping the Conduits IPC channel alive for the
-  // Experiment API bridge response.
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === KEEPALIVE_ALARM && activeClassifications > 0) {
-      // Recreation is intentionally NOT awaited — the alarm system
-      // tracks pending alarms in the parent process, so the mere act
-      // of scheduling the next fire is enough to keep the page alive
-      // regardless of when the promise microtask executes.
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
       browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
     } else if (alarm.name === AUTO_ANALYSIS_ALARM) {
@@ -148,6 +126,21 @@ async function initialize(): Promise<void> {
       });
     }
   });
+}
+
+/**
+ * Initializes the add-on when Thunderbird loads the background script.
+ *
+ * Uses `menus.removeAll()` first to clear stale menu items from a
+ * previous session or add-on reload, avoiding "menu id already exists"
+ * errors in the console during development.
+ */
+async function initialize(): Promise<void> {
+  useCase = new ClassifySelectedEmailUseCase();
+
+  await registerToolbarAndMenus();
+
+  await setupAlarmListeners();
 
   logger.info('Thunderbird Ollama Organizer loaded. Button + context menu registered.');
 }
@@ -257,6 +250,35 @@ async function handleMenuClick(
 async function openHistoryPage(): Promise<void> {
   const url = browser.runtime.getURL('popup.html');
   await browser.tabs.create({ url, active: true });
+}
+
+/**
+ * Registers the toolbar button handler, context menu items, message
+ * listener, and clears any stale menu items left from a prior session
+ * or add-on reload — avoiding "menu id already exists" errors in the
+ * console during development.
+ */
+async function registerToolbarAndMenus(): Promise<void> {
+  await browser.menus.removeAll();
+
+  browser.action.onClicked.addListener(handleToolbarClick);
+
+  await browser.menus.create({
+    id: 'classify-email',
+    title: 'Classificar com Ollama',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'view-history',
+    title: 'Ver histórico de classificações',
+    contexts: ['action'],
+  });
+
+  browser.menus.onClicked.addListener(handleMenuClick);
+
+  browser.runtime.onMessage.addListener(handleMessage);
 }
 
 // Initialize (async — deliberately not awaited so the background page
