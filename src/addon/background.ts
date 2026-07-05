@@ -13,6 +13,7 @@
  */
 
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
+import { AnalyzeEmailSecurityUseCase } from '../application/analyze-email-security.use-case.js';
 import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-scheduler.js';
 import { logger } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
@@ -38,6 +39,7 @@ type ExtensionResponse =
 // ── Init ────────────────────────────────────────────────────────
 
 let useCase: ClassifySelectedEmailUseCase;
+let securityUseCase: AnalyzeEmailSecurityUseCase;
 
 /**
  * Counts in-flight classifications so the keepalive alarm can prevent
@@ -137,6 +139,7 @@ async function setupAlarmListeners(): Promise<void> {
  */
 async function initialize(): Promise<void> {
   useCase = new ClassifySelectedEmailUseCase();
+  securityUseCase = new AnalyzeEmailSecurityUseCase();
 
   await registerToolbarAndMenus();
 
@@ -202,6 +205,7 @@ async function handleToolbarClick(): Promise<void> {
   await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
   try {
     await useCase.execute();
+    await securityUseCase.execute();
   } finally {
     activeClassifications--;
     if (activeClassifications === 0) {
@@ -225,6 +229,23 @@ async function handleMenuClick(
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
         await useCase.execute(messageId);
+        await securityUseCase.execute(messageId);
+      } finally {
+        activeClassifications--;
+        if (activeClassifications === 0) {
+          await browser.alarms.clear(KEEPALIVE_ALARM);
+        }
+      }
+      break;
+    }
+
+    case 'analyze-security': {
+      const messageId = getContextMenuMessageId(info);
+      logger.info(`Context menu: analyze security triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
+      activeClassifications++;
+      await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
+      try {
+        await securityUseCase.execute(messageId);
       } finally {
         activeClassifications--;
         if (activeClassifications === 0) {
@@ -275,6 +296,13 @@ async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.create({
     id: 'classify-email',
     title: 'Classificar com Ollama',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'analyze-security',
+    title: 'Analisar segurança',
     contexts: ['message_list'],
     icons: { '32': 'icons/icon-32.svg' },
   });
