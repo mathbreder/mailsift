@@ -54,7 +54,9 @@ async function resolveMonitoredFolders(
 
 /**
  * Scans monitored folders for not-yet-analyzed messages and enqueues up
- * to `REFILL_CHUNK_SIZE` new ones, newest first.
+ * to `REFILL_CHUNK_SIZE` new ones, in whatever order Thunderbird's
+ * `messages.list`/`continueList` return them for each folder (the
+ * folder's own view order — not guaranteed to be newest-first).
  */
 export async function discoverPendingEmails(settings: AutoAnalysisSettings): Promise<void> {
   const folders = await resolveMonitoredFolders(settings);
