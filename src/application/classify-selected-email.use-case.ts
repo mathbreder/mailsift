@@ -91,10 +91,12 @@ export class ClassifySelectedEmailUseCase {
    * scheduler). When omitted, falls back to whatever is currently
    * selected in the active mail tab (toolbar click).
    * @param trigger - `'manual'` (toolbar/context menu — always notifies)
-   * or `'auto'` (scheduled queue — notifies only when the result is
-   * `possible_phishing`; errors are logged but never popped up, since
-   * they're expected to happen unattended and are handled by the
-   * scheduler's retry policy).
+   * or `'auto'` (scheduled queue — always silent on success; errors are
+   * logged but never popped up, since they're expected to happen
+   * unattended and are handled by the scheduler's retry policy).
+   * Risk-driven alerting is no longer this use case's concern — see
+   * `AnalyzeEmailSecurityUseCase`, which runs as a follow-up step and
+   * owns the `riskScore`-based notification threshold instead.
    */
   async execute(
     messageId?: number,
@@ -228,9 +230,11 @@ export class ClassifySelectedEmailUseCase {
         folderPath: email.folderPath,
       });
 
-      // 7. Notify success. For 'auto', stay silent unless the result is
-      // the one severity level worth interrupting the user for.
-      const silentSuccess = trigger === 'auto' && classification.risk !== 'possible_phishing';
+      // 7. Notify success. Always silent for 'auto' now — risk-driven
+      // notifications are AnalyzeEmailSecurityUseCase's responsibility
+      // (its own riskScore threshold), which runs as a follow-up step
+      // after this use case succeeds (see the scheduler and background.ts).
+      const silentSuccess = trigger === 'auto';
       await this.notificationService.showClassificationResult(
         classification,
         injectionCheck.patterns.length > 0 ? injectionCheck : undefined,
