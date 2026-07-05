@@ -289,6 +289,12 @@ All tags use the `AI/` prefix for easy identification:
 | Priority Medium | `AI/Priority Medium` | 🟡 Amber |
 | Priority Low | `AI/Priority Low` | ⚪ Gray |
 | Possible Phishing | `AI/Possible Phishing` | 🔴 Dark red |
+| Security: Trusted | `AI/Security: Trusted` | 🟢 Green |
+| Security: Probably Safe | `AI/Security: Probably Safe` | 🟢 Light green |
+| Security: Suspicious | `AI/Security: Suspicious` | 🟡 Amber |
+| Security: Possible Phishing | `AI/Security: Possible Phishing` | 🔴 Red |
+| Security: Spam | `AI/Security: Spam` | ⚪ Gray |
+| Security: Needs Review | `AI/Security: Needs Review` | 🟣 Purple |
 
 ## Troubleshooting
 
@@ -352,7 +358,7 @@ for when each one reaches its own brainstorm:
    and a retry policy that tells connection outages (Ollama down) apart from
    content errors (bad AI response). Reuses the existing classifier —
    see [`docs/superpowers/specs/2026-07-05-scheduled-analysis-queue-design.md`](docs/superpowers/specs/2026-07-05-scheduled-analysis-queue-design.md).
-2. **Security/risk-scoring engine** *(not started)* — a new classification
+2. **Security/risk-scoring engine** *(implemented)* — a new classification
    dimension beyond today's categories/priority: a 0–100 risk score and a
    dedicated taxonomy (confiável / provavelmente legítimo / suspeito /
    possível phishing / spam / golpe provável / precisa revisão manual), with
@@ -363,6 +369,10 @@ for when each one reaches its own brainstorm:
    on its own, domain lookalikes), link analysis (anchor text vs. real target,
    homoglyphs/punycode, shorteners), and attachment triage by extension/hash
    only (never opening/executing).
+   Delivered as a standalone use case running alongside every existing
+   classification (manual and automatic) plus an independent "Analisar
+   seguranca" context-menu trigger, with its own `AI/Security:*` tags
+   and history store.
 3. **Local memory / knowledge base + feedback loop** *(not started)* — a
    persistent store of trusted/suspicious senders and domains, recurring
    scam patterns, and the user's manual corrections ("mark as trustworthy",
