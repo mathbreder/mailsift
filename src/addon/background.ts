@@ -22,6 +22,8 @@ import { domainOf } from '../domain/email-address.js';
 import { logger } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
+import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
+import type { SecurityHistoryEntry } from '../infrastructure/ollama/security-verdict-history.js';
 import { settingsRepo } from '../infrastructure/settings/settings.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 
@@ -32,12 +34,22 @@ type ExtensionMessage =
   | { type: 'history:getAll' }
   | { type: 'history:delete'; id: string }
   | { type: 'history:clear' }
+  | { type: 'history:deleteGroup'; orgIds?: string[]; securityIds?: string[] }
+  | { type: 'security:getAll' }
+  | { type: 'security:clear' }
+  | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
+  | { type: 'security:reanalyze'; messageId: number }
   | { type: 'settings:get' }
   | { type: 'settings:save'; settings: AiSettings };
 
 /** Response sent back to the popup. */
 type ExtensionResponse =
-  | { ok: true; entries?: HistoryEntry[]; settings?: AiSettings }
+  | {
+      ok: true;
+      entries?: HistoryEntry[];
+      securityEntries?: SecurityHistoryEntry[];
+      settings?: AiSettings;
+    }
   | { ok: false; error: string };
 
 // ── Init ────────────────────────────────────────────────────────
@@ -181,6 +193,54 @@ async function handleMessage(
 
       case 'history:clear': {
         await historyRepo.clear();
+        return { ok: true };
+      }
+
+      case 'history:deleteGroup': {
+        for (const id of msg.orgIds ?? []) {
+          await historyRepo.delete(id);
+        }
+        for (const id of msg.securityIds ?? []) {
+          await securityVerdictHistoryRepo.delete(id);
+        }
+        return { ok: true };
+      }
+
+      case 'security:getAll': {
+        const securityEntries = await securityVerdictHistoryRepo.getAll();
+        return { ok: true, securityEntries };
+      }
+
+      case 'security:clear': {
+        await securityVerdictHistoryRepo.clear();
+        return { ok: true };
+      }
+
+      case 'security:markSender': {
+        const domain = domainOf(msg.emailFrom);
+        if (!domain) {
+          return { ok: false, error: 'Não foi possível extrair o domínio do remetente.' };
+        }
+        if (msg.marked === 'trusted') {
+          await senderProfileRepo.markTrusted(domain);
+        } else {
+          await senderProfileRepo.markBlocked(domain);
+        }
+        await notificationService.showSenderMarked(domain, msg.marked);
+        return { ok: true };
+      }
+
+      case 'security:reanalyze': {
+        activeClassifications++;
+        await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
+        try {
+          await securityUseCase.execute(msg.messageId, 'manual');
+        } finally {
+          activeClassifications--;
+          if (activeClassifications === 0) {
+            await browser.alarms.clear(KEEPALIVE_ALARM);
+          }
+        }
         return { ok: true };
       }
 
