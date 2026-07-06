@@ -242,6 +242,14 @@ declare namespace BrowserNS {
     ): Promise<Tab>;
   }
 
+  // ── Permissions API ──────────────────────────────────────
+  interface Permissions {
+    contains(perms: { origins?: string[] }): Promise<boolean>;
+    request(perms: { origins?: string[] }): Promise<boolean>;
+    remove(perms: { origins?: string[] }): Promise<boolean>;
+    getAll(): Promise<{ origins?: string[]; permissions?: string[] }>;
+  }
+
   // ── Alarms API ───────────────────────────────────────────
   interface AlarmCreateInfo {
     delayInMinutes?: number;
@@ -304,6 +312,7 @@ declare namespace BrowserNS {
     menus: Menus;
     tabs: Tabs;
     alarms: Alarms;
+    permissions: Permissions;
     accounts: Accounts;
     /** Only present in the Integrated build (registers experiment_apis). */
     ollamaBridge?: OllamaBridge;
