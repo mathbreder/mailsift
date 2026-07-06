@@ -13,11 +13,14 @@ import {
 } from '../domain/security-verdict.js';
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
+import { ThunderbirdMessageActionService } from '../infrastructure/thunderbird/thunderbird-message-action-service.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import { settingsRepo } from '../infrastructure/settings/settings.js';
 import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
 import { buildSecurityVerdictPrompt } from '../infrastructure/prompts/security-verdict.prompt.js';
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
+import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
+import { decideAutomaticActions } from '../domain/automatic-actions.js';
 
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
@@ -49,11 +52,13 @@ const NOTIFICATION_RISK_THRESHOLD = 61;
 export class AnalyzeEmailSecurityUseCase {
   private readonly emailReader: ThunderbirdEmailReader;
   private readonly tagService: ThunderbirdTagService;
+  private readonly messageActionService: ThunderbirdMessageActionService;
   private readonly notificationService: ThunderbirdNotificationService;
 
   constructor() {
     this.emailReader = new ThunderbirdEmailReader();
     this.tagService = new ThunderbirdTagService();
+    this.messageActionService = new ThunderbirdMessageActionService();
     this.notificationService = new ThunderbirdNotificationService();
   }
 
@@ -73,6 +78,7 @@ export class AnalyzeEmailSecurityUseCase {
 
     try {
       const settings = await settingsRepo.get();
+      const automaticActionsSettings = await automaticActionsSettingsRepo.get();
       const ollamaClient = createOllamaClient(settings);
       const model = resolveModel(settings);
 
@@ -218,6 +224,15 @@ export class AnalyzeEmailSecurityUseCase {
         reasons: verdict.reasons,
         raw: { prompt, response: rawResponse },
       });
+
+      const automaticActionsDecision = decideAutomaticActions(verdict.classification, automaticActionsSettings);
+      if (automaticActionsDecision.move) {
+        await this.messageActionService.moveToAccountJunkFolder(email.id);
+      }
+
+      if (automaticActionsDecision.markJunk) {
+        await this.messageActionService.markAsJunk(email.id);
+      }
 
       const silentSuccess = trigger === 'auto' && verdict.riskScore < NOTIFICATION_RISK_THRESHOLD;
       await this.notificationService.showSecurityVerdict(verdict, { silent: silentSuccess });
