@@ -8,6 +8,7 @@
  */
 
 import { logger } from '../../shared/logger.js';
+import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 
 /** Maximum number of entries retained in storage. */
 const MAX_ENTRIES = 200;
@@ -45,6 +46,13 @@ export interface SecurityHistoryEntry {
   reasons?: readonly string[];
 
   raw?: SecurityRawAiExchange;
+
+  /**
+   * Result of an on-demand external threat-intel lookup (VirusTotal/
+   * urlscan.io), attached after the fact via `update()` — absent until
+   * the user runs "Verificar domínios externamente" on this email.
+   */
+  threatIntel?: ThreatIntelResult;
 }
 
 function generateId(): string {
@@ -139,6 +147,31 @@ export const securityVerdictHistoryRepo = {
       logger.info('Security verdict history cleared.');
     } catch (error) {
       logger.error('Failed to clear security verdict history:', error);
+    }
+  },
+
+  /**
+   * Merges `fields` into an existing entry, identified by `id`. Used to
+   * attach data produced after the original entry was saved (e.g. a
+   * threat-intel lookup run later by the user). A no-op if the id is
+   * not found — logs a warning instead of throwing, consistent with
+   * the resilient-fallback convention of the other methods here.
+   */
+  async update(
+    id: string,
+    fields: Partial<Omit<SecurityHistoryEntry, 'id' | 'timestamp'>>
+  ): Promise<void> {
+    try {
+      const entries = await readAllEntries();
+      const idx = entries.findIndex((e) => e.id === id);
+      if (idx === -1) {
+        logger.warn(`Security verdict history entry not found for update (#${id}).`);
+        return;
+      }
+      entries[idx] = { ...entries[idx], ...fields };
+      await writeAllEntries(entries);
+    } catch (error) {
+      logger.error('Failed to update security verdict history entry:', error);
     }
   },
 };
