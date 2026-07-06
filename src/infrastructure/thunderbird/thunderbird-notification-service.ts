@@ -101,6 +101,21 @@ export class ThunderbirdNotificationService {
   }
 
   /**
+   * Shows a confirmation after an on-demand threat-intel lookup
+   * ("Verificar domínios externamente") completes, summarizing the
+   * findings across all checked domains/URLs and providers.
+   */
+  async showThreatIntelResult(summary: string): Promise<void> {
+    logger.info(`Threat intel check completed: ${summary}`);
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title: '🔎 Verificação de inteligência externa concluída',
+      message: summary,
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
    * Shows a confirmation after the user marks a sender's domain as
    * trusted or blocked via the context menu.
    */
