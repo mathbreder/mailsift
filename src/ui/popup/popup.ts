@@ -7,6 +7,7 @@
  */
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
+import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
 import { settingsRepo, getProviderDefaults, type AiSettings, type AiProvider } from '../../infrastructure/settings/settings.js';
 import {
   autoAnalysisSettingsRepo,
@@ -37,16 +38,24 @@ const retryBtn = $('retryBtn') as HTMLButtonElement;
 // ── Background communication ────────────────────────────────
 
 type HistoryResponse =
-  | { ok: true; entries?: HistoryEntry[] }
+  | { ok: true; entries?: HistoryEntry[]; securityEntries?: SecurityHistoryEntry[] }
   | { ok: false; error: string };
+
+/** Messages this popup sends to the background (subset of ExtensionMessage). */
+type BackgroundMessage =
+  | { type: 'history:getAll' }
+  | { type: 'history:delete'; id: string }
+  | { type: 'history:clear' }
+  | { type: 'history:deleteGroup'; orgIds: string[]; securityIds: string[] }
+  | { type: 'security:getAll' }
+  | { type: 'security:clear' }
+  | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
+  | { type: 'security:reanalyze'; messageId: number };
 
 /**
  * Sends a message to the background script and waits for a response.
  */
-async function sendToBackground(msg: {
-  type: string;
-  id?: string;
-}): Promise<HistoryResponse> {
+async function sendToBackground(msg: BackgroundMessage): Promise<HistoryResponse> {
   const response = await browser.runtime.sendMessage(msg);
   return response as HistoryResponse;
 }
@@ -57,14 +66,111 @@ async function readEntries(): Promise<HistoryEntry[]> {
   return response.entries ?? [];
 }
 
-async function deleteEntry(id: string): Promise<void> {
-  const response = await sendToBackground({ type: 'history:delete', id });
+async function readSecurityEntries(): Promise<SecurityHistoryEntry[]> {
+  const response = await sendToBackground({ type: 'security:getAll' });
+  if (!response.ok) throw new Error(response.error);
+  return response.securityEntries ?? [];
+}
+
+async function deleteGroupEntries(orgIds: string[], securityIds: string[]): Promise<void> {
+  const response = await sendToBackground({ type: 'history:deleteGroup', orgIds, securityIds });
   if (!response.ok) throw new Error(response.error);
 }
 
 async function clearAll(): Promise<void> {
   const response = await sendToBackground({ type: 'history:clear' });
   if (!response.ok) throw new Error(response.error);
+}
+
+async function clearAllSecurity(): Promise<void> {
+  const response = await sendToBackground({ type: 'security:clear' });
+  if (!response.ok) throw new Error(response.error);
+}
+
+async function markSender(emailFrom: string, marked: 'trusted' | 'blocked'): Promise<void> {
+  const response = await sendToBackground({ type: 'security:markSender', emailFrom, marked });
+  if (!response.ok) throw new Error(response.error);
+}
+
+async function reanalyzeSecurity(messageId: number): Promise<void> {
+  const response = await sendToBackground({ type: 'security:reanalyze', messageId });
+  if (!response.ok) throw new Error(response.error);
+}
+
+/** @deprecated Replaced by deleteGroupEntries. Kept for Task 5 compatibility. */
+async function deleteEntry(id: string): Promise<void> {
+  await deleteGroupEntries([id], []);
+}
+
+// ── Grouping ────────────────────────────────────────────────
+
+/** A shared shape both history entry types have, used for header display. */
+interface EntryHeader {
+  timestamp: string;
+  emailSubject: string;
+  emailFrom: string;
+}
+
+/** One email's combined organizational + security history. */
+interface HistoryGroup {
+  key: string;
+  messageId?: number;
+  orgEntries: HistoryEntry[];
+  securityEntries: SecurityHistoryEntry[];
+  latestTimestamp: string;
+}
+
+/**
+ * Groups organizational and security entries by messageId. Entries
+ * without a messageId (saved before this field existed) each get their
+ * own group, keyed by their own id — same as today's ungrouped list.
+ */
+function groupHistoryEntries(
+  orgEntries: readonly HistoryEntry[],
+  securityEntries: readonly SecurityHistoryEntry[]
+): HistoryGroup[] {
+  const groups = new Map<string, HistoryGroup>();
+
+  function getOrCreate(messageId: number | undefined, fallbackId: string): HistoryGroup {
+    const key = messageId !== undefined ? `m:${messageId}` : `e:${fallbackId}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, messageId, orgEntries: [], securityEntries: [], latestTimestamp: '' };
+      groups.set(key, group);
+    }
+    return group;
+  }
+
+  for (const entry of orgEntries) {
+    getOrCreate(entry.messageId, entry.id).orgEntries.push(entry);
+  }
+  for (const entry of securityEntries) {
+    getOrCreate(entry.messageId, entry.id).securityEntries.push(entry);
+  }
+
+  for (const group of groups.values()) {
+    group.orgEntries.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    group.securityEntries.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    const timestamps = [...group.orgEntries, ...group.securityEntries].map((e) => e.timestamp);
+    group.latestTimestamp = timestamps.reduce((max, t) => (t > max ? t : max));
+  }
+
+  return Array.from(groups.values()).sort(
+    (a, b) => new Date(b.latestTimestamp).getTime() - new Date(a.latestTimestamp).getTime()
+  );
+}
+
+/**
+ * Picks the most recent entry across both types for header display
+ * (subject/sender/time), since either type may have run more recently.
+ */
+function pickHeadEntry(group: HistoryGroup): EntryHeader {
+  const candidates: EntryHeader[] = [...group.orgEntries, ...group.securityEntries];
+  return candidates.reduce((latest, e) => (e.timestamp > latest.timestamp ? e : latest));
 }
 
 // ── Formatting helpers ──────────────────────────────────────
