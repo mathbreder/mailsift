@@ -14,6 +14,7 @@
 
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
 import { AnalyzeEmailSecurityUseCase } from '../application/analyze-email-security.use-case.js';
+import { CheckThreatIntelUseCase } from '../application/check-threat-intel.use-case.js';
 import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-scheduler.js';
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
@@ -56,6 +57,7 @@ type ExtensionResponse =
 
 let useCase: ClassifySelectedEmailUseCase;
 let securityUseCase: AnalyzeEmailSecurityUseCase;
+let threatIntelUseCase: CheckThreatIntelUseCase;
 let emailReader: ThunderbirdEmailReader;
 let notificationService: ThunderbirdNotificationService;
 
@@ -158,6 +160,7 @@ async function setupAlarmListeners(): Promise<void> {
 async function initialize(): Promise<void> {
   useCase = new ClassifySelectedEmailUseCase();
   securityUseCase = new AnalyzeEmailSecurityUseCase();
+  threatIntelUseCase = new CheckThreatIntelUseCase();
   emailReader = new ThunderbirdEmailReader();
   notificationService = new ThunderbirdNotificationService();
 
@@ -323,6 +326,13 @@ async function handleMenuClick(
       break;
     }
 
+    case 'check-threat-intel': {
+      const messageId = getContextMenuMessageId(info);
+      logger.info(`Context menu: check threat intel triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
+      await threatIntelUseCase.execute(messageId);
+      break;
+    }
+
     case 'mark-sender-trusted': {
       logger.info('Context menu: mark sender as trusted requested.');
       await handleSenderFeedback(info, 'trusted');
@@ -415,6 +425,13 @@ async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.create({
     id: 'analyze-security',
     title: 'Analisar segurança',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'check-threat-intel',
+    title: 'Verificar domínios externamente',
     contexts: ['message_list'],
     icons: { '32': 'icons/icon-32.svg' },
   });
