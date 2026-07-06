@@ -39,8 +39,10 @@ body {
   font-family: var(--font);
   background: var(--bg);
   color: var(--text);
-  width: 520px;
-  max-height: 600px;
+  width: 100%;
+  min-width: 380px;
+  max-width: none;
+  max-height: 700px;
   overflow-y: auto;
 }
 
@@ -225,6 +227,24 @@ body::-webkit-scrollbar-thumb {
   font-size: 0.65rem;
 }
 
+.badge--risk-trusted,
+.badge--risk-probably_safe {
+  background: rgba(166, 227, 161, 0.15);
+  color: var(--success);
+}
+
+.badge--risk-suspicious,
+.badge--risk-needs_manual_review {
+  background: rgba(249, 226, 175, 0.2);
+  color: var(--warning);
+}
+
+.badge--risk-possible_phishing,
+.badge--risk-spam {
+  background: rgba(243, 139, 168, 0.2);
+  color: var(--danger);
+}
+
 /* ── Expanded details ─────────────────────────────────────── */
 .entry__details {
   padding: 0 16px 12px;
@@ -293,26 +313,12 @@ body::-webkit-scrollbar-thumb {
   font-weight: 500;
 }
 
-/* ── Delete button on entry ───────────────────────────────── */
-.entry__delete {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 0.8rem;
-  padding: 2px 6px;
-  border-radius: 4px;
-  opacity: 0;
-  transition: opacity 0.15s, color 0.15s;
-}
-
-.entry:hover .entry__delete {
-  opacity: 1;
-}
-
-.entry__delete:hover {
-  color: var(--danger);
-  background: rgba(243, 139, 168, 0.1);
+/* ── Group actions ────────────────────────────────────────── */
+.entry__actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 /* ── Tab Navigation ────────────────────────────────────────── */
@@ -355,15 +361,6 @@ body::-webkit-scrollbar-thumb {
 
 .tab-content--active {
   display: block;
-}
-
-/* ── Responsive ────────────────────────────────────────────── */
-body {
-  width: auto;
-  min-width: 380px;
-  width: calc(100vw - 40px);
-  max-width: 640px;
-  max-height: 700px;
 }
 
 /* ── Settings Form ─────────────────────────────────────────── */
