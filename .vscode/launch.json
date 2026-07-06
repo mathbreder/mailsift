@@ -1,0 +1,37 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Thunderbird Extension",
+      "type": "firefox",
+      "request": "launch",
+      "reAttach": true,
+
+      "firefoxExecutable": "C:\\Program Files\\Mozilla Thunderbird\\thunderbird.exe",
+
+      "profileDir": "${workspaceFolder}\\.thunderbird-profile",
+      "keepProfileChanges": true,
+
+      "addonPath": "${workspaceFolder}/dist",
+
+      "reloadOnChange": {
+        "watch": [
+          "${workspaceFolder}/manifest.json",
+          "${workspaceFolder}/**/*.js",
+          "${workspaceFolder}/**/*.html",
+          "${workspaceFolder}/**/*.css"
+        ],
+        "ignore": [
+          "${workspaceFolder}/node_modules/**",
+          "${workspaceFolder}/dist/**/*.map"
+        ]
+      },
+
+      "preferences": {
+        "devtools.debugger.remote-enabled": true,
+        "devtools.chrome.enabled": true,
+        "devtools.debugger.prompt-connection": false
+      }
+    }
+  ]
+}
