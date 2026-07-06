@@ -24,6 +24,10 @@
     "accounts",
     "unlimitedStorage"
   ],
+  "optional_permissions": [
+    "https://www.virustotal.com/*",
+    "https://urlscan.io/*"
+  ],
   "host_permissions": [
     "http://localhost:11434/*",
     "http://127.0.0.1:11434/*"

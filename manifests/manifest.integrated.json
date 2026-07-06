@@ -24,6 +24,10 @@
     "accounts",
     "unlimitedStorage"
   ],
+  "optional_permissions": [
+    "https://www.virustotal.com/*",
+    "https://urlscan.io/*"
+  ],
   "action": {
     "default_title": "Classify with Ollama",
     "default_icon": "icons/icon-32.svg"
