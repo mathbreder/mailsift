@@ -15,6 +15,10 @@
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
 import { AnalyzeEmailSecurityUseCase } from '../application/analyze-email-security.use-case.js';
 import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-scheduler.js';
+import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
+import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
+import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
+import { domainOf } from '../domain/email-address.js';
 import { logger } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
@@ -40,6 +44,8 @@ type ExtensionResponse =
 
 let useCase: ClassifySelectedEmailUseCase;
 let securityUseCase: AnalyzeEmailSecurityUseCase;
+let emailReader: ThunderbirdEmailReader;
+let notificationService: ThunderbirdNotificationService;
 
 /**
  * Counts in-flight classifications so the keepalive alarm can prevent
@@ -140,6 +146,8 @@ async function setupAlarmListeners(): Promise<void> {
 async function initialize(): Promise<void> {
   useCase = new ClassifySelectedEmailUseCase();
   securityUseCase = new AnalyzeEmailSecurityUseCase();
+  emailReader = new ThunderbirdEmailReader();
+  notificationService = new ThunderbirdNotificationService();
 
   await registerToolbarAndMenus();
 
@@ -255,11 +263,55 @@ async function handleMenuClick(
       break;
     }
 
+    case 'mark-sender-trusted': {
+      logger.info('Context menu: mark sender as trusted requested.');
+      await handleSenderFeedback(info, 'trusted');
+      break;
+    }
+
+    case 'mark-sender-blocked': {
+      logger.info('Context menu: mark sender as blocked requested.');
+      await handleSenderFeedback(info, 'blocked');
+      break;
+    }
+
     case 'view-history':
       logger.info('Context menu: open history requested.');
       await openHistoryPage();
       break;
   }
+}
+
+/**
+ * Handles the "mark trusted" / "mark blocked" context menu items.
+ * Reads only the sender address (not the full email body), extracts
+ * its domain, and records the feedback in the sender-profile memory.
+ */
+async function handleSenderFeedback(
+  info: BrowserNS.OnClickData,
+  marked: 'trusted' | 'blocked'
+): Promise<void> {
+  const messageId = getContextMenuMessageId(info);
+  const senderResult = await emailReader.getSenderAddress(messageId);
+
+  if (!senderResult.success) {
+    await notificationService.showError(senderResult.error);
+    return;
+  }
+
+  const domain = domainOf(senderResult.value);
+  if (!domain) {
+    logger.warn('Could not extract a domain from the sender address; sender feedback skipped.');
+    return;
+  }
+
+  if (marked === 'trusted') {
+    await senderProfileRepo.markTrusted(domain);
+  } else {
+    await senderProfileRepo.markBlocked(domain);
+  }
+
+  await notificationService.showSenderMarked(domain, marked);
 }
 
 /**
@@ -303,6 +355,20 @@ async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.create({
     id: 'analyze-security',
     title: 'Analisar segurança',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'mark-sender-trusted',
+    title: 'Marcar remetente como confiável',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'mark-sender-blocked',
+    title: 'Bloquear remetente',
     contexts: ['message_list'],
     icons: { '32': 'icons/icon-32.svg' },
   });
