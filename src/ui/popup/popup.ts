@@ -19,6 +19,9 @@ import {
   getInboxFolders,
   flattenFolders,
 } from '../../infrastructure/scheduling/mail-folder-discovery.js';
+import { automaticActionsSettingsRepo } from '../../infrastructure/settings/automatic-actions-settings.js';
+import type { AutomaticActionsSettings } from '../../domain/automatic-actions.js';
+import type { SecurityClassification } from '../../domain/security-verdict.js';
 
 // ── DOM refs ────────────────────────────────────────────────
 
@@ -528,6 +531,13 @@ const autoAnalysisIntervalEl = $('autoAnalysisInterval') as HTMLInputElement;
 const autoAnalysisFolderTreeEl = $('autoAnalysisFolderTree') as HTMLDivElement;
 
 let autoAnalysisSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+const autoActionsMoveEnabledEl = $('autoActionsMoveEnabled') as HTMLInputElement;
+const autoActionsMoveFieldsEl = $('autoActionsMoveFields');
+const autoActionsMarkJunkEnabledEl = $('autoActionsMarkJunkEnabled') as HTMLInputElement;
+const autoActionsMarkJunkFieldsEl = $('autoActionsMarkJunkFields');
+let autoActionsSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
 const myEmailInputEl = $('settingsMyEmailInput') as HTMLInputElement;
 const addMyEmailBtn = $('addMyEmailBtn') as HTMLButtonElement;
 const myEmailsListEl = $('myEmailsList') as HTMLDivElement;
@@ -948,10 +958,96 @@ async function loadAutoAnalysisSettings(): Promise<void> {
   }
 }
 
+// ── Automatic actions settings ───────────────────────────────
+
+function getSelectedClassifications(selector: string): SecurityClassification[] {
+  const checkboxes = document.querySelectorAll<HTMLInputElement>(selector);
+  return Array.from(checkboxes)
+    .filter((cb) => cb.checked)
+    .map((cb) => cb.value as SecurityClassification);
+}
+
+function setSelectedClassifications(
+  selector: string,
+  classifications: readonly SecurityClassification[]
+): void {
+  const checkboxes = document.querySelectorAll<HTMLInputElement>(selector);
+  checkboxes.forEach((cb) => {
+    cb.checked = classifications.includes(cb.value as SecurityClassification);
+  });
+}
+
+function applyAutomaticActionsSettings(settings: AutomaticActionsSettings): void {
+  autoActionsMoveEnabledEl.checked = settings.moveEnabled;
+  autoActionsMoveFieldsEl.hidden = !settings.moveEnabled;
+  setSelectedClassifications('.automatic-actions__move-classification', settings.moveClassifications);
+
+  autoActionsMarkJunkEnabledEl.checked = settings.markJunkEnabled;
+  autoActionsMarkJunkFieldsEl.hidden = !settings.markJunkEnabled;
+  setSelectedClassifications(
+    '.automatic-actions__markjunk-classification',
+    settings.markJunkClassifications
+  );
+}
+
+function getAutomaticActionsFormValues(): AutomaticActionsSettings {
+  return {
+    moveEnabled: autoActionsMoveEnabledEl.checked,
+    moveClassifications: getSelectedClassifications('.automatic-actions__move-classification'),
+    markJunkEnabled: autoActionsMarkJunkEnabledEl.checked,
+    markJunkClassifications: getSelectedClassifications(
+      '.automatic-actions__markjunk-classification'
+    ),
+  };
+}
+
+function triggerAutomaticActionsAutoSave(): void {
+  if (autoActionsSaveTimeoutId) clearTimeout(autoActionsSaveTimeoutId);
+  autoActionsSaveTimeoutId = setTimeout(async () => {
+    const values = getAutomaticActionsFormValues();
+    try {
+      await automaticActionsSettingsRepo.save(values);
+      showSaveStatus('success', 'Salvo ✓');
+    } catch {
+      showSaveStatus('error', 'Erro ao salvar ✗');
+    }
+  }, 500);
+}
+
+autoActionsMoveEnabledEl.addEventListener('change', () => {
+  autoActionsMoveFieldsEl.hidden = !autoActionsMoveEnabledEl.checked;
+  triggerAutomaticActionsAutoSave();
+});
+document
+  .querySelectorAll('.automatic-actions__move-classification')
+  .forEach((cb) => cb.addEventListener('change', triggerAutomaticActionsAutoSave));
+
+autoActionsMarkJunkEnabledEl.addEventListener('change', () => {
+  autoActionsMarkJunkFieldsEl.hidden = !autoActionsMarkJunkEnabledEl.checked;
+  triggerAutomaticActionsAutoSave();
+});
+document
+  .querySelectorAll('.automatic-actions__markjunk-classification')
+  .forEach((cb) => cb.addEventListener('change', triggerAutomaticActionsAutoSave));
+
+async function loadAutomaticActionsSettings(): Promise<void> {
+  try {
+    const settings = await automaticActionsSettingsRepo.get();
+    applyAutomaticActionsSettings(settings);
+  } catch (error) {
+    const msg =
+      error instanceof Error
+        ? error.message
+        : 'Erro ao carregar configurações de ações automáticas';
+    showSaveStatus('error', msg);
+  }
+}
+
 // ── Init ────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
   loadHistory();
   loadSettings();
   loadAutoAnalysisSettings();
+  loadAutomaticActionsSettings();
 });

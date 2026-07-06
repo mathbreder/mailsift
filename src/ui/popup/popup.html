@@ -167,6 +167,48 @@
         </div>
       </div>
 
+      <div class="field">
+        <label class="field__label">
+          <input type="checkbox" id="autoActionsMoveEnabled" />
+          Mover e-mails suspeitos para a pasta Junk
+        </label>
+      </div>
+
+      <div id="autoActionsMoveFields" class="auto-analysis" hidden>
+        <div class="field">
+          <label class="field__label">Classificações que disparam a ação</label>
+          <div class="auto-analysis__days">
+            <label><input type="checkbox" class="automatic-actions__move-classification" value="trusted" />Confiável</label>
+            <label><input type="checkbox" class="automatic-actions__move-classification" value="probably_safe" />Provavelmente seguro</label>
+            <label><input type="checkbox" class="automatic-actions__move-classification" value="suspicious" />Suspeito</label>
+            <label><input type="checkbox" class="automatic-actions__move-classification" value="possible_phishing" />Possível phishing</label>
+            <label><input type="checkbox" class="automatic-actions__move-classification" value="spam" />Spam</label>
+            <label><input type="checkbox" class="automatic-actions__move-classification" value="needs_manual_review" />Precisa revisão manual</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label">
+          <input type="checkbox" id="autoActionsMarkJunkEnabled" />
+          Marcar e-mails suspeitos como Junk
+        </label>
+      </div>
+
+      <div id="autoActionsMarkJunkFields" class="auto-analysis" hidden>
+        <div class="field">
+          <label class="field__label">Classificações que disparam a ação</label>
+          <div class="auto-analysis__days">
+            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="trusted" />Confiável</label>
+            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="probably_safe" />Provavelmente seguro</label>
+            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="suspicious" />Suspeito</label>
+            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="possible_phishing" />Possível phishing</label>
+            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="spam" />Spam</label>
+            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="needs_manual_review" />Precisa revisão manual</label>
+          </div>
+        </div>
+      </div>
+
       <div id="saveStatus" class="settings__status"></div>
 
       <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
