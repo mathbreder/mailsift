@@ -97,11 +97,6 @@ async function reanalyzeSecurity(messageId: number): Promise<void> {
   if (!response.ok) throw new Error(response.error);
 }
 
-/** @deprecated Replaced by deleteGroupEntries. Kept for Task 5 compatibility. */
-async function deleteEntry(id: string): Promise<void> {
-  await deleteGroupEntries([id], []);
-}
-
 // ── Grouping ────────────────────────────────────────────────
 
 /** A shared shape both history entry types have, used for header display. */
@@ -192,6 +187,10 @@ function priorityBadge(p: string): string {
   return '<span class="badge badge--priority-' + p + '">' + p + '</span>';
 }
 
+function riskBadge(classification: string): string {
+  return '<span class="badge badge--risk-' + classification + '">' + classification + '</span>';
+}
+
 function successBadge(ok: boolean): string {
   return ok
     ? '<span class="badge badge--success">✓</span>'
@@ -206,14 +205,32 @@ function escapeHtml(text: string): string {
 
 // ── Render ──────────────────────────────────────────────────
 
-function renderEntry(entry: HistoryEntry): HTMLElement {
+function renderGroup(group: HistoryGroup): HTMLElement {
   const div = document.createElement('div');
   div.className = 'entry';
-  div.dataset.id = entry.id;
+  div.dataset.key = group.key;
 
-  const time = formatTime(entry.timestamp);
-  const subject = entry.emailSubject || '(sem assunto)';
-  const sender = truncate(entry.emailFrom || '(remetente desconhecido)', 40);
+  const latestOrg = group.orgEntries[group.orgEntries.length - 1] as HistoryEntry | undefined;
+  const latestSecurity = group.securityEntries[group.securityEntries.length - 1] as
+    | SecurityHistoryEntry
+    | undefined;
+  const headEntry = pickHeadEntry(group);
+
+  const time = formatTime(headEntry.timestamp);
+  const subject = headEntry.emailSubject || '(sem assunto)';
+  const sender = truncate(headEntry.emailFrom || '(remetente desconhecido)', 40);
+
+  const badges: string[] = [];
+  if (latestOrg) {
+    badges.push(successBadge(latestOrg.success));
+    if (latestOrg.success && latestOrg.priority) badges.push(priorityBadge(latestOrg.priority));
+  }
+  if (latestSecurity) {
+    badges.push(successBadge(latestSecurity.success));
+    if (latestSecurity.success && latestSecurity.classification) {
+      badges.push(riskBadge(latestSecurity.classification));
+    }
+  }
 
   div.innerHTML =
     '<div class="entry__summary">' +
@@ -222,33 +239,26 @@ function renderEntry(entry: HistoryEntry): HTMLElement {
     '    <span>' + time + '</span>' +
     '    <span>' + escapeHtml(sender) + '</span>' +
     '  </div>' +
-    '  <div class="entry__badge">' +
-    '    ' + successBadge(entry.success) +
-    (entry.success && entry.priority ? priorityBadge(entry.priority) : '') +
-    '  </div>' +
+    '  <div class="entry__badge">' + badges.join('') + '</div>' +
     '</div>' +
     '<div class="entry__details">' +
-    renderDetails(entry) +
-    '  <div style="display:flex;gap:6px;margin-top:4px">' +
-    '    <button class="btn btn--small btn--danger entry__delete">Remover</button>' +
-    '  </div>' +
+    (latestOrg
+      ? '<div class="detail__block-label">Classificação organizacional</div>' + renderDetails(latestOrg)
+      : '') +
+    (latestSecurity
+      ? '<div class="detail__block-label">Análise de segurança</div>' + renderSecurityDetails(latestSecurity)
+      : '') +
+    renderRunHistory(group) +
     '</div>';
 
-  // Toggle expand on summary click
   const summary = div.querySelector('.entry__summary') as HTMLElement;
   summary.addEventListener('click', function () {
     div.classList.toggle('entry--open');
   });
 
-  // Delete button
-  const delBtn = div.querySelector('.entry__delete') as HTMLButtonElement;
-  delBtn.addEventListener('click', async function (e: Event) {
-    e.stopPropagation();
-    await deleteEntry(entry.id);
-    div.remove();
-    updateCount();
-    checkEmpty();
-  });
+  (div.querySelector('.entry__details') as HTMLElement).appendChild(
+    renderGroupActions(group, headEntry)
+  );
 
   return div;
 }
@@ -301,15 +311,111 @@ function renderDetails(entry: HistoryEntry): string {
   return ret;
 }
 
-function updateCount(): void {
-  const items = historyList.querySelectorAll('.entry').length;
-  entryCount.textContent = items > 0 ? items + ' registro(s)' : '';
+function renderSecurityDetails(entry: SecurityHistoryEntry): string {
+  if (!entry.success) {
+    return (
+      '<div class="detail__row">' +
+      '  <span class="detail__label">Erro (segurança)</span>' +
+      '  <span class="detail__value" style="color:var(--danger)">' + escapeHtml(entry.error ?? 'Falha desconhecida') + '</span>' +
+      '</div>'
+    );
+  }
+
+  const reasons = (entry.reasons ?? [])
+    .map(function (r: string) { return '<li>' + escapeHtml(r) + '</li>'; })
+    .join('');
+
+  var ret = '';
+  ret += '<div class="detail__row"><span class="detail__label">Classificação</span><span class="detail__value">' + (entry.classification ? riskBadge(entry.classification) : '—') + '</span></div>';
+  ret += '<div class="detail__row"><span class="detail__label">Score de risco</span><span class="detail__value">' + (entry.riskScore ?? '—') + '/100</span></div>';
+  ret += '<div class="detail__row"><span class="detail__label">Confiança</span><span class="detail__value">' + escapeHtml(entry.confidence ?? '—') + '</span></div>';
+  if (entry.summary) {
+    ret += '<div class="detail__row"><span class="detail__label">Resumo</span><span class="detail__value">' + escapeHtml(entry.summary) + '</span></div>';
+  }
+  if (reasons) {
+    ret += '<div class="detail__row"><span class="detail__label">Motivos</span><ul class="detail__value">' + reasons + '</ul></div>';
+  }
+  return ret;
 }
 
-function checkEmpty(): void {
+function renderRunHistory(group: HistoryGroup): string {
+  const total = group.orgEntries.length + group.securityEntries.length;
+  if (total <= 1) return '';
+
+  const runs = [
+    ...group.orgEntries.map((e) => ({ timestamp: e.timestamp, label: 'Classificação', success: e.success })),
+    ...group.securityEntries.map((e) => ({ timestamp: e.timestamp, label: 'Segurança', success: e.success })),
+  ].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+  const rows = runs
+    .map((r) => '<li>' + formatTime(r.timestamp) + ' — ' + r.label + ' ' + (r.success ? '✓' : '✗') + '</li>')
+    .join('');
+
+  return (
+    '<div>' +
+    '  <div class="detail__block-label">Histórico de execuções</div>' +
+    '  <ul class="detail__value">' + rows + '</ul>' +
+    '</div>'
+  );
+}
+
+function renderGroupActions(group: HistoryGroup, headEntry: EntryHeader): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'entry__actions';
+
+  const trustBtn = document.createElement('button');
+  trustBtn.className = 'btn btn--small';
+  trustBtn.textContent = 'Marcar remetente confiável';
+  trustBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await markSender(headEntry.emailFrom, 'trusted');
+    await loadHistory();
+  });
+  wrap.appendChild(trustBtn);
+
+  const blockBtn = document.createElement('button');
+  blockBtn.className = 'btn btn--small btn--danger';
+  blockBtn.textContent = 'Bloquear remetente';
+  blockBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await markSender(headEntry.emailFrom, 'blocked');
+    await loadHistory();
+  });
+  wrap.appendChild(blockBtn);
+
+  const reanalyzeBtn = document.createElement('button');
+  reanalyzeBtn.className = 'btn btn--small';
+  reanalyzeBtn.textContent = 'Reanalisar segurança';
+  reanalyzeBtn.disabled = group.messageId === undefined;
+  reanalyzeBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (group.messageId === undefined) return;
+    reanalyzeBtn.disabled = true;
+    reanalyzeBtn.textContent = 'Reanalisando…';
+    await reanalyzeSecurity(group.messageId);
+    await loadHistory();
+  });
+  wrap.appendChild(reanalyzeBtn);
+
+  const removeBtn = document.createElement('button');
+  removeBtn.className = 'btn btn--small btn--danger';
+  removeBtn.textContent = 'Remover';
+  removeBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await deleteGroupEntries(
+      group.orgEntries.map((entry) => entry.id),
+      group.securityEntries.map((entry) => entry.id)
+    );
+    await loadHistory();
+  });
+  wrap.appendChild(removeBtn);
+
+  return wrap;
+}
+
+function updateCount(): void {
   const items = historyList.querySelectorAll('.entry').length;
-  emptyState.hidden = items > 0;
-  historyList.hidden = items === 0;
+  entryCount.textContent = items > 0 ? items + ' e-mail(s)' : '';
 }
 
 function showLoading(): void {
@@ -335,12 +441,13 @@ async function loadHistory(): Promise<void> {
   showLoading();
 
   try {
-    const entries = await readEntries();
+    const [entries, securityEntries] = await Promise.all([readEntries(), readSecurityEntries()]);
+    const groups = groupHistoryEntries(entries, securityEntries);
 
     // Clear rendered entries
     historyList.innerHTML = '';
 
-    if (entries.length === 0) {
+    if (groups.length === 0) {
       loadingState.hidden = true;
       emptyState.hidden = false;
       errorState.hidden = true;
@@ -350,8 +457,8 @@ async function loadHistory(): Promise<void> {
     }
 
     const fragment = document.createDocumentFragment();
-    for (const entry of entries) {
-      fragment.appendChild(renderEntry(entry));
+    for (const group of groups) {
+      fragment.appendChild(renderGroup(group));
     }
     historyList.appendChild(fragment);
 
@@ -372,6 +479,7 @@ clearBtn.addEventListener('click', async function () {
   historyList.innerHTML = '';
   showLoading();
   await clearAll();
+  await clearAllSecurity();
   await loadHistory();
 });
 
