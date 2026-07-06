@@ -2,8 +2,9 @@ import { Result, ok, fail } from '../shared/result.js';
 import { OllamaInvalidResponseError, PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
 import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
-import { detectSecuritySignals } from '../domain/security-signal-detector.js';
-import { domainOf } from '../domain/email-address.js';
+import { detectSecuritySignals, extractLinkDomains, lastExtension } from '../domain/security-signal-detector.js';
+import { domainOf, extractDisplayName } from '../domain/email-address.js';
+import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
 import {
   SecurityVerdict,
   SecurityClassification,
@@ -29,10 +30,12 @@ const NOTIFICATION_RISK_THRESHOLD = 61;
  *    organizational classification may have already run on it)
  * 2. Detect prompt injection attempts (same protection as the
  *    organizational classifier — cheap regex, safe to duplicate)
- * 3. Run the deterministic signal detector (no AI)
+ * 3. Run the deterministic signal detector, informed by the sender's
+ *    local behavioral profile when one exists (no AI)
  * 4. Build the security prompt and call Ollama for summary/reasons
  * 5. Validate the JSON response
  * 6. Apply security-dimension tags
+ * 6a. Update the sender's local behavioral profile with this observation
  * 7. Show notification with the verdict
  * 8. Save to the security verdict history
  *
@@ -109,14 +112,19 @@ export class AnalyzeEmailSecurityUseCase {
       const senderDomain = domainOf(email.sender);
       const replyToDomain = email.replyTo ? domainOf(email.replyTo) : undefined;
 
-      const { signals, riskScore } = detectSecuritySignals({
-        senderDomain,
-        replyToDomain,
-        subject: email.subject,
-        body: email.textBody,
-        links: email.links,
-        attachmentNames: email.attachmentNames,
-      });
+      const senderProfile = await senderProfileRepo.get(senderDomain);
+
+      const { signals, riskScore } = detectSecuritySignals(
+        {
+          senderDomain,
+          replyToDomain,
+          subject: email.subject,
+          body: email.textBody,
+          links: email.links,
+          attachmentNames: email.attachmentNames,
+        },
+        senderProfile
+      );
 
       const prompt = buildSecurityVerdictPrompt({
         subject: email.subject,
@@ -182,6 +190,16 @@ export class AnalyzeEmailSecurityUseCase {
         await this.notificationService.showError(tagResult.error, { silent: silentErrors });
         return;
       }
+
+      await senderProfileRepo.upsert({
+        domain: senderDomain,
+        displayName: extractDisplayName(email.sender),
+        riskScore: verdict.riskScore,
+        linkDomains: extractLinkDomains(email.links),
+        attachmentTypes: email.attachmentNames
+          .map((name) => lastExtension(name))
+          .filter((ext) => ext.length > 0),
+      });
 
       await securityVerdictHistoryRepo.add({
         model,
