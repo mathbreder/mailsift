@@ -38,28 +38,11 @@ export class ThunderbirdEmailReader {
    */
   async getSelectedEmail(messageId?: number): Promise<Result<EmailMessage>> {
     try {
-      let header: BrowserNS.MessageHeader;
-
-      if (messageId !== undefined) {
-        header = await browser.messages.get(messageId);
-      } else {
-        const tabs = await browser.mailTabs.query({
-          active: true,
-          currentWindow: true,
-        });
-
-        if (!tabs || tabs.length === 0) {
-          return fail(new NoMailTabError());
-        }
-
-        const selected = await browser.mailTabs.getSelectedMessages(tabs[0].id);
-
-        if (!selected || !selected.messages || selected.messages.length === 0) {
-          return fail(new NoMessageSelectedError());
-        }
-
-        header = selected.messages[0];
+      const headerResult = await this.resolveHeader(messageId);
+      if (!headerResult.success) {
+        return headerResult;
       }
+      const header = headerResult.value;
 
       logger.emailMeta(header.subject, header.id);
 
@@ -130,6 +113,56 @@ export class ThunderbirdEmailReader {
         return fail(error);
       }
       return fail(new Error('Unknown error while reading the email.'));
+    }
+  }
+
+  /**
+   * Resolves the target message header: either the message explicitly
+   * identified by `messageId`, or, when omitted, whatever is currently
+   * selected in the active mail tab. Shared by `getSelectedEmail` and
+   * `getSenderAddress` so both honor the same messageId-over-selection
+   * precedence documented on `getSelectedEmail`.
+   */
+  private async resolveHeader(messageId?: number): Promise<Result<BrowserNS.MessageHeader>> {
+    if (messageId !== undefined) {
+      return ok(await browser.messages.get(messageId));
+    }
+
+    const tabs = await browser.mailTabs.query({
+      active: true,
+      currentWindow: true,
+    });
+
+    if (!tabs || tabs.length === 0) {
+      return fail(new NoMailTabError());
+    }
+
+    const selected = await browser.mailTabs.getSelectedMessages(tabs[0].id);
+
+    if (!selected || !selected.messages || selected.messages.length === 0) {
+      return fail(new NoMessageSelectedError());
+    }
+
+    return ok(selected.messages[0]);
+  }
+
+  /**
+   * Lightweight lookup used by the sender-feedback context menu items
+   * (mark trusted/blocked) — resolves only the sender address, skipping
+   * the full body/links/attachment extraction `getSelectedEmail` does.
+   */
+  async getSenderAddress(messageId?: number): Promise<Result<string>> {
+    try {
+      const headerResult = await this.resolveHeader(messageId);
+      if (!headerResult.success) {
+        return headerResult;
+      }
+      return ok(headerResult.value.author || '(unknown sender)');
+    } catch (error) {
+      if (error instanceof Error) {
+        return fail(error);
+      }
+      return fail(new Error('Unknown error while reading the sender address.'));
     }
   }
 
