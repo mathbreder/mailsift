@@ -209,6 +209,24 @@
         </div>
       </div>
 
+      <div class="field">
+        <label class="field__label">
+          <input type="checkbox" id="threatIntelEnabled" />
+          Inteligência externa (VirusTotal/urlscan.io)
+        </label>
+        <p class="field__hint">
+          Envia domínios/URLs de um e-mail específico para verificação de reputação, só
+          quando você aciona "Verificar domínios externamente" no menu de contexto daquele
+          e-mail. Nenhum dado é enviado automaticamente.
+        </p>
+      </div>
+
+      <div id="threatIntelFields" class="field" hidden>
+        <label class="field__label" for="threatIntelApiKey">Chave API do VirusTotal (opcional)</label>
+        <input type="password" id="threatIntelApiKey" class="field__input" placeholder="sua chave gratuita do VirusTotal" />
+        <p class="field__hint">urlscan.io não precisa de chave. Sem chave do VirusTotal, só o urlscan.io é consultado.</p>
+      </div>
+
       <div id="saveStatus" class="settings__status"></div>
 
       <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>

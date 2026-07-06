@@ -21,6 +21,10 @@ import {
 } from '../../infrastructure/scheduling/mail-folder-discovery.js';
 import { automaticActionsSettingsRepo } from '../../infrastructure/settings/automatic-actions-settings.js';
 import type { AutomaticActionsSettings } from '../../domain/automatic-actions.js';
+import {
+  threatIntelSettingsRepo,
+  type ThreatIntelSettings,
+} from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
 
 // ── DOM refs ────────────────────────────────────────────────
@@ -538,6 +542,14 @@ const autoActionsMarkJunkEnabledEl = $('autoActionsMarkJunkEnabled') as HTMLInpu
 const autoActionsMarkJunkFieldsEl = $('autoActionsMarkJunkFields');
 let autoActionsSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
+const threatIntelEnabledEl = $('threatIntelEnabled') as HTMLInputElement;
+const threatIntelFieldsEl = $('threatIntelFields');
+const threatIntelApiKeyEl = $('threatIntelApiKey') as HTMLInputElement;
+let threatIntelSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+/** Must match `optional_permissions` in both manifest files. */
+const THREAT_INTEL_ORIGINS = ['https://www.virustotal.com/*', 'https://urlscan.io/*'];
+
 const myEmailInputEl = $('settingsMyEmailInput') as HTMLInputElement;
 const addMyEmailBtn = $('addMyEmailBtn') as HTMLButtonElement;
 const myEmailsListEl = $('myEmailsList') as HTMLDivElement;
@@ -1043,6 +1055,69 @@ async function loadAutomaticActionsSettings(): Promise<void> {
   }
 }
 
+// ── Threat intel settings ────────────────────────────────────
+
+function applyThreatIntelSettings(settings: ThreatIntelSettings): void {
+  threatIntelEnabledEl.checked = settings.enabled;
+  threatIntelFieldsEl.hidden = !settings.enabled;
+  threatIntelApiKeyEl.value = settings.virusTotalApiKey ?? '';
+}
+
+function getThreatIntelFormValues(): ThreatIntelSettings {
+  return {
+    enabled: threatIntelEnabledEl.checked,
+    virusTotalApiKey: threatIntelApiKeyEl.value.trim() || undefined,
+  };
+}
+
+async function loadThreatIntelSettings(): Promise<void> {
+  try {
+    const settings = await threatIntelSettingsRepo.get();
+    applyThreatIntelSettings(settings);
+  } catch (error) {
+    const msg =
+      error instanceof Error ? error.message : 'Erro ao carregar configurações de inteligência externa';
+    showSaveStatus('error', msg);
+  }
+}
+
+/**
+ * Toggling the checkbox requests/removes the optional host permission
+ * directly here (needs the user's click gesture — cannot be proxied
+ * through the background page). `enabled` is only ever saved as `true`
+ * if the Thunderbird permission prompt was accepted.
+ */
+threatIntelEnabledEl.addEventListener('change', async () => {
+  if (threatIntelEnabledEl.checked) {
+    const granted = await browser.permissions.request({ origins: THREAT_INTEL_ORIGINS });
+    if (!granted) {
+      threatIntelEnabledEl.checked = false;
+      return;
+    }
+  } else {
+    await browser.permissions.remove({ origins: THREAT_INTEL_ORIGINS });
+  }
+  threatIntelFieldsEl.hidden = !threatIntelEnabledEl.checked;
+  try {
+    await threatIntelSettingsRepo.save(getThreatIntelFormValues());
+    showSaveStatus('success', 'Salvo ✓');
+  } catch {
+    showSaveStatus('error', 'Erro ao salvar ✗');
+  }
+});
+
+threatIntelApiKeyEl.addEventListener('input', () => {
+  if (threatIntelSaveTimeoutId) clearTimeout(threatIntelSaveTimeoutId);
+  threatIntelSaveTimeoutId = setTimeout(async () => {
+    try {
+      await threatIntelSettingsRepo.save(getThreatIntelFormValues());
+      showSaveStatus('success', 'Salvo ✓');
+    } catch {
+      showSaveStatus('error', 'Erro ao salvar ✗');
+    }
+  }, 500);
+});
+
 // ── Init ────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1050,4 +1125,5 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
   loadAutoAnalysisSettings();
   loadAutomaticActionsSettings();
+  loadThreatIntelSettings();
 });
