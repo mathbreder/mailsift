@@ -24,6 +24,13 @@ export interface SecurityRawAiExchange {
 export interface SecurityHistoryEntry {
   id: string;
   timestamp: string;
+  /**
+   * Thunderbird message id at the time of analysis (stable only within
+   * the current session). Used to correlate with the organizational
+   * classification history for the popup's unified view — absent on
+   * entries saved before this field existed.
+   */
+  messageId?: number;
   model: string;
   emailSubject: string;
   emailFrom: string;

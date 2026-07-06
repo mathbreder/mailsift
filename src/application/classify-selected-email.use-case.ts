@@ -469,6 +469,7 @@ export class ClassifySelectedEmailUseCase {
       model,
       emailSubject: input.email.subject,
       emailFrom: input.email.sender,
+      messageId: input.email.id,
       success: input.success,
       error: input.error,
       categories: input.classification?.categories,

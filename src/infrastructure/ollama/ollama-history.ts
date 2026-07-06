@@ -39,6 +39,13 @@ export interface HistoryEntry {
   id: string;
   /** ISO-8601 timestamp of when the classification ran. */
   timestamp: string;
+  /**
+   * Thunderbird message id at the time of classification (stable only
+   * within the current session). Used to correlate with the security
+   * verdict history for the popup's unified view — absent on entries
+   * saved before this field existed.
+   */
+  messageId?: number;
   /** Ollama model used. */
   model: string;
   /** Email subject line. */
