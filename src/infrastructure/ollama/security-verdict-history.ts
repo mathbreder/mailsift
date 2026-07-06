@@ -114,4 +114,31 @@ export const securityVerdictHistoryRepo = {
       return '';
     }
   },
+
+  /**
+   * Deletes a specific entry by id.
+   */
+  async delete(id: string): Promise<void> {
+    try {
+      const entries = await readAllEntries();
+      const filtered = entries.filter((e) => e.id !== id);
+      if (filtered.length !== entries.length) {
+        await writeAllEntries(filtered);
+      }
+    } catch (error) {
+      logger.error('Failed to delete security verdict history entry:', error);
+    }
+  },
+
+  /**
+   * Clears ALL security verdict history entries.
+   */
+  async clear(): Promise<void> {
+    try {
+      await browser.storage.local.remove(STORAGE_KEY);
+      logger.info('Security verdict history cleared.');
+    } catch (error) {
+      logger.error('Failed to clear security verdict history:', error);
+    }
+  },
 };
