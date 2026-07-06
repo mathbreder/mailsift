@@ -373,7 +373,7 @@ for when each one reaches its own brainstorm:
    classification (manual and automatic) plus an independent "Analisar
    seguranca" context-menu trigger, with its own `AI/Security:*` tags
    and history store.
-3. **Local memory / knowledge base + feedback loop** *(not started)* — a
+3. **Local memory / knowledge base + feedback loop** *(implemented)* — a
    persistent store of trusted/suspicious senders and domains, recurring
    scam patterns, and the user's manual corrections ("mark as trustworthy",
    "never trust this domain", etc.), consulted before each analysis so the
@@ -383,6 +383,12 @@ for when each one reaches its own brainstorm:
    sender's own history, not just generic red flags; also covers retroactive
    re-analysis of previously "safe" messages when the memory changes (a
    domain gets blocklisted, a new pattern is learned).
+   Delivered as a `SenderProfile` per domain (behavioral stats + manual
+   trusted/blocked flags) feeding new signals into the deterministic
+   detector, plus two context-menu actions ("Marcar remetente como
+   confiável" / "Bloquear remetente"). Retroactive re-analysis itself is
+   deferred — see
+   [`docs/superpowers/specs/2026-07-05-sender-profile-memory-design.md`](docs/superpowers/specs/2026-07-05-sender-profile-memory-design.md).
 4. **History screen with manual correction** *(not started)* — extends the
    existing history popup with risk score, reasons, and per-entry actions to
    correct a classification, feeding sub-project 3's memory.
