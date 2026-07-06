@@ -101,6 +101,23 @@ export class ThunderbirdNotificationService {
   }
 
   /**
+   * Shows a confirmation after the user marks a sender's domain as
+   * trusted or blocked via the context menu.
+   */
+  async showSenderMarked(domain: string, marked: 'trusted' | 'blocked'): Promise<void> {
+    const title =
+      marked === 'trusted' ? '✅ Remetente marcado como confiável' : '🚫 Remetente bloqueado';
+    logger.info(`Sender domain "${domain}" marked as ${marked}.`);
+
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title,
+      message: `Domínio: ${domain}`,
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
    * Shows a friendly error notification and logs to console.
    */
   async showError(error: Error, options?: { silent?: boolean }): Promise<void> {
