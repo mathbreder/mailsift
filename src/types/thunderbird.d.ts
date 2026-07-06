@@ -104,8 +104,10 @@ declare namespace BrowserNS {
     getFull(messageId: number): Promise<MessagePart>;
     update(
       messageId: number,
-      properties: { tags?: string[] }
+      properties: { tags?: string[]; junk?: boolean }
     ): Promise<MessageHeader>;
+    /** Moves one or more messages into a destination folder. */
+    move(messageIds: number[], destination: MailFolder): Promise<void>;
     /** Tag management (MV3 — moved from top-level `browser.tags`). */
     tags: Tags;
     /** Lists messages in a folder, paginated. */
