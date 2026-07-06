@@ -12,6 +12,7 @@
  */
 
 import type { DetectedSignal } from './security-verdict.js';
+import type { SenderProfile } from './sender-profile.js';
 
 export interface SecuritySignalInput {
   senderDomain: string;
@@ -92,7 +93,7 @@ const CONTENT_PATTERNS: ContentPattern[] = [
   },
 ];
 
-function lastExtension(name: string): string {
+export function lastExtension(name: string): string {
   const idx = name.lastIndexOf('.');
   return idx === -1 ? '' : name.slice(idx).toLowerCase();
 }
@@ -183,11 +184,38 @@ function checkLink(link: { text: string; href: string }): DetectedSignal | undef
 }
 
 /**
+ * Resolves the hostname of each link's `href`, skipping unparseable
+ * (relative/mailto) URLs — same tolerance as `checkLink`. Exported for
+ * reuse when the security use case builds a `SenderObservation`
+ * (`src/domain/sender-profile.ts`) from an analyzed email's links.
+ */
+export function extractLinkDomains(links: readonly { text: string; href: string }[]): string[] {
+  const domains: string[] = [];
+  for (const link of links) {
+    try {
+      domains.push(new URL(link.href).hostname.toLowerCase());
+    } catch {
+      // not a parseable absolute URL — skip, same as checkLink
+    }
+  }
+  return domains;
+}
+
+/**
  * Runs all v1 signal checks and sums their weighted scoreImpact into a
  * 0-100 riskScore. Never fetches, follows, or executes anything —
  * operates purely on already-extracted strings.
+ *
+ * `senderProfile`, when provided (sub-projeto 3's local memory), adds
+ * signals comparing this message against that sender's own history —
+ * first contact, links/attachments unlike anything seen before, and
+ * the user's own trusted/blocked marks. Absent profile is treated the
+ * same as "first contact" (no history to compare against yet).
  */
-export function detectSecuritySignals(input: SecuritySignalInput): {
+export function detectSecuritySignals(
+  input: SecuritySignalInput,
+  senderProfile?: SenderProfile
+): {
   signals: DetectedSignal[];
   riskScore: number;
 } {
@@ -236,9 +264,69 @@ export function detectSecuritySignals(input: SecuritySignalInput): {
     }
   }
 
-  const riskScore = Math.min(
-    100,
-    signals.reduce((sum, s) => sum + s.scoreImpact, 0)
+  if (!senderProfile) {
+    signals.push({
+      code: 'first_contact',
+      label: 'Primeiro contato deste remetente',
+      severity: 'info',
+      scoreImpact: 5,
+      explanation: `Este é o primeiro e-mail registrado do domínio "${input.senderDomain}".`,
+    });
+  } else {
+    if (senderProfile.userMarkedBlocked) {
+      signals.push({
+        code: 'known_blocked_sender',
+        label: 'Remetente bloqueado pelo usuário',
+        severity: 'critical',
+        scoreImpact: 100,
+        explanation: `O domínio "${senderProfile.domain}" foi marcado como bloqueado pelo usuário.`,
+      });
+    }
+
+    if (senderProfile.userMarkedTrusted) {
+      signals.push({
+        code: 'known_trusted_sender',
+        label: 'Remetente confiável marcado pelo usuário',
+        severity: 'info',
+        scoreImpact: -40,
+        explanation: `O domínio "${senderProfile.domain}" foi marcado como confiável pelo usuário.`,
+      });
+    }
+
+    if (senderProfile.messageCount >= 3) {
+      const linkDomains = extractLinkDomains(input.links);
+      const unusualLinkDomain = linkDomains.find((d) => !senderProfile.usualLinkDomains.includes(d));
+      if (unusualLinkDomain) {
+        signals.push({
+          code: 'unusual_link_domain',
+          label: 'Link fora do padrão usual deste remetente',
+          severity: 'medium',
+          scoreImpact: 15,
+          explanation: `O link aponta para "${unusualLinkDomain}", que este remetente nunca usou antes.`,
+        });
+      }
+
+      const unusualAttachmentType = input.attachmentNames
+        .map((name) => lastExtension(name))
+        .find((ext) => ext && !senderProfile.usualAttachmentTypes.includes(ext));
+      if (unusualAttachmentType) {
+        signals.push({
+          code: 'unusual_attachment_type',
+          label: 'Anexo de tipo incomum para este remetente',
+          severity: 'medium',
+          scoreImpact: 15,
+          explanation: `O anexo tem extensão "${unusualAttachmentType}", que este remetente nunca enviou antes.`,
+        });
+      }
+    }
+  }
+
+  const riskScore = Math.max(
+    0,
+    Math.min(
+      100,
+      signals.reduce((sum, s) => sum + s.scoreImpact, 0)
+    )
   );
 
   return { signals, riskScore };
