@@ -34,6 +34,26 @@ function findInbox(folders: readonly BrowserNS.MailFolder[]): BrowserNS.MailFold
   return undefined;
 }
 
+/**
+ * Recursively finds the Junk folder within a folder tree. Used by the
+ * optional automatic actions (move-to-Junk) to resolve a destination
+ * without asking the user to pick one.
+ */
+export function findJunkFolder(
+  folders: readonly BrowserNS.MailFolder[]
+): BrowserNS.MailFolder | undefined {
+  for (const folder of folders) {
+    if (folder.type === 'junk') {
+      return folder;
+    }
+    if (folder.subFolders) {
+      const found = findJunkFolder(folder.subFolders);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 /** Returns the Inbox folder ref for every account, skipping accounts without one. */
 export function getInboxFolders(accounts: readonly BrowserNS.MailAccount[]): FolderRef[] {
   const refs: FolderRef[] = [];

@@ -1,0 +1,64 @@
+/**
+ * Executes the two optional automatic actions on a message: marking it
+ * as junk (Thunderbird then applies its own remote-image blocking) and
+ * moving it to the account's native Junk folder.
+ *
+ * SECURITY: Only operates on message metadata/location — never reads
+ * or transmits message content.
+ */
+
+import { Result, ok, fail } from '../../shared/result.js';
+import { logger } from '../../shared/logger.js';
+import { listAccountsWithFolders, findJunkFolder } from '../scheduling/mail-folder-discovery.js';
+
+export class ThunderbirdMessageActionService {
+  /**
+   * Marks a message as junk. Thunderbird's own junk-handling then
+   * blocks remote images for it — no separate content-blocking logic
+   * needed here.
+   */
+  async markAsJunk(messageId: number): Promise<Result<void>> {
+    try {
+      await browser.messages.update(messageId, { junk: true });
+      logger.info(`Email #${messageId} marked as junk.`);
+      return ok(undefined);
+    } catch (error) {
+      if (error instanceof Error) return fail(error);
+      return fail(new Error('Unknown error while marking email as junk.'));
+    }
+  }
+
+  /**
+   * Moves a message into its own account's native Junk folder.
+   * Resolves the account from the message's current folder, then
+   * looks up that account's Junk folder — no destination is
+   * user-configurable.
+   */
+  async moveToAccountJunkFolder(messageId: number): Promise<Result<void>> {
+    try {
+      const header = await browser.messages.get(messageId);
+      const accountId = header.folder?.accountId;
+      if (!accountId) {
+        return fail(new Error(`Email #${messageId} has no known account/folder.`));
+      }
+
+      const accounts = await listAccountsWithFolders();
+      const account = accounts.find((a) => a.id === accountId);
+      if (!account) {
+        return fail(new Error(`Account "${accountId}" not found.`));
+      }
+
+      const junkFolder = findJunkFolder(account.folders);
+      if (!junkFolder) {
+        return fail(new Error(`No Junk folder found for account "${accountId}".`));
+      }
+
+      await browser.messages.move([messageId], junkFolder);
+      logger.info(`Email #${messageId} moved to Junk folder ("${junkFolder.path}").`);
+      return ok(undefined);
+    } catch (error) {
+      if (error instanceof Error) return fail(error);
+      return fail(new Error('Unknown error while moving email to Junk folder.'));
+    }
+  }
+}
