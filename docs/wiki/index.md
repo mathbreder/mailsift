@@ -21,6 +21,7 @@
 - [AddressTrust](domain/address-trust.md) — address-level trust precedence in security verdicts
 - [AuthenticationEvidence](domain/authentication-evidence.md) — trusted SPF/DKIM/DMARC evidence, unknown vs. not detected, alignment and forwarding
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
+- [AttachmentMetadata](domain/attachment-metadata.md) — metadata-only attachment rules: dangerous and double extensions, type mismatch, macro-capable formats, bidi controls
 
 ### Application Layer
 
