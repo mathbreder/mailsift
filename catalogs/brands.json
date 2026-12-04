@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "catalog": "brands",
+  "version": "1.0.0",
+  "generatedFrom": "repo-seed",
+  "entries": [
+    {
+      "id": "paypal",
+      "keyword": "paypal",
+      "realDomains": [
+        "paypal.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "microsoft",
+      "keyword": "microsoft",
+      "realDomains": [
+        "microsoft.com",
+        "live.com",
+        "outlook.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "google",
+      "keyword": "google",
+      "realDomains": [
+        "google.com",
+        "gmail.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "apple",
+      "keyword": "apple",
+      "realDomains": [
+        "apple.com",
+        "icloud.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "amazon",
+      "keyword": "amazon",
+      "realDomains": [
+        "amazon.com",
+        "amazon.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "whatsapp",
+      "keyword": "whatsapp",
+      "realDomains": [
+        "whatsapp.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "itau",
+      "keyword": "itau",
+      "realDomains": [
+        "itau.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "bradesco",
+      "keyword": "bradesco",
+      "realDomains": [
+        "bradesco.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "santander",
+      "keyword": "santander",
+      "realDomains": [
+        "santander.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "caixa",
+      "keyword": "caixa",
+      "realDomains": [
+        "caixa.gov.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "nubank",
+      "keyword": "nubank",
+      "realDomains": [
+        "nubank.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "bancodobrasil",
+      "keyword": "bancodobrasil",
+      "realDomains": [
+        "bb.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "mercadolivre",
+      "keyword": "mercadolivre",
+      "realDomains": [
+        "mercadolivre.com.br",
+        "mercadopago.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "correios",
+      "keyword": "correios",
+      "realDomains": [
+        "correios.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "receita",
+      "keyword": "receita",
+      "realDomains": [
+        "gov.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "serasa",
+      "keyword": "serasa",
+      "realDomains": [
+        "serasa.com.br"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "netflix",
+      "keyword": "netflix",
+      "realDomains": [
+        "netflix.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "linkedin",
+      "keyword": "linkedin",
+      "realDomains": [
+        "linkedin.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "facebook",
+      "keyword": "facebook",
+      "realDomains": [
+        "facebook.com"
+      ],
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    }
+  ]
+}

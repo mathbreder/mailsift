@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "catalog": "bilingual-patterns",
+  "version": "1.0.0",
+  "generatedFrom": "repo-seed",
+  "entries": [
+    {
+      "id": "urgent_account_threat",
+      "code": "urgent_account_threat",
+      "label": "Ameaça de bloqueio de conta",
+      "languages": [
+        "pt-BR",
+        "en"
+      ],
+      "pattern": "\\b(sua\\s+conta\\s+será\\s+bloqueada|account\\s+will\\s+be\\s+(suspended|blocked|locked))\\b",
+      "flags": "i",
+      "weight": 20,
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "credential_request",
+      "code": "credential_request",
+      "label": "Pedido de senha/código",
+      "languages": [
+        "pt-BR",
+        "en"
+      ],
+      "pattern": "\\b(confirme\\s+(sua\\s+)?senha|informe\\s+(seu\\s+)?código|confirm\\s+your\\s+password|enter\\s+your\\s+(code|otp|pin))\\b",
+      "flags": "i",
+      "weight": 30,
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "unexpected_billing",
+      "code": "unexpected_billing",
+      "label": "Cobrança/boleto inesperado",
+      "languages": [
+        "pt-BR",
+        "en"
+      ],
+      "pattern": "\\b(pague\\s+agora|regularize\\s+seu\\s+pagamento|boleto\\s+vencido|pay\\s+now|overdue\\s+invoice)\\b",
+      "flags": "i",
+      "weight": 15,
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "artificial_urgency",
+      "code": "artificial_urgency",
+      "label": "Urgência artificial",
+      "languages": [
+        "pt-BR",
+        "en"
+      ],
+      "pattern": "\\b(urgente|imediatamente|últim[ao]\\s+chance|urgent|immediately|last\\s+chance|act\\s+now)\\b",
+      "flags": "i",
+      "weight": 10,
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    }
+  ]
+}

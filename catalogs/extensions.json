@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "catalog": "extensions",
+  "version": "1.0.0",
+  "generatedFrom": "repo-seed",
+  "entries": [
+    {
+      "id": "exe",
+      "extension": ".exe",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "scr",
+      "extension": ".scr",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "js",
+      "extension": ".js",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "vbs",
+      "extension": ".vbs",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "bat",
+      "extension": ".bat",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "cmd",
+      "extension": ".cmd",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "jar",
+      "extension": ".jar",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "ps1",
+      "extension": ".ps1",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "msi",
+      "extension": ".msi",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    }
+  ]
+}
