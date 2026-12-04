@@ -3,8 +3,8 @@
  * SPF, DKIM and DMARC results. Pure domain logic with no external dependencies.
  *
  * The parsed output is informational. Trust decisions (which `authserv-id` is
- * allowed to speak for the message) stay with the caller, see
- * `trustedDmarcResult` in `security-signal-detector.ts`.
+ * allowed to speak for the message) stay with the caller; the trust-aware
+ * evaluation lives in `src/domain/authentication/`.
  */
 
 import { splitUnquoted, stripComments, tokenize, unquote } from './header-syntax.js';
