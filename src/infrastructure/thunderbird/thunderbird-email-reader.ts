@@ -11,6 +11,7 @@ import {
   ATTACHMENT_NAME_LIMIT,
 } from '../../domain/email-message.js';
 import { logger } from '../../shared/logger.js';
+import { extractAnchors, htmlToVisibleText } from '../../domain/html/inert-html.js';
 
 /**
  * Email reader via the Thunderbird API.
@@ -87,7 +88,7 @@ export class ThunderbirdEmailReader {
       // text below — never followed/fetched, only the (text, href)
       // strings are kept.
       const html = this.findBodyByType(full, 'text/html');
-      const links = html ? this.extractLinks(html) : [];
+      const links = html ? extractAnchors(html).anchors : [];
 
       const replyTo = full.headers?.['reply-to']?.[0];
 
@@ -186,26 +187,6 @@ export class ThunderbirdEmailReader {
   }
 
   /**
-   * Extracts `(visible text, href)` pairs from raw HTML via regex —
-   * same style as `htmlToPlainText` below (no `DOMParser`/rendering, so
-   * nothing in the email is ever executed or loaded).
-   */
-  private extractLinks(html: string): { text: string; href: string }[] {
-    const links: { text: string; href: string }[] = [];
-    const linkRegex = /<a\s+[^>]*href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
-
-    for (const match of html.matchAll(linkRegex)) {
-      const href = match[1];
-      const text = match[2].replace(/<[^>]+>/g, '').trim();
-      if (href) {
-        links.push({ text, href });
-      }
-    }
-
-    return links;
-  }
-
-  /**
    * Extracts the text body from a MessagePart recursively.
    *
    * Prefers text/plain at any depth. Falls back to converting
@@ -218,7 +199,7 @@ export class ThunderbirdEmailReader {
     }
 
     const html = this.findBodyByType(part, 'text/html');
-    return html ? this.htmlToPlainText(html) : '';
+    return html ? htmlToVisibleText(html).text : '';
   }
 
   /**
@@ -260,30 +241,4 @@ export class ThunderbirdEmailReader {
     return '';
   }
 
-  /**
-   * Converts simple HTML to plain text.
-   * Security: does NOT execute scripts, does NOT load images.
-   */
-  private htmlToPlainText(html: string): string {
-    return html
-      // Remove scripts
-      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-      // Remove styles
-      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-      // Remove HTML tags (convert </p>, </div>, <br> to newline)
-      .replace(/<\/(p|div|tr|h[1-6]|li|blockquote)>/gi, '\n')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<li[^>]*>/gi, '\n- ')
-      .replace(/<[^>]+>/g, '')
-      // Decode common HTML entities
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&nbsp;/g, ' ')
-      // Collapse multiple newlines
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
 }
