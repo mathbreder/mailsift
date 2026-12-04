@@ -131,7 +131,7 @@ const AUTO_ANALYSIS_TICK_MINUTES = 1;
  * **Keepalive alarm** — prevents Thunderbird from suspending the event
  * page while a classification is in-flight. It is created before every
  * classification starts and cleared when all finish (see the counter-
- * based guard in handleToolbarClick, handleMenuClick, and the auto
+ * based guard in handleMessageDisplayClick, handleMenuClick, and the auto
  * keepalive callbacks below). As long as an un-fired alarm exists, the
  * event page is considered "active" and won't be suspended, keeping
  * the Conduits IPC channel alive for the Experiment API bridge
@@ -371,28 +371,26 @@ async function handleMessage(
 }
 
 /**
- * Handler for the "Classify with Ollama" toolbar button click.
+ * Handler for the "Classify with AI" message display button click.
+ * Classifies the message currently displayed in the tab that owns the
+ * button. Does nothing when the displayed message cannot be resolved.
  */
-async function handleToolbarClick(): Promise<void> {
-  logger.info('"Classify with Ollama" button clicked.');
+async function handleMessageDisplayClick(tab?: BrowserNS.MailTab): Promise<void> {
+  logger.info('"Classify with AI" button clicked.');
 
-  // Resolve messageId from the active mail tab first, then pass it
-  // explicitly to BOTH use cases — so neither depends on the tab still
-  // being active moments later (the user may switch tabs or open the
-  // history viewer while classification is in flight).
-  // The Thunderbird mail-tab API can throw internal errors on context
-  // loss (e.g. add-on reload), so the resolution is wrapped: if it
-  // fails, both use cases receive no messageId and resolve from the
-  // tab themselves (the original behavior).
-  let messageId: number | undefined;
+  let displayedMessages: BrowserNS.MailMessageListPart | undefined;
   try {
-    const tabs = await browser.mailTabs.query({ active: true, currentWindow: true });
-    if (tabs?.length) {
-      const selected = await browser.mailTabs.getSelectedMessages(tabs[0].id);
-      messageId = selected?.messages?.[0]?.id;
-    }
+    displayedMessages =
+      tab?.id === undefined ? undefined : await browser.messageDisplay.getDisplayedMessages(tab.id);
   } catch (error) {
-    logger.warn('Could not resolve messageId from mail tab, falling back to tab-based resolution:', error);
+    logger.warn('Could not resolve the displayed message, classification skipped:', error);
+    return;
+  }
+
+  const messageId = displayedMessages?.messages[0]?.id;
+  if (messageId === undefined) {
+    logger.warn('No displayed message could be resolved, classification skipped.');
+    return;
   }
 
   activeClassifications++;
@@ -580,8 +578,14 @@ async function handleAddressTrustUndo(): Promise<void> {
  * Opens the history viewer in a new Thunderbird tab.
  */
 async function openHistoryPage(): Promise<void> {
-  const url = browser.runtime.getURL('popup.html');
-  await browser.tabs.create({ url, active: true });
+  logger.info('Dashboard button clicked.');
+  try {
+    const url = browser.runtime.getURL('popup.html');
+    await browser.tabs.create({ url, active: true });
+    logger.info('Dashboard tab created.');
+  } catch {
+    logger.error('Dashboard tab could not be opened.');
+  }
 }
 
 /**
@@ -605,11 +609,12 @@ function getContextMenuMessageId(
 async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.removeAll();
 
-  browser.action.onClicked.addListener(handleToolbarClick);
+  browser.action.onClicked.addListener(openHistoryPage);
+  browser.messageDisplayAction.onClicked.addListener(handleMessageDisplayClick);
 
   await browser.menus.create({
     id: 'classify-email',
-    title: 'Classificar com Ollama',
+    title: 'Classificar com AI',
     contexts: ['message_list'],
     icons: { '32': 'icons/icon-32.svg' },
   });
@@ -666,7 +671,7 @@ async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.create({
     id: 'view-history',
     title: 'Ver histórico de classificações',
-    contexts: ['action'],
+    contexts: ['message_display_action'],
   });
 
   browser.menus.onClicked.addListener(handleMenuClick);

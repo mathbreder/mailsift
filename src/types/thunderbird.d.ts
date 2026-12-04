@@ -99,6 +99,11 @@ declare namespace BrowserNS {
     headerMessageId?: string;
   }
 
+  interface MessageDisplay {
+    /** Returns the messages currently displayed in the given mail tab. */
+    getDisplayedMessages(tabId?: number): Promise<MailMessageListPart>;
+  }
+
   interface Messages {
     get(messageId: number): Promise<MessageHeader>;
     getFull(messageId: number): Promise<MessagePart>;
@@ -141,6 +146,11 @@ declare namespace BrowserNS {
     onClicked: ChromeEvent;
   }
 
+  /** Toolbar button shown on the message display (`message_display_action` manifest key) */
+  interface MessageDisplayAction {
+    onClicked: ChromeEvent;
+  }
+
   interface Runtime {
     readonly lastError: Error | undefined;
     getURL(path: string): string;
@@ -177,6 +187,7 @@ declare namespace BrowserNS {
   // ── Menus API ────────────────────────────────────────────
   type ContextType =
     | 'action'
+    | 'message_display_action'
     | 'message_list'
     | 'tab'
     | 'all';
@@ -307,6 +318,8 @@ declare namespace BrowserNS {
     messages: Messages;
     notifications: Notifications;
     action: Action;
+    messageDisplayAction: MessageDisplayAction;
+    messageDisplay: MessageDisplay;
     runtime: Runtime;
     storage: Storage;
     menus: Menus;
