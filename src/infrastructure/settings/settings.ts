@@ -11,6 +11,7 @@
  */
 
 import { logger } from '../../shared/logger.js';
+import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
 
 /** Supported AI providers. */
 export type AiProvider = 'ollama' | 'openrouter' | 'deepseek';
@@ -88,7 +89,18 @@ export const settingsRepo = {
       if (!data || typeof data !== 'object') {
         return { ...DEFAULT_SETTINGS };
       }
-      return { ...DEFAULT_SETTINGS, ...data };
+      const merged: AiSettings = { ...DEFAULT_SETTINGS, ...data };
+      const sanitizedUrl = sanitizeStoredBaseUrl(merged.baseUrl);
+      if (sanitizedUrl !== merged.baseUrl) {
+        merged.baseUrl = sanitizedUrl;
+        try {
+          await browser.storage.local.set({ [STORAGE_KEY]: merged });
+          logger.info('AI settings base URL normalized for storage.');
+        } catch (error) {
+          logger.error('Failed to write back normalized AI settings:', error);
+        }
+      }
+      return merged;
     } catch (error) {
       logger.error('Failed to read AI settings:', error);
       return { ...DEFAULT_SETTINGS };
@@ -100,7 +112,8 @@ export const settingsRepo = {
    */
   async save(settings: AiSettings): Promise<void> {
     try {
-      await browser.storage.local.set({ [STORAGE_KEY]: settings });
+      const toStore = { ...settings, baseUrl: sanitizeStoredBaseUrl(settings.baseUrl) };
+      await browser.storage.local.set({ [STORAGE_KEY]: toStore });
       logger.info('AI settings saved.');
     } catch (error) {
       logger.error('Failed to save AI settings:', error);

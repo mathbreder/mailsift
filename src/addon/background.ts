@@ -20,7 +20,7 @@ import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbir
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
 import { domainOf } from '../domain/email-address.js';
-import { logger } from '../shared/logger.js';
+import { logger, readLogBuffer } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
@@ -191,8 +191,32 @@ async function initialize(): Promise<void> {
 
   await setupAlarmListeners();
 
+  await runStartupPrivacyMigration();
+
   logger.info('Mailsift loaded. Button + context menu registered.');
   logger.info(`loaded build ${__BUILD_TIMESTAMP__}`);
+}
+
+/**
+ * Rewrites persisted data saved before the privacy redaction existed, so
+ * raw prompts, AI responses, URL tokens and credentials do not stay on disk
+ * until someone opens the matching screen. Each read migrates and writes
+ * back once; a failure in one store does not block the others.
+ */
+async function runStartupPrivacyMigration(): Promise<void> {
+  const steps: Array<[string, () => Promise<unknown>]> = [
+    ['classification history', () => historyRepo.getAll()],
+    ['security verdict history', () => securityVerdictHistoryRepo.getAll()],
+    ['log buffer', () => readLogBuffer()],
+    ['AI settings', () => settingsRepo.get()],
+  ];
+  for (const [name, step] of steps) {
+    try {
+      await step();
+    } catch (error) {
+      logger.error(`Startup privacy migration failed for ${name}:`, error);
+    }
+  }
 }
 
 function selectLatestRecord(

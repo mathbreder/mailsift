@@ -76,6 +76,19 @@ export function stripUrlQueryAndFragment(url: string): string {
   return parsed.toString();
 }
 
+/**
+ * Normalizes a provider base URL before it is persisted: drops userinfo,
+ * query and fragment, and any trailing slashes, so a token pasted into the
+ * URL never reaches `storage.local`. Unparseable input is kept as typed, so
+ * a mistyped endpoint can still be corrected by the user.
+ */
+export function sanitizeStoredBaseUrl(url: string): string {
+  if (typeof url !== 'string') return url;
+  const stripped = stripUrlQueryAndFragment(url);
+  if (stripped === REDACTED_URL) return url;
+  return stripped.replace(/\/+$/, '');
+}
+
 function sanitizeFinding(finding: unknown): unknown {
   if (!isPlainRecord(finding)) return finding;
   const out: Record<string, unknown> = { ...finding };
