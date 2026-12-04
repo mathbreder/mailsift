@@ -35,6 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "parse5": "^8.1.1"
+    "parse5": "^8.1.1",
+    "tldts": "7.6.4"
   }
 }
