@@ -63,6 +63,7 @@ async function callOllamaChat(model, prompt, contextSignal) {
       body: JSON.stringify({
         model,
         messages: [{ role: 'user', content: prompt }],
+        format: 'json',
         stream: false,
         options: { temperature: 0.1 },
       }),
