@@ -133,6 +133,52 @@ export class ThunderbirdNotificationService {
   }
 
   /**
+   * Shows a confirmation after a sender address is marked trusted or blocked
+   * via the context menu. Logs the outcome only, never the address.
+   */
+  async showAddressMarked(address: string, marked: 'trusted' | 'blocked'): Promise<void> {
+    const title =
+      marked === 'trusted' ? '✅ Endereço marcado como confiável' : '🚫 Endereço bloqueado';
+    logger.info(`Address trust mark applied: ${marked}.`);
+
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title,
+      message: `Endereço: ${address}\nPara desfazer, use "Desfazer marca de endereço" em até 5 minutos.`,
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
+   * Shows a confirmation after an address trust mark is undone. `restored`
+   * is the mark state that was put back, or null when the address has none.
+   */
+  async showAddressUndone(address: string, restored: 'trusted' | 'blocked' | null): Promise<void> {
+    const state = restored === 'trusted' ? 'confiável' : restored === 'blocked' ? 'bloqueado' : 'sem marca';
+    logger.info(`Address trust undo applied: restored ${restored ?? 'none'}.`);
+
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title: '↩️ Marca de endereço desfeita',
+      message: `Endereço: ${address}\nEstado restaurado: ${state}`,
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
+   * Shows a notification when an address trust action or undo cannot be applied.
+   */
+  async showAddressTrustFailure(message: string): Promise<void> {
+    logger.warn('Address trust action not applied.');
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title: '⚠️ Marca de endereço não aplicada',
+      message,
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
    * Shows a friendly error notification and logs to console.
    */
   async showError(error: Error, options?: { silent?: boolean }): Promise<void> {

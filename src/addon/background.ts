@@ -15,6 +15,11 @@
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
 import { AnalyzeEmailSecurityUseCase } from '../application/analyze-email-security.use-case.js';
 import { CheckThreatIntelUseCase } from '../application/check-threat-intel.use-case.js';
+import {
+  runAddressTrustAction,
+  runAddressTrustUndo,
+  type AddressTrustAction,
+} from '../application/address-trust-actions.js';
 import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-scheduler.js';
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
@@ -463,6 +468,24 @@ async function handleMenuClick(
       break;
     }
 
+    case 'mark-address-trusted': {
+      logger.info('Context menu: mark address as trusted requested.');
+      await handleAddressTrustFeedback(info, 'trust');
+      break;
+    }
+
+    case 'mark-address-blocked': {
+      logger.info('Context menu: mark address as blocked requested.');
+      await handleAddressTrustFeedback(info, 'block');
+      break;
+    }
+
+    case 'undo-address-trust': {
+      logger.info('Context menu: undo address trust mark requested.');
+      await handleAddressTrustUndo();
+      break;
+    }
+
     case 'view-history':
       logger.info('Context menu: open history requested.');
       await openHistoryPage();
@@ -500,6 +523,57 @@ async function handleSenderFeedback(
   }
 
   await notificationService.showSenderMarked(domain, marked);
+}
+
+/**
+ * Handles the "mark address trusted" / "block address" context menu items.
+ * Reads only the sender header, then applies the mark to that single address
+ * through the address-trust use case. Domain marks are not touched.
+ */
+async function handleAddressTrustFeedback(
+  info: BrowserNS.OnClickData,
+  action: Extract<AddressTrustAction, 'trust' | 'block'>
+): Promise<void> {
+  const messageId = getContextMenuMessageId(info);
+  const senderResult = await emailReader.getSenderAddress(messageId);
+
+  if (!senderResult.success) {
+    await notificationService.showAddressTrustFailure(senderResult.error.message);
+    return;
+  }
+
+  const result = await runAddressTrustAction(action, senderResult.value);
+  if (!result.success) {
+    await notificationService.showAddressTrustFailure(result.error.message);
+    return;
+  }
+
+  if (result.value.kind === 'applied') {
+    await notificationService.showAddressMarked(
+      result.value.address,
+      action === 'trust' ? 'trusted' : 'blocked'
+    );
+  }
+}
+
+/**
+ * Handles the "Desfazer marca de endereço" context menu item by restoring the
+ * mark state from the last address-trust action, if it is still within the
+ * undo window.
+ */
+async function handleAddressTrustUndo(): Promise<void> {
+  const result = await runAddressTrustUndo();
+
+  if (!result.success) {
+    await notificationService.showAddressTrustFailure(result.error.message);
+    return;
+  }
+
+  if (result.value.kind === 'undone') {
+    const { address, restored } = result.value;
+    const restoredState = restored === null ? null : restored.userMarkedBlocked ? 'blocked' : 'trusted';
+    await notificationService.showAddressUndone(address, restoredState);
+  }
 }
 
 /**
@@ -564,6 +638,27 @@ async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.create({
     id: 'mark-sender-blocked',
     title: 'Bloquear remetente',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'mark-address-trusted',
+    title: 'Marcar endereço como confiável',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'mark-address-blocked',
+    title: 'Bloquear endereço',
+    contexts: ['message_list'],
+    icons: { '32': 'icons/icon-32.svg' },
+  });
+
+  await browser.menus.create({
+    id: 'undo-address-trust',
+    title: 'Desfazer marca de endereço',
     contexts: ['message_list'],
     icons: { '32': 'icons/icon-32.svg' },
   });

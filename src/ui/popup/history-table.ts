@@ -10,9 +10,16 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import { resolveTrustScope, type TrustFlagIndex } from '../../domain/sender-profile.js';
 
 /** Longest reason kept in a table row. The details pane shows the full text. */
 export const MAX_REASON_LENGTH = 120;
+
+/** Labels for an address-level trust mark shown in a table row. */
+export const ADDRESS_TRUST_LABELS = {
+  trusted: 'Endereço: confiável',
+  blocked: 'Endereço: bloqueado',
+} as const;
 
 /** One email's history as the popup groups it (see popup.ts groupHistoryEntries). */
 export interface HistoryTableGroup {
@@ -29,6 +36,8 @@ export interface HistoryTableRow {
   sender: string;
   classification: string;
   reason: string;
+  /** Present only when the sender's address currently carries a trust or block mark. */
+  addressTrustLabel?: string;
 }
 
 /** The most recent entry's header fields, across both history types. */
@@ -124,15 +133,30 @@ function reasonOf(
 }
 
 /**
+ * Address-level label for the head entry's sender, or undefined when that
+ * address has no mark of its own. Uses `resolveTrustScope` with no domain
+ * marks, so a domain mark never produces an address label.
+ */
+function addressTrustLabelOf(sender: string, byAddress: TrustFlagIndex | undefined): string | undefined {
+  if (!byAddress) return undefined;
+  const resolution = resolveTrustScope(sender, byAddress, {});
+  if (resolution.scope !== 'address') return undefined;
+  return resolution.blocked ? ADDRESS_TRUST_LABELS.blocked : ADDRESS_TRUST_LABELS.trusted;
+}
+
+/**
  * Maps one email's grouped history to a table row. Missing or non-string
  * fields become empty strings; the row never throws on a malformed group.
+ * `addressTrust` is the address-level trust index from
+ * `senderProfileRepo.getTrustIndexes()`; when the sender's address has a mark,
+ * the row carries `addressTrustLabel`. Stored history records are not changed.
  */
-export function toHistoryTableRow(group: HistoryTableGroup): HistoryTableRow {
+export function toHistoryTableRow(group: HistoryTableGroup, addressTrust?: TrustFlagIndex): HistoryTableRow {
   const latestOrg = latestEntry(listOf(group.orgEntries));
   const latestSecurity = latestEntry(listOf(group.securityEntries));
   const head = pickHeadEntry(group);
 
-  return {
+  const row: HistoryTableRow = {
     key: asText(group.key),
     timestamp: head.timestamp,
     subject: singleLine(head.emailSubject),
@@ -140,6 +164,12 @@ export function toHistoryTableRow(group: HistoryTableGroup): HistoryTableRow {
     classification: classificationOf(latestOrg, latestSecurity),
     reason: truncateText(singleLine(reasonOf(latestOrg, latestSecurity)), MAX_REASON_LENGTH),
   };
+
+  const addressTrustLabel = addressTrustLabelOf(head.emailFrom, addressTrust);
+  if (addressTrustLabel !== undefined) {
+    row.addressTrustLabel = addressTrustLabel;
+  }
+  return row;
 }
 
 /**

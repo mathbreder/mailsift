@@ -32,6 +32,16 @@ Signals and score are computed exactly as before address trust existed. Domain-l
 
 An empty, non-string, or malformed sender address (no `local@domain` shape) resolves to no marks. It never throws and produces the same result as no address marks.
 
+## Como definir
+
+Context menu on a message in the message list (`src/addon/background.ts`):
+
+- **Marcar endereço como confiável** and **Bloquear endereço** read the sender address (`getSenderAddress`) and call `runAddressTrustAction` (`src/application/address-trust-actions.ts`). Only that address changes. Domain marks are not touched, and no re-analysis runs.
+- **Desfazer marca de endereço** calls `runAddressTrustUndo`. It restores the mark state the last action replaced, if that action is at most 5 minutes old (`ADDRESS_TRUST_UNDO_WINDOW_MS`). Otherwise it reports that the undo expired and leaves the current mark unchanged.
+- Undo keeps one level. The single record is stored under `sender_address_trust_last` (`address`, `previous`, `timestamp`) and is cleared after an undo.
+- Malformed senders are rejected with a Result failure before any storage write.
+- The history table shows "Endereço: confiável" or "Endereço: bloqueado" for a row whose sender address has a mark. The mark is read with `senderProfileRepo.getTrustIndexes()` and stored history records are not changed.
+
 ## Data flow
 
 `AnalyzeEmailSecurityUseCase` reads `senderProfileRepo.getTrustIndexes()` and passes `{ senderAddress: email.sender, byAddress, byDomain }` as `addressTrust`. Address marks are stored under the `sender_address_trust` storage key. Only the address and its flags are stored, never message content.
