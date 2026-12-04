@@ -44,7 +44,7 @@ export class ThunderbirdEmailReader {
       }
       const header = headerResult.value;
 
-      logger.emailMeta(header.subject, header.id);
+      logger.emailMeta(header.id);
 
       // Get full message content
       const full = await browser.messages.getFull(header.id);

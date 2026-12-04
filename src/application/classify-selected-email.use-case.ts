@@ -29,15 +29,9 @@ import { settingsRepo } from '../infrastructure/settings/settings.js';
 import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
 import { buildClassificationPrompt } from '../infrastructure/prompts/classify-email.prompt.js';
 import { isAddressedToAny } from '../domain/email-address.js';
-import { historyRepo, type RawAiExchange } from '../infrastructure/ollama/ollama-history.js';
+import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
 // ── Internal helpers ────────────────────────────────────────────
-
-/** Parsed classification plus the raw AI exchange for history. */
-interface ClassifyResult {
-  classification: EmailClassification;
-  raw: RawAiExchange;
-}
 
 /** Shape passed to saveHistory from execute(). */
 interface SaveHistoryInput {
@@ -46,7 +40,6 @@ interface SaveHistoryInput {
   success: boolean;
   error?: string;
   classification?: EmailClassification;
-  raw?: RawAiExchange;
 }
 
 /** Result of a full classification run, used by the auto-analysis scheduler to decide retry behavior. */
@@ -171,7 +164,6 @@ export class ClassifySelectedEmailUseCase {
             injectionCheck,
             success: false,
             error: classificationResult.error.message,
-            raw: classificationResult.raw,
           },
           model
         );
@@ -184,7 +176,7 @@ export class ClassifySelectedEmailUseCase {
         };
       }
 
-      const { classification, raw } = classificationResult.value;
+      const classification = classificationResult.value;
 
       // 5. Apply tags
       const tagResult = await this.tagService.applyClassificationTags(
@@ -200,7 +192,6 @@ export class ClassifySelectedEmailUseCase {
             success: false,
             error: tagResult.error.message,
             classification,
-            raw,
           },
           model
         );
@@ -216,7 +207,6 @@ export class ClassifySelectedEmailUseCase {
           injectionCheck,
           success: true,
           classification,
-          raw,
         },
         model
       );
@@ -279,6 +269,9 @@ export class ClassifySelectedEmailUseCase {
    * non-deterministic with default Ollama sampling (temperature > 0), so
    * the same prompt can produce valid JSON on a second attempt.
    *
+   * The prompt and the raw AI response are used only in memory here; they
+   * are never written to history or logs.
+   *
    * NOTE: The history entry is NOT saved before the bridge call because
    * `browser.storage.local.set()` (used internally by `historyRepo.add()`)
    * can trigger a Thunderbird event-page suspension check *before* the
@@ -297,8 +290,8 @@ export class ClassifySelectedEmailUseCase {
     ollamaClient: OllamaClient,
     model: string
   ): Promise<
-    | { success: true; value: ClassifyResult }
-    | { success: false; error: Error; raw: RawAiExchange }
+    | { success: true; value: EmailClassification }
+    | { success: false; error: Error }
   > {
     const prompt = buildClassificationPrompt({
       subject: email.subject,
@@ -316,26 +309,21 @@ export class ClassifySelectedEmailUseCase {
       // Call Ollama *before* any storage.local operation to avoid a race
       // condition where the storage transaction triggers an event-page
       // suspension check that closes the Experiment API IPC conduit.
-      const raw: RawAiExchange = { prompt, response: '' };
       const ollamaResult = await ollamaClient.chat({ model, prompt });
 
       if (!ollamaResult.success) {
         // Connection error — no point retrying, short-circuit immediately
-        raw.response = ollamaResult.error.message;
-        return { success: false, error: ollamaResult.error, raw };
+        return { success: false, error: ollamaResult.error };
       }
 
       const rawResponse = ollamaResult.value;
-      raw.response = rawResponse;
 
-      logger.info(
-        `Raw AI response (${rawResponse.length} chars): "${rawResponse.slice(0, 100)}..."`
-      );
+      logger.info(`AI response received (${rawResponse.length} chars).`);
 
       const parseResult = this.parseClassification(rawResponse);
 
       if (parseResult.success) {
-        return { success: true, value: { classification: parseResult.value, raw } };
+        return { success: true, value: parseResult.value };
       }
 
       // Validation failed. Retry once if we have attempts left.
@@ -345,7 +333,7 @@ export class ClassifySelectedEmailUseCase {
           `Error: ${parseResult.error.message}`
         );
       } else {
-        return { success: false, error: parseResult.error, raw };
+        return { success: false, error: parseResult.error };
       }
     }
 
@@ -473,15 +461,11 @@ export class ClassifySelectedEmailUseCase {
   // ── History logging ─────────────────────────────────────────────
 
   /**
-   * Saves a history entry to local storage.
-   *
-   * If `input.raw.historyId` is set (from a pending entry created by
-   * `classifyWithOllama`), the existing entry is updated rather than
-   * creating a duplicate — preserving the prompt that was saved before
-   * the API call.
+   * Saves a history entry to local storage. Holds classification metadata
+   * only; the repository sanitizes the entry before it is persisted.
    */
   private async saveHistory(input: SaveHistoryInput, model: string): Promise<void> {
-    const data = {
+    await historyRepo.add({
       model,
       emailSubject: input.email.subject,
       emailFrom: input.email.sender,
@@ -493,13 +477,6 @@ export class ClassifySelectedEmailUseCase {
       summary: input.classification?.summary,
       suggestedAction: input.classification?.suggested_action,
       risk: input.classification?.risk,
-      raw: input.raw,
-    };
-
-    if (input.raw?.historyId) {
-      await historyRepo.update(input.raw.historyId, data);
-    } else {
-      await historyRepo.add(data);
-    }
+    });
   }
 }

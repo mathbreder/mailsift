@@ -73,7 +73,7 @@ Returns a `Result` — if invalid, returns a failure with a user-friendly messag
 
 ### `saveHistory(input)`
 
-Persists the classification result (success or failure) via [historyRepo](../infrastructure/ollama-history.md). Includes the raw prompt/response exchange for transparency.
+Persists the classification result (success or failure) via [historyRepo](../infrastructure/ollama-history.md). The prompt and raw AI response are kept in memory only and are never written to history or logs.
 
 ## Error handling
 

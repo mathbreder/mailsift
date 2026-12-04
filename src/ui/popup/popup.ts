@@ -30,6 +30,7 @@ import {
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
 import { readLogBuffer, clearLogBuffer } from '../../shared/logger.js';
+import { buildLogExport, redactSettingsForExport } from '../../shared/redaction.js';
 import {
   authVerificationSettingsRepo,
   type AuthVerificationSettings,
@@ -430,19 +431,6 @@ function renderDetails(entry: HistoryEntry): string {
   const risk = entry.risk ?? '—';
   const summary = entry.summary ?? '';
 
-  let rawHtml = '';
-  if (entry.raw) {
-    rawHtml =
-      '<div>' +
-      '  <div class="detail__block-label">Prompt enviado ao Ollama</div>' +
-      '  <div class="detail__block">' + escapeHtml(entry.raw.prompt) + '</div>' +
-      '</div>' +
-      '<div>' +
-      '  <div class="detail__block-label">Resposta do Ollama</div>' +
-      '  <div class="detail__block">' + escapeHtml(entry.raw.response) + '</div>' +
-      '</div>';
-  }
-
   var ret = '';
   ret += '<div class="detail__row"><span class="detail__label">Assunto</span><span class="detail__value">' + escapeHtml(entry.emailSubject || '(sem assunto)') + '</span></div>';
   ret += '<div class="detail__row"><span class="detail__label">Remetente</span><span class="detail__value">' + escapeHtml(entry.emailFrom || '—') + '</span></div>';
@@ -456,7 +444,6 @@ function renderDetails(entry: HistoryEntry): string {
   }
   ret += '<div class="detail__row"><span class="detail__label">Ação sugerida</span><span class="detail__value">' + escapeHtml(action) + '</span></div>';
   ret += '<div class="detail__row"><span class="detail__label">Risco</span><span class="detail__value">' + escapeHtml(risk) + '</span></div>';
-  ret += rawHtml;
   return ret;
 }
 
@@ -1025,10 +1012,10 @@ async function exportSettings(): Promise<void> {
     const exportData = {
       exportedAt: new Date().toISOString(),
       version: '1.0',
-      aiSettings,
+      aiSettings: redactSettingsForExport(aiSettings),
       autoAnalysisSettings,
       automaticActionsSettings,
-      threatIntelSettings,
+      threatIntelSettings: redactSettingsForExport(threatIntelSettings),
       authVerificationSettings,
     };
 
@@ -1049,7 +1036,7 @@ async function exportLogs(): Promise<void> {
   try {
     const lines = await readLogBuffer();
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain' });
+    const blob = new Blob([buildLogExport(lines)], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1086,11 +1073,23 @@ async function importSettings(): Promise<void> {
         return;
       }
 
+      const [currentAi, currentThreatIntel] = await Promise.all([
+        settingsRepo.get(),
+        threatIntelSettingsRepo.get(),
+      ]);
+
       await Promise.all([
-        settingsRepo.save(data.aiSettings),
+        settingsRepo.save({
+          ...data.aiSettings,
+          apiKey: data.aiSettings.apiKey ?? currentAi.apiKey,
+        }),
         autoAnalysisSettingsRepo.save(data.autoAnalysisSettings),
         automaticActionsSettingsRepo.save(data.automaticActionsSettings),
-        threatIntelSettingsRepo.save(data.threatIntelSettings),
+        threatIntelSettingsRepo.save({
+          ...data.threatIntelSettings,
+          virusTotalApiKey:
+            data.threatIntelSettings.virusTotalApiKey ?? currentThreatIntel.virusTotalApiKey,
+        }),
         data.authVerificationSettings
           ? authVerificationSettingsRepo.save(data.authVerificationSettings)
           : Promise.resolve(),

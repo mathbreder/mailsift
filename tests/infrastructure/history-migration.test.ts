@@ -1,0 +1,334 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../support/browser-stub';
+import { historyRepo } from '../../src/infrastructure/ollama/ollama-history';
+import { securityVerdictHistoryRepo } from '../../src/infrastructure/ollama/security-verdict-history';
+import { REDACTED_EMAIL } from '../../src/shared/redaction';
+import {
+  SYNTHETIC_SECRET_MARKERS,
+  legacyClassificationRecord,
+  legacySecurityRecord,
+  syntheticEmail,
+} from '../fixtures/synthetic-email';
+
+const HISTORY_KEY = 'ollama_classification_history';
+const SECURITY_KEY = 'security_verdict_history';
+
+const SYNTHETIC_PROMPT = 'SYNTHETIC-PROMPT-BODY leaked prompt';
+const SYNTHETIC_RESPONSE = 'SYNTHETIC-RAW-RESPONSE leaked output';
+const SYNTHETIC_TOKEN_URL = 'https://example.com/login?session=SYNTHETIC-TOKEN#step';
+
+let stub: BrowserStub;
+let setCalls: number;
+
+async function storedValue(key: string): Promise<unknown> {
+  const result = await browser.storage.local.get(key);
+  return result[key];
+}
+
+function countHistoryWrites(stubRef: BrowserStub): void {
+  const originalSet = stubRef.storage.local.set;
+  stubRef.storage.local.set = async (items) => {
+    if (Object.keys(items).some((key) => key === HISTORY_KEY || key === SECURITY_KEY)) {
+      setCalls++;
+    }
+    return originalSet(items);
+  };
+}
+
+beforeEach(() => {
+  stub = installBrowserStub();
+  setCalls = 0;
+  countHistoryWrites(stub);
+});
+
+afterEach(() => {
+  removeBrowserStub();
+});
+
+describe('classification history migration', () => {
+  it('strips raw prompt and response from legacy records on read', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacyClassificationRecord] });
+
+    const entries = await historyRepo.getAll();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).not.toHaveProperty('raw');
+    expect(JSON.stringify(entries)).not.toContain(SYNTHETIC_PROMPT);
+    expect(JSON.stringify(entries)).not.toContain(SYNTHETIC_RESPONSE);
+  });
+
+  it('writes the migrated records back to storage.local', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacyClassificationRecord] });
+
+    await historyRepo.getAll();
+
+    const stored = JSON.stringify(await storedValue(HISTORY_KEY));
+    for (const marker of SYNTHETIC_SECRET_MARKERS) {
+      expect(stored).not.toContain(marker);
+    }
+  });
+
+  it('writes back only once, then reads without further writes', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacyClassificationRecord] });
+    setCalls = 0;
+
+    await historyRepo.getAll();
+    expect(setCalls).toBe(1);
+
+    await historyRepo.getAll();
+    await historyRepo.count();
+    expect(setCalls).toBe(1);
+  });
+
+  it('redacts URL tokens and emails in migrated free text', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacyClassificationRecord] });
+
+    const [entry] = await historyRepo.getAll();
+
+    expect(entry.summary).toBe(
+      `Synthetic summary forwarded to ${REDACTED_EMAIL} via https://example.com`
+    );
+  });
+
+  it('keeps the subject and sender that the popup displays', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacyClassificationRecord] });
+
+    const [entry] = await historyRepo.getAll();
+
+    expect(entry.emailSubject).toBe(syntheticEmail.subject);
+    expect(entry.emailFrom).toBe(legacyClassificationRecord.emailFrom);
+  });
+
+  it('does not write when every stored record is already clean', async () => {
+    const clean = { id: 'clean-1', timestamp: '2026-01-02T00:00:00.000Z', model: 'm', emailSubject: 'S', emailFrom: 'F', success: false, error: 'Ollama offline' };
+    await browser.storage.local.set({ [HISTORY_KEY]: [clean] });
+    setCalls = 0;
+
+    const entries = await historyRepo.getAll();
+
+    expect(entries).toEqual([clean]);
+    expect(setCalls).toBe(0);
+  });
+
+  it('returns an empty list and does not write when storage holds a non-array value', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: { corrupt: true } });
+    setCalls = 0;
+
+    await expect(historyRepo.getAll()).resolves.toEqual([]);
+    expect(setCalls).toBe(0);
+  });
+
+  it('returns an empty list for a corrupt string value', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: 'corrupt' });
+    await expect(historyRepo.getAll()).resolves.toEqual([]);
+  });
+
+  it('drops malformed entries and keeps the valid legacy one, sanitized', async () => {
+    await browser.storage.local.set({
+      [HISTORY_KEY]: [null, 'junk', legacyClassificationRecord],
+    });
+
+    const entries = await historyRepo.getAll();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].id).toBe(legacyClassificationRecord.id);
+    expect(entries[0]).not.toHaveProperty('raw');
+    expect(await storedValue(HISTORY_KEY)).toHaveLength(1);
+  });
+
+  it('still returns the migrated entries when the write-back fails', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacyClassificationRecord] });
+    stub.storage.local.set = async () => {
+      throw new Error('simulated quota failure');
+    };
+
+    const entries = await historyRepo.getAll();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).not.toHaveProperty('raw');
+  });
+});
+
+describe('classification history writes', () => {
+  it('never persists a raw exchange passed by a caller', async () => {
+    await historyRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      success: true,
+      summary: 'Reply to carol@example.com',
+      raw: { prompt: SYNTHETIC_PROMPT, response: SYNTHETIC_RESPONSE },
+    } as never);
+
+    const stored = JSON.stringify(await storedValue(HISTORY_KEY));
+    expect(stored).not.toContain('SYNTHETIC-PROMPT-BODY');
+    expect(stored).not.toContain('SYNTHETIC-RAW-RESPONSE');
+    expect(stored).not.toContain('carol@example.com');
+    expect(stored).toContain(REDACTED_EMAIL);
+  });
+
+  it('keeps the subject when adding an entry', async () => {
+    await historyRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      success: false,
+      error: 'Ollama offline',
+    });
+
+    const [entry] = await historyRepo.getAll();
+    expect(entry.emailSubject).toBe(syntheticEmail.subject);
+    expect(entry.error).toBe('Ollama offline');
+  });
+
+  it('strips raw content and redacts URL tokens when updating an entry', async () => {
+    const id = await historyRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      success: true,
+      summary: 'initial',
+    });
+
+    await historyRepo.update(id, {
+      error: `retry failed at ${SYNTHETIC_TOKEN_URL}`,
+      raw: { prompt: SYNTHETIC_PROMPT, response: SYNTHETIC_RESPONSE },
+    } as never);
+
+    const stored = JSON.stringify(await storedValue(HISTORY_KEY));
+    expect(stored).not.toContain('SYNTHETIC-PROMPT-BODY');
+    expect(stored).not.toContain('SYNTHETIC-RAW-RESPONSE');
+    expect(stored).not.toContain('SYNTHETIC-TOKEN');
+    expect(stored).toContain('https://example.com');
+  });
+
+  it('returns an empty id and does not throw when storage rejects the write', async () => {
+    stub.storage.local.set = async () => {
+      throw new Error('simulated failure');
+    };
+
+    await expect(
+      historyRepo.add({
+        model: 'm',
+        emailSubject: 'S',
+        emailFrom: 'F',
+        success: false,
+      })
+    ).resolves.toBe('');
+  });
+});
+
+describe('security verdict history migration', () => {
+  it('strips raw prompt and response from legacy security records on read', async () => {
+    await browser.storage.local.set({ [SECURITY_KEY]: [legacySecurityRecord] });
+
+    const entries = await securityVerdictHistoryRepo.getAll();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).not.toHaveProperty('raw');
+    expect(JSON.stringify(entries)).not.toContain('SYNTHETIC-PROMPT-BODY');
+    expect(JSON.stringify(entries)).not.toContain('SYNTHETIC-RAW-RESPONSE');
+  });
+
+  it('reduces threat-intel URL targets to scheme and host and redacts summaries', async () => {
+    await browser.storage.local.set({ [SECURITY_KEY]: [legacySecurityRecord] });
+
+    const [entry] = await securityVerdictHistoryRepo.getAll();
+    const findings = entry.threatIntel?.findings ?? [];
+
+    expect(findings[0].target).toBe('https://example.com');
+    expect(findings[0].summary).toBe('Erro: lookup failed for https://example.com');
+    expect(findings[1].target).toBe('example.com');
+    expect(entry.reasons).toEqual(['Link leads to https://example.com']);
+  });
+
+  it('writes migrated security records back once and leaves no tokens in storage', async () => {
+    await browser.storage.local.set({ [SECURITY_KEY]: [legacySecurityRecord] });
+    setCalls = 0;
+
+    await securityVerdictHistoryRepo.getAll();
+    await securityVerdictHistoryRepo.getAll();
+
+    expect(setCalls).toBe(1);
+    const stored = JSON.stringify(await storedValue(SECURITY_KEY));
+    for (const marker of SYNTHETIC_SECRET_MARKERS) {
+      expect(stored).not.toContain(marker);
+    }
+  });
+
+  it('drops corrupt entries from security storage', async () => {
+    await browser.storage.local.set({ [SECURITY_KEY]: [42, legacySecurityRecord] });
+
+    const entries = await securityVerdictHistoryRepo.getAll();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].id).toBe(legacySecurityRecord.id);
+  });
+
+  it('never persists a raw exchange passed to add', async () => {
+    await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      messageId: 7,
+      success: true,
+      classification: 'safe',
+      riskScore: 5,
+      confidence: 'high',
+      summary: 'Nothing to see',
+      reasons: [`visit ${SYNTHETIC_TOKEN_URL}`],
+      raw: { prompt: SYNTHETIC_PROMPT, response: SYNTHETIC_RESPONSE },
+    } as never);
+
+    const stored = JSON.stringify(await storedValue(SECURITY_KEY));
+    expect(stored).not.toContain('SYNTHETIC-PROMPT-BODY');
+    expect(stored).not.toContain('SYNTHETIC-RAW-RESPONSE');
+    expect(stored).not.toContain('SYNTHETIC-TOKEN');
+    expect(stored).toContain('https://example.com');
+  });
+
+  it('redacts threat-intel targets attached later through update', async () => {
+    const id = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      messageId: 8,
+      success: true,
+      classification: 'safe',
+      riskScore: 5,
+      confidence: 'high',
+      summary: 'ok',
+      reasons: [],
+    });
+
+    await securityVerdictHistoryRepo.update(id, {
+      threatIntel: {
+        checkedAt: '2026-01-03T00:00:00.000Z',
+        findings: [
+          {
+            provider: 'urlscan',
+            target: SYNTHETIC_TOKEN_URL,
+            targetType: 'url',
+            found: false,
+            summary: 'Erro: none',
+          },
+        ],
+      },
+    });
+
+    const [entry] = await securityVerdictHistoryRepo.getAll();
+    expect(entry.threatIntel?.findings[0].target).toBe('https://example.com');
+    expect(JSON.stringify(await storedValue(SECURITY_KEY))).not.toContain('SYNTHETIC-TOKEN');
+  });
+
+  it('keeps security entries readable when the migration write fails', async () => {
+    await browser.storage.local.set({ [SECURITY_KEY]: [legacySecurityRecord] });
+    stub.storage.local.set = async () => {
+      throw new Error('simulated quota failure');
+    };
+
+    const entries = await securityVerdictHistoryRepo.getAll();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).not.toHaveProperty('raw');
+  });
+});

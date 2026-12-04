@@ -1,17 +1,20 @@
 /**
- * History service for classification prompts and responses.
+ * History service for classification results.
  *
  * Stores entries in Thunderbird's `storage.local` with a cap
  * to avoid unbounded storage growth.
  *
- * Each entry stores the full prompt and response so the user
- * can review what was sent to and received from the AI.
+ * Entries hold classification metadata only. Prompts, raw AI responses
+ * and URL query/fragment tokens are never persisted: every write goes
+ * through `stripLegacyContent`, and every read migrates records saved
+ * before that rule existed.
  *
  * SECURITY: All data stays local to the user's machine.
  * Nothing is transmitted outside the extension.
  */
 
 import { logger } from '../../shared/logger.js';
+import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction.js';
 
 /**
  * Partial fields that can be updated on an existing history entry.
@@ -24,14 +27,6 @@ const MAX_ENTRIES = 200;
 
 /** Storage key used for the history array. */
 const STORAGE_KEY = 'ollama_classification_history';
-
-/** The raw Ollama response text before validation. */
-export interface RawAiExchange {
-  prompt: string;
-  response: string;
-  /** Set when a pending history entry was created before the API call. */
-  historyId?: string;
-}
 
 /** A single classification history entry. */
 export interface HistoryEntry {
@@ -68,9 +63,6 @@ export interface HistoryEntry {
   suggestedAction?: string;
   /** Parsed risk level. */
   risk?: string;
-
-  // Raw AI exchange (stored so the user can inspect):
-  raw?: RawAiExchange;
 }
 
 /**
@@ -82,11 +74,26 @@ function generateId(): string {
 
 /**
  * Reads the full history array from storage.local.
+ *
+ * Migration: records saved before redaction may still hold prompts, raw AI
+ * responses or URL tokens. They are sanitized here and written back once.
+ * A failed write-back is logged but does not hide the readable entries.
  */
 async function readAllEntries(): Promise<HistoryEntry[]> {
   const result = await browser.storage.local.get(STORAGE_KEY);
   const data = result[STORAGE_KEY];
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) return [];
+
+  const migration = migrateLegacyEntries(data);
+  if (migration.changed) {
+    try {
+      await writeAllEntries(migration.entries as HistoryEntry[]);
+      logger.info('Classification history migrated to the redacted format.');
+    } catch (error) {
+      logger.error('Failed to write back migrated classification history:', error);
+    }
+  }
+  return migration.entries as HistoryEntry[];
 }
 
 /**
@@ -136,7 +143,7 @@ export const historyRepo = {
       const entries = await readAllEntries();
 
       const fullEntry: HistoryEntry = {
-        ...entry,
+        ...stripLegacyContent(entry),
         id: generateId(),
         timestamp: new Date().toISOString(),
       };
@@ -177,7 +184,7 @@ export const historyRepo = {
         logger.warn(`History entry #${id} not found for update.`);
         return;
       }
-      entries[idx] = { ...entries[idx], ...fields };
+      entries[idx] = stripLegacyContent({ ...entries[idx], ...fields });
       await writeAllEntries(entries);
       logger.info(`History entry updated (#${id})`);
     } catch (error) {

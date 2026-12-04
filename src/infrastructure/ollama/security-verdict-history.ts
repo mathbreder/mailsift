@@ -3,11 +3,17 @@
  * `ollama-history.ts` (the organizational classification's history),
  * since the two have different shapes and different concerns.
  *
+ * Entries hold verdict metadata only. Prompts, raw AI responses and URL
+ * query/fragment tokens are never persisted: every write goes through
+ * `stripLegacyContent`, and every read migrates records saved before that
+ * rule existed.
+ *
  * SECURITY: All data stays local to the user's machine. Nothing is
  * transmitted outside the extension.
  */
 
 import { logger } from '../../shared/logger.js';
+import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction.js';
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 
 /** Maximum number of entries retained in storage. */
@@ -15,11 +21,6 @@ const MAX_ENTRIES = 200;
 
 /** Storage key used for the security verdict history array. */
 const STORAGE_KEY = 'security_verdict_history';
-
-export interface SecurityRawAiExchange {
-  prompt: string;
-  response: string;
-}
 
 /** A single security verdict history entry. */
 export interface SecurityHistoryEntry {
@@ -45,8 +46,6 @@ export interface SecurityHistoryEntry {
   summary?: string;
   reasons?: readonly string[];
 
-  raw?: SecurityRawAiExchange;
-
   /**
    * Result of an on-demand external threat-intel lookup (VirusTotal/
    * urlscan.io), attached after the fact via `update()` — absent until
@@ -59,10 +58,26 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Reads the full history array. Records saved before redaction are sanitized
+ * here (one-time migration) and written back. A failed write-back is logged
+ * but does not hide the readable entries.
+ */
 async function readAllEntries(): Promise<SecurityHistoryEntry[]> {
   const result = await browser.storage.local.get(STORAGE_KEY);
   const data = result[STORAGE_KEY];
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) return [];
+
+  const migration = migrateLegacyEntries(data);
+  if (migration.changed) {
+    try {
+      await writeAllEntries(migration.entries as SecurityHistoryEntry[]);
+      logger.info('Security verdict history migrated to the redacted format.');
+    } catch (error) {
+      logger.error('Failed to write back migrated security verdict history:', error);
+    }
+  }
+  return migration.entries as SecurityHistoryEntry[];
 }
 
 async function writeAllEntries(entries: SecurityHistoryEntry[]): Promise<void> {
@@ -96,7 +111,7 @@ export const securityVerdictHistoryRepo = {
       const entries = await readAllEntries();
 
       const fullEntry: SecurityHistoryEntry = {
-        ...entry,
+        ...stripLegacyContent(entry),
         id: generateId(),
         timestamp: new Date().toISOString(),
       };
@@ -168,7 +183,7 @@ export const securityVerdictHistoryRepo = {
         logger.warn(`Security verdict history entry not found for update (#${id}).`);
         return;
       }
-      entries[idx] = { ...entries[idx], ...fields };
+      entries[idx] = stripLegacyContent({ ...entries[idx], ...fields });
       await writeAllEntries(entries);
     } catch (error) {
       logger.error('Failed to update security verdict history entry:', error);
