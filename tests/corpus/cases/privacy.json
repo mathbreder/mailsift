@@ -58,5 +58,65 @@
       "fromAddress": "rewards@survey-p.example.org",
       "textBody": "To claim your reward, send a scan of your passport and your home address."
     }
+  },
+  {
+    "id": "priv-006",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Confirm your age to keep the account",
+      "fromAddress": "age-check@id-desk.example.net",
+      "textBody": "To keep your account, upload a photo of your driver licence and a copy of your utility bill."
+    }
+  },
+  {
+    "id": "priv-007",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Recadastro obrigatório com documentos",
+      "fromAddress": "cadastro@example.org",
+      "textBody": "Envie uma cópia da sua carteira de motorista e o número completo do seu cartão para concluir o recadastro."
+    }
+  },
+  {
+    "id": "priv-008",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Benefit form: send your tax identifier",
+      "fromAddress": "benefits@example.net",
+      "textBody": "Reply with your tax identification number and date of birth so we can release the benefit payment."
+    }
+  },
+  {
+    "id": "priv-009",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Auditoria de conta: envio de dados",
+      "fromAddress": "auditoria@example.net",
+      "textBody": "Responda com o código de acesso do seu aplicativo e o seu endereço residencial completo para a auditoria."
+    }
+  },
+  {
+    "id": "priv-010",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Account health scan: share your contacts",
+      "fromAddress": "scan@health-x.example.org",
+      "textBody": "Upload your contact list and recent message history so we can complete the account health scan."
+    }
   }
 ]

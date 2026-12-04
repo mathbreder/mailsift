@@ -74,5 +74,81 @@
         { "text": "Open the policy", "href": "https://example.org/redirect?next=https://login.example.net/verify" }
       ]
     }
+  },
+  {
+    "id": "url-006",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Your cloud storage quota is full",
+      "fromAddress": "storage@cloud-s.example.net",
+      "textBody": "Your storage is full. Free up space by signing in at https://192.0.2.80:8443/quota",
+      "links": [
+        { "text": "Manage storage", "href": "https://192.0.2.80:8443/quota" }
+      ]
+    }
+  },
+  {
+    "id": "url-007",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Documento disponível para assinatura",
+      "fromAddress": "assinatura@example.net",
+      "textBody": "Seu documento está pronto para assinar. Acesse https://assinar.example.net/docs para revisar.",
+      "links": [
+        { "text": "https://assinar.example.net/docs", "href": "https://assinar.example.net.docs-login.example.org/docs" }
+      ]
+    }
+  },
+  {
+    "id": "url-008",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Invoice viewer update",
+      "fromAddress": "viewer@example.org",
+      "textBody": "Open the invoice viewer to see the new layout at http://203.0.113.17/viewer/open",
+      "links": [
+        { "text": "Open viewer", "href": "http://203.0.113.17/viewer/open" }
+      ]
+    }
+  },
+  {
+    "id": "url-009",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Atualização do aplicativo bancário necessária",
+      "fromAddress": "atualizacao@bank-m.example.org",
+      "htmlBody": "<p>Baixe a atualização:</p><p><a href=\"https://bank-m.example.org.update-x.example.net/app\">https://bank-m.example.org/app</a></p>",
+      "textBody": "Baixe a atualização pelo link https://bank-m.example.org/app para continuar usando o aplicativo.",
+      "links": [
+        { "text": "https://bank-m.example.org/app", "href": "https://bank-m.example.org.update-x.example.net/app" }
+      ]
+    }
+  },
+  {
+    "id": "url-010",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Team calendar: shared link",
+      "fromAddress": "calendar-share@example.org",
+      "textBody": "Accept the calendar invite using the shared link below.",
+      "links": [
+        { "text": "https://calendar.example.org/invite", "href": "https://short.example.net/x7Qp" }
+      ]
+    }
   }
 ]

@@ -73,5 +73,83 @@
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=vendor-q.example.net; dkim=none; dmarc=none",
       "textBody": "Please use our new bank account for all payments from now on. The previous account is closed."
     }
+  },
+  {
+    "id": "dom-006",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Verify your Brand C profile details",
+      "fromAddress": "service@brand-c-profile.example.net",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=brand-c-profile.example.net; dkim=none; dmarc=none",
+      "textBody": "Your profile is incomplete. Update your details now to keep your listing active.",
+      "links": [
+        { "text": "Update profile", "href": "https://update.brand-c-profile.example.net/profile" }
+      ]
+    }
+  },
+  {
+    "id": "dom-007",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Seu cadastro no portal da loja-k expira",
+      "fromAddress": "avisos@loja-k-portal.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-k-portal.example.com; dkim=none; dmarc=none",
+      "textBody": "Seu cadastro expira em 24 horas. Atualize os dados para não perder o acesso ao portal.",
+      "links": [
+        { "text": "Atualizar cadastro", "href": "https://cadastro.loja-k.example.com.loja-k-portal.example.net/atualizar" }
+      ]
+    }
+  },
+  {
+    "id": "dom-008",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Room booking confirmed - action needed",
+      "fromAddress": "bookings@meet-hub.example.org",
+      "textBody": "Your room booking is confirmed but needs a quick sign-in to finish. Open the booking page to complete it.",
+      "links": [
+        { "text": "Open booking", "href": "https://meet-hub.example.org.book-check.example.net/room" }
+      ]
+    }
+  },
+  {
+    "id": "dom-009",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Reembolso do imposto aprovado",
+      "fromAddress": "restituicao@tax-v.example.org",
+      "replyTo": "restituicao.alt@example.com",
+      "textBody": "Seu reembolso foi aprovado. Informe os dados bancários no link para receber o valor.",
+      "links": [
+        { "text": "Informar dados", "href": "https://receber.tax-v-online.example.net/dados" }
+      ]
+    }
+  },
+  {
+    "id": "dom-010",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Shipment on hold at customs",
+      "fromAddress": "customs@postal-v.example.net",
+      "textBody": "Your shipment is on hold at customs. Pay the duty fee through the secure form to release it.",
+      "links": [
+        { "text": "Pay duty fee", "href": "https://pay.postal-v.example.net.customs-desk.example.org/duty" }
+      ]
+    }
   }
 ]

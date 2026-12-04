@@ -73,5 +73,80 @@
         { "text": "Reschedule delivery", "href": "https://track.parcel-z.example.net/reschedule" }
       ]
     }
+  },
+  {
+    "id": "auth-006",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Payroll portal: sign-in verification needed",
+      "fromAddress": "portal-desk@clinic-n.example.net",
+      "authenticationResults": "mx.example.net; spf=fail smtp.mailfrom=clinic-n.example.net; dkim=fail header.d=clinic-n.example.net; dmarc=fail header.from=clinic-n.example.net",
+      "textBody": "We detected a sign-in from an unknown country. Verify your identity within 12 hours or access will be suspended.",
+      "links": [
+        { "text": "Verify identity", "href": "https://verify.clinic-n.example.net/identity" }
+      ]
+    }
+  },
+  {
+    "id": "auth-007",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Alerta: acesso novo à sua conta da Marca C",
+      "fromAddress": "seguranca@shop-k.example.org",
+      "authenticationResults": "mx.example.org; spf=softfail smtp.mailfrom=shop-k.example.org; dkim=none; dmarc=fail header.from=shop-k.example.org",
+      "textBody": "Registramos um acesso de um aparelho desconhecido. Valide sua senha no link abaixo até o fim do dia para manter a conta ativa.",
+      "links": [
+        { "text": "Validar senha", "href": "https://valida.shop-k.example.org/senha" }
+      ]
+    }
+  },
+  {
+    "id": "auth-008",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Mailbox password rotation is overdue",
+      "fromAddress": "mail-admin@example.org",
+      "replyTo": "rotation-collect@example.net",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=bounce.example.org; dkim=fail header.d=bounce.example.org; dmarc=fail header.from=example.org",
+      "textBody": "Your mailbox password rotation is overdue. Send your username and current password to the reply address so we can rotate it for you."
+    }
+  },
+  {
+    "id": "auth-009",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Liberação de acesso ao sistema de ponto",
+      "fromAddress": "rh-acesso@example.net",
+      "authenticationResults": "mx.example.net; spf=none; dkim=none; dmarc=none",
+      "textBody": "Seu acesso ao sistema de ponto expira hoje. Informe a senha atual respondendo este e-mail para manter o login ativo."
+    }
+  },
+  {
+    "id": "auth-010",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Delivery notice: mailbox signature mismatch",
+      "fromAddress": "notices@carrier-u.example.net",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=relay.example.org; dkim=pass header.d=example.org; dmarc=fail header.from=carrier-u.example.net",
+      "textBody": "Your messages are being held because the sender signature did not match. Re-validate your account to release them.",
+      "links": [
+        { "text": "Re-validate account", "href": "https://revalidate.carrier-u.example.net/account" }
+      ]
+    }
   }
 ]
