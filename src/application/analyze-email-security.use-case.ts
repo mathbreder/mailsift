@@ -99,6 +99,7 @@ export class AnalyzeEmailSecurityUseCase {
       const replyToDomain = email.replyTo ? domainOf(email.replyTo) : undefined;
 
       const senderProfile = await senderProfileRepo.get(senderDomain);
+      const addressTrustIndexes = await senderProfileRepo.getTrustIndexes();
 
       const authSettings = await authVerificationSettingsRepo.get();
 
@@ -112,6 +113,11 @@ export class AnalyzeEmailSecurityUseCase {
           attachmentNames: email.attachmentNames,
           authenticationResults: email.authenticationResults,
           trustedAuthServIds: authSettings.trustedAuthServIds,
+          addressTrust: {
+            senderAddress: email.sender,
+            byAddress: addressTrustIndexes.byAddress,
+            byDomain: addressTrustIndexes.byDomain,
+          },
         },
         senderProfile,
       });
