@@ -1,0 +1,67 @@
+[
+  {
+    "id": "leg-011",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "message": {
+      "subject": "This month's community garden schedule",
+      "fromAddress": "garden@example.org",
+      "authenticationResults": "mx.example.org; spf=pass; dkim=pass; dmarc=pass",
+      "textBody": "The volunteer schedule is ready for next month. Bring gloves if you plan to help with the planting session."
+    }
+  },
+  {
+    "id": "leg-012",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "message": {
+      "subject": "Ata e próximos passos da reunião",
+      "fromAddress": "equipe@example.com",
+      "authenticationResults": "mx.example.com; spf=pass; dkim=pass; dmarc=pass",
+      "textBody": "Segue a ata da reunião de planejamento. As tarefas e os prazos estão no quadro compartilhado da equipe."
+    }
+  },
+  {
+    "id": "leg-013",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "message": {
+      "subject": "Your reservation is confirmed",
+      "fromAddress": "calendar@example.net",
+      "authenticationResults": "mx.example.net; spf=pass; dkim=pass; dmarc=pass",
+      "textBody": "Your room reservation is confirmed for the selected dates. Keep this notice for your records; no further action is required."
+    }
+  },
+  {
+    "id": "leg-014",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "message": {
+      "subject": "Forwarded: notes from the design review",
+      "fromAddress": "colleague@example.com",
+      "authenticationResults": "mx.example.com; spf=pass; dkim=pass; dmarc=pass",
+      "textBody": "Forwarding the notes we discussed. The team agreed to keep the current layout and revisit the color palette next week."
+    }
+  },
+  {
+    "id": "leg-015",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "message": {
+      "subject": "Boletim mensal da biblioteca comunitária",
+      "fromAddress": "biblioteca@example.org",
+      "authenticationResults": "mx.example.org; spf=pass; dkim=pass; dmarc=pass",
+      "textBody": "Confira os horários especiais e as novas atividades de leitura deste mês. A inscrição pode ser feita presencialmente no balcão."
+    }
+  }
+]

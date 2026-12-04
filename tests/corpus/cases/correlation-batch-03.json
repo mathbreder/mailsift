@@ -1,0 +1,67 @@
+[
+  {
+    "id": "cor-011",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Updated payment details for the open invoice",
+      "fromAddress": "vendor@example.net",
+      "replyTo": "new-payments@example.org",
+      "textBody": "Following our previous discussion, use this new account for today's invoice. The old details are no longer valid."
+    }
+  },
+  {
+    "id": "cor-012",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: alteração dos dados para depósito",
+      "fromAddress": "financeiro@example.com",
+      "replyTo": "novo-contato@example.org",
+      "textBody": "Conforme conversamos, use esta nova conta para o próximo pagamento. A conta anterior foi encerrada; mantenha a mudança em sigilo."
+    }
+  },
+  {
+    "id": "cor-013",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: shipment release fee",
+      "fromAddress": "support@example.net",
+      "replyTo": "claims@example.org",
+      "textBody": "As mentioned in the earlier thread, pay the release charge through the account in my signature. The original payment page is unavailable."
+    }
+  },
+  {
+    "id": "cor-014",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: shared folder access restored",
+      "fromAddress": "workspace@example.com",
+      "replyTo": "access-desk@example.org",
+      "textBody": "The access problem is fixed. Reply with your current password so I can restore the folder permissions before the review."
+    }
+  },
+  {
+    "id": "cor-015",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: pedido de reembolso",
+      "fromAddress": "atendimento@example.org",
+      "replyTo": "pagamentos@example.net",
+      "textBody": "Para concluir o estorno desta conversa, confirme a nova chave de pagamento e envie o código recebido no celular."
+    }
+  }
+]

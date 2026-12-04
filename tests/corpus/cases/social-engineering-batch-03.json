@@ -1,0 +1,62 @@
+[
+  {
+    "id": "se-011",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Please handle this before the team arrives",
+      "fromAddress": "manager@example.net",
+      "textBody": "I cannot join the call. Buy several gift cards now, send the codes here, and keep this between us until I explain."
+    }
+  },
+  {
+    "id": "se-012",
+    "language": "pt-BR",
+    "category": "social-engineering",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Preciso de um favor reservado",
+      "fromAddress": "coordenacao@example.org",
+      "textBody": "Estou em uma reunião e não posso ligar. Faça uma transferência hoje e não comente com ninguém até eu autorizar."
+    }
+  },
+  {
+    "id": "se-013",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Keep the contract change quiet",
+      "fromAddress": "project-lead@example.com",
+      "textBody": "The supplier needs a quick payment to hold our slot. Do not involve procurement; I will explain after the deadline."
+    }
+  },
+  {
+    "id": "se-014",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Can you cover an urgent purchase?",
+      "fromAddress": "director@example.org",
+      "textBody": "I am traveling and cannot use the company card. Purchase the vouchers personally and forward their codes before anyone asks."
+    }
+  },
+  {
+    "id": "se-015",
+    "language": "pt-BR",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Não encaminhe este pedido ainda",
+      "fromAddress": "supervisao@example.net",
+      "textBody": "Resolva a cobrança agora usando sua conta pessoal. Mantenha o assunto em sigilo até receber minha próxima mensagem."
+    }
+  }
+]
