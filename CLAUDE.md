@@ -72,7 +72,7 @@ More detail per component is in `docs/wiki/` (`architecture.md`, `classification
 - Network surface, by channel:
   - **AI (local):** Standard mode calls `http://localhost:11434` only, or the configured OpenRouter/DeepSeek endpoint when using those providers. It runs on every new inbox email while automatic analysis is on, and on manual classification.
   - **Threat intelligence (external, manual only):** urlscan and VirusTotal are contacted only when the user chooses "check threat intel" in the context menu, and only with the matching API key configured. Nothing is sent automatically.
-  - **Automatic move / mark-as-junk** are off by default. Their decision comes from the security classification, which is produced by the AI verdict. Known gap: once the user enables them, an AI verdict alone can trigger them. The epic requires that AI alone never trigger automatic actions; this is addressed by issue #23 (MS-21) and is not yet implemented.
+  - **Automatic move / mark-as-junk** are off by default. They run only when the deterministic risk score is at least `ESCALATION_SCORE_FLOOR` (20), so an AI verdict alone never triggers them (issue #23, MS-21a). Known remaining gap: when the score passes the floor, the classification that selects the action can still come from the AI. The full evidence policy that closes this is tracked in issue #17 (MS-16) and issue #35 (MS-21b).
   - Integrated mode's HTTP call happens inside `experiment/implementation.js`, not the WebExtension context.
 
 When adding categories, providers, or tag mappings, update `AllowedCategories` (domain) and the corresponding infra mapping together — the validation layer treats the whitelist as the sole source of truth.
