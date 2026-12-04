@@ -16,10 +16,10 @@ declare namespace BrowserNS {
   }
 
   interface MailFolder {
-    id: number;
+    id?: string;
     name: string;
     path: string;
-    type: string;
+    specialUse?: string[];
     accountId: string;
     subFolders?: MailFolder[];
   }
@@ -107,11 +107,11 @@ declare namespace BrowserNS {
       properties: { tags?: string[]; junk?: boolean }
     ): Promise<MessageHeader>;
     /** Moves one or more messages into a destination folder. */
-    move(messageIds: number[], destination: MailFolder): Promise<void>;
+    move(messageIds: number[], destination: string): Promise<void>;
     /** Tag management (MV3 — moved from top-level `browser.tags`). */
     tags: Tags;
     /** Lists messages in a folder, paginated. */
-    list(folder: MailFolder): Promise<MailMessageListPart>;
+    list(folderId: string): Promise<MailMessageListPart>;
     /** Continues a paginated list from a previous `list()`/`query()` call. */
     continueList(messageListId: string): Promise<MailMessageListPart>;
     /** Queries messages by criteria (e.g. resolving a `headerMessageId` back to a live message). */
@@ -276,11 +276,11 @@ declare namespace BrowserNS {
     id: string;
     name: string;
     type: string;
-    folders: MailFolder[];
+    rootFolder?: MailFolder;
   }
 
   interface Accounts {
-    list(): Promise<MailAccount[]>;
+    list(includeSubFolders?: boolean): Promise<MailAccount[]>;
   }
 
   // ── ollamaBridge Experiment API (Integrated mode only) ────

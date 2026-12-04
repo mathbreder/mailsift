@@ -70,10 +70,7 @@ export class ThunderbirdEmailReader {
       // Extract text body
       const textBody = this.extractTextBody(full);
 
-      logger.info(
-        `Extracted body length=${textBody.length}, ` +
-        `first 80 chars: "${textBody.slice(0, 80).replace(/\n/g, '\\n')}"`
-      );
+      logger.info(`Extracted body length=${textBody.length}`);
 
       const truncatedBody = truncateBody(textBody);
 
@@ -214,13 +211,27 @@ export class ThunderbirdEmailReader {
    * text/html to plain text (strip tags).
    */
   private extractTextBody(part: BrowserNS.MessagePart): string {
-    const plain = this.findBodyByType(part, 'text/plain');
+    const plain = this.removeDecorativeLines(this.findBodyByType(part, 'text/plain'));
     if (plain) {
       return plain;
     }
 
     const html = this.findBodyByType(part, 'text/html');
     return html ? this.htmlToPlainText(html) : '';
+  }
+
+  /**
+   * Drops lines made only of decorative punctuation (`=====`, `-----`,
+   * `_____`, ...) that marketing emails use as banners. They carry no
+   * content and only consume the body's character budget.
+   */
+  private removeDecorativeLines(text: string): string {
+    return text
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*[=\-_*~#+.]{3,}\s*$/.test(line))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   /**

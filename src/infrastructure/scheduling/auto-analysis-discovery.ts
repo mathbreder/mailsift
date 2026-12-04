@@ -8,6 +8,7 @@
 import { autoAnalysisQueueRepo } from './auto-analysis-queue.js';
 import { autoAnalysisStateRepo } from './auto-analysis-state.js';
 import {
+  getAccountFolders,
   getInboxFolders,
   findFolderByPath,
   listAccountsWithFolders,
@@ -23,6 +24,20 @@ interface ResolvedFolder extends FolderRef {
   folder: BrowserNS.MailFolder;
 }
 
+/** Metadata-only summary of the account tree, for diagnosing a missing inbox. */
+function describeAccounts(accounts: readonly BrowserNS.MailAccount[]): string {
+  if (accounts.length === 0) return 'accounts=0';
+  return accounts
+    .map((account) => {
+      const folders = getAccountFolders(account);
+      const top = folders
+        .map((f: BrowserNS.MailFolder) => `${f.path}[${(f.specialUse ?? []).join('|') || 'none'}]`)
+        .join(', ');
+      return `account=${account.id} rootFolder=${account.rootFolder ? 'yes' : 'no'} folders=${folders.length} top=${top || '-'}`;
+    })
+    .join(' ; ');
+}
+
 /** Resolves the full set of folders to scan: each account's Inbox plus configured extras. */
 async function resolveMonitoredFolders(
   settings: AutoAnalysisSettings
@@ -30,11 +45,15 @@ async function resolveMonitoredFolders(
   const accounts = await listAccountsWithFolders();
   const inboxRefs = getInboxFolders(accounts);
 
+  if (inboxRefs.length === 0) {
+    logger.warn(`Auto-analysis: no inbox resolved. ${describeAccounts(accounts)}`);
+  }
+
   const resolved: ResolvedFolder[] = [];
 
   for (const ref of inboxRefs) {
     const account = accounts.find((a) => a.id === ref.accountId);
-    const folder = account ? findFolderByPath(account.folders, ref.folderPath) : undefined;
+    const folder = account ? findFolderByPath(getAccountFolders(account), ref.folderPath) : undefined;
     if (folder) resolved.push({ ...ref, folder });
   }
 
@@ -45,7 +64,7 @@ async function resolveMonitoredFolders(
     if (alreadyResolved) continue;
 
     const account = accounts.find((a) => a.id === configured.accountId);
-    const folder = account ? findFolderByPath(account.folders, configured.folderPath) : undefined;
+    const folder = account ? findFolderByPath(getAccountFolders(account), configured.folderPath) : undefined;
     if (folder) resolved.push({ ...configured, folder });
   }
 
@@ -65,21 +84,34 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
   for (const { accountId, folderPath, folder } of folders) {
     if (added >= REFILL_CHUNK_SIZE) break;
 
+    const stats = { scanned: 0, terminal: 0, queued: 0, enqueued: 0 };
+
     try {
-      let page = await browser.messages.list(folder);
+      if (!folder.id) {
+        throw new Error(`folder ${folderPath} has no MailFolderId`);
+      }
+      let page = await browser.messages.list(folder.id);
 
       while (true) {
         for (const message of page.messages) {
           if (added >= REFILL_CHUNK_SIZE) break;
+          stats.scanned++;
 
           const headerMessageId = message.headerMessageId;
           const terminal = await autoAnalysisStateRepo.isTerminal(headerMessageId);
-          if (terminal) continue;
+          if (terminal) {
+            stats.terminal++;
+            continue;
+          }
 
           const alreadyQueued = await autoAnalysisQueueRepo.contains(headerMessageId);
-          if (alreadyQueued) continue;
+          if (alreadyQueued) {
+            stats.queued++;
+            continue;
+          }
 
           await autoAnalysisQueueRepo.enqueue({ headerMessageId, accountId, folderPath });
+          stats.enqueued++;
           added++;
         }
 
@@ -89,6 +121,12 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
     } catch (error) {
       logger.error(`Failed to scan folder ${folderPath} for auto-analysis:`, error);
     }
+
+    logger.info(
+      `Auto-analysis scan ${folderPath} (${accountId}): ` +
+      `scanned=${stats.scanned} terminal=${stats.terminal} ` +
+      `queued=${stats.queued} enqueued=${stats.enqueued}`
+    );
   }
 
   logger.info(`Auto-analysis discovery: enqueued ${added} email(s).`);

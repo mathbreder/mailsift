@@ -51,7 +51,7 @@ interface SaveHistoryInput {
 
 /** Result of a full classification run, used by the auto-analysis scheduler to decide retry behavior. */
 export type ExecuteOutcome =
-  | { outcome: 'success' }
+  | { outcome: 'success'; messageId: number }
   | { outcome: 'error'; errorKind: 'connection' | 'content'; error: Error };
 
 // ── Use case ────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ export class ClassifySelectedEmailUseCase {
       );
 
       logger.info('Classification completed successfully.');
-      return { outcome: 'success' };
+      return { outcome: 'success', messageId: email.id };
     } catch (error) {
       // Unexpected error (bug)
       const err =
@@ -268,8 +268,16 @@ export class ClassifySelectedEmailUseCase {
     return 'content';
   }
 
+  /** Max total attempts (initial + retries) when AI response validation fails. */
+  private static readonly MAX_CLASSIFY_ATTEMPTS = 2;
+
   /**
    * Sends the email to Ollama and validates the response.
+   *
+   * Retries once when the AI response fails validation (not on connection
+   * errors — those short-circuit immediately). Small models like 1.2B are
+   * non-deterministic with default Ollama sampling (temperature > 0), so
+   * the same prompt can produce valid JSON on a second attempt.
    *
    * NOTE: The history entry is NOT saved before the bridge call because
    * `browser.storage.local.set()` (used internally by `historyRepo.add()`)
@@ -292,7 +300,6 @@ export class ClassifySelectedEmailUseCase {
     | { success: true; value: ClassifyResult }
     | { success: false; error: Error; raw: RawAiExchange }
   > {
-    // Build safe prompt
     const prompt = buildClassificationPrompt({
       subject: email.subject,
       sender: email.sender,
@@ -305,36 +312,45 @@ export class ClassifySelectedEmailUseCase {
           : undefined,
     });
 
-    // Call Ollama *before* any storage.local operation to avoid a race
-    // condition where the storage transaction triggers an event-page
-    // suspension check that closes the Experiment API IPC conduit.
-    const raw: RawAiExchange = { prompt, response: '' };
-    const ollamaResult = await ollamaClient.chat({
-      model,
-      prompt,
-    });
+    for (let attempt = 1; attempt <= ClassifySelectedEmailUseCase.MAX_CLASSIFY_ATTEMPTS; attempt++) {
+      // Call Ollama *before* any storage.local operation to avoid a race
+      // condition where the storage transaction triggers an event-page
+      // suspension check that closes the Experiment API IPC conduit.
+      const raw: RawAiExchange = { prompt, response: '' };
+      const ollamaResult = await ollamaClient.chat({ model, prompt });
 
-    if (!ollamaResult.success) {
-      raw.response = ollamaResult.error.message;
-      return { success: false, error: ollamaResult.error, raw };
+      if (!ollamaResult.success) {
+        // Connection error — no point retrying, short-circuit immediately
+        raw.response = ollamaResult.error.message;
+        return { success: false, error: ollamaResult.error, raw };
+      }
+
+      const rawResponse = ollamaResult.value;
+      raw.response = rawResponse;
+
+      logger.info(
+        `Raw AI response (${rawResponse.length} chars): "${rawResponse.slice(0, 100)}..."`
+      );
+
+      const parseResult = this.parseClassification(rawResponse);
+
+      if (parseResult.success) {
+        return { success: true, value: { classification: parseResult.value, raw } };
+      }
+
+      // Validation failed. Retry once if we have attempts left.
+      if (attempt < ClassifySelectedEmailUseCase.MAX_CLASSIFY_ATTEMPTS) {
+        logger.info(
+          `AI response validation failed (attempt ${attempt}/${ClassifySelectedEmailUseCase.MAX_CLASSIFY_ATTEMPTS}), retrying… ` +
+          `Error: ${parseResult.error.message}`
+        );
+      } else {
+        return { success: false, error: parseResult.error, raw };
+      }
     }
 
-    const rawResponse = ollamaResult.value;
-    raw.response = rawResponse;
-
-    // Safe log: only first 100 chars of response
-    logger.info(
-      `Raw AI response (${rawResponse.length} chars): "${rawResponse.slice(0, 100)}..."`
-    );
-
-    // Validate and parse JSON
-    const parseResult = this.parseClassification(rawResponse);
-
-    if (!parseResult.success) {
-      return { success: false, error: parseResult.error, raw };
-    }
-
-    return { success: true, value: { classification: parseResult.value, raw } };
+    // Unreachable — the loop always returns via one of the branches above.
+    throw new Error('classifyWithOllama: unexpected exit from retry loop');
   }
 
   /**

@@ -9,7 +9,7 @@
 
 import { Result, ok, fail } from '../../shared/result.js';
 import { logger } from '../../shared/logger.js';
-import { listAccountsWithFolders, findJunkFolder } from '../scheduling/mail-folder-discovery.js';
+import { listAccountsWithFolders, findJunkFolder, getAccountFolders } from '../scheduling/mail-folder-discovery.js';
 
 export class ThunderbirdMessageActionService {
   /**
@@ -48,12 +48,15 @@ export class ThunderbirdMessageActionService {
         return fail(new Error(`Account "${accountId}" not found.`));
       }
 
-      const junkFolder = findJunkFolder(account.folders);
+      const junkFolder = findJunkFolder(getAccountFolders(account));
       if (!junkFolder) {
         return fail(new Error(`No Junk folder found for account "${accountId}".`));
       }
+      if (!junkFolder.id) {
+        return fail(new Error(`Junk folder "${junkFolder.path}" has no MailFolderId.`));
+      }
 
-      await browser.messages.move([messageId], junkFolder);
+      await browser.messages.move([messageId], junkFolder.id);
       logger.info(`Email #${messageId} moved to Junk folder ("${junkFolder.path}").`);
       return ok(undefined);
     } catch (error) {

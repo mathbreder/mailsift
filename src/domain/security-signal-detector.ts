@@ -127,8 +127,8 @@ function checkDomainLookalike(senderDomain: string): DetectedSignal | undefined 
       return {
         code: 'brand_lookalike',
         label: `Domínio imita a marca "${brand.keyword}"`,
-        severity: 'critical',
-        scoreImpact: 35,
+        severity: 'medium',
+        scoreImpact: 15,
         explanation: `O domínio "${domain}" contém "${brand.keyword}" mas não é um domínio oficial dessa marca.`,
       };
     }

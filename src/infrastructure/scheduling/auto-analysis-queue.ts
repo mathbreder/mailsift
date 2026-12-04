@@ -28,6 +28,15 @@ async function writeAll(queue: QueuedEmail[]): Promise<void> {
 }
 
 export const autoAnalysisQueueRepo = {
+  async getAll(): Promise<QueuedEmail[]> {
+    try {
+      return await readAll();
+    } catch (error) {
+      logger.error('Failed to read auto-analysis queue:', error);
+      return [];
+    }
+  },
+
   async size(): Promise<number> {
     try {
       const queue = await readAll();

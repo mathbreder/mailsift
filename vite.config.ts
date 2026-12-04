@@ -11,6 +11,9 @@ import { fileURLToPath } from 'url';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
+  define: {
+    __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
+  },
   build: {
     outDir: resolve(__dirname, 'dist'),
     // false, not true: dist/packages/*.xpi must survive when the OTHER

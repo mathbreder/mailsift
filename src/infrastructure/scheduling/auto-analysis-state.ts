@@ -44,6 +44,15 @@ async function writeAll(records: Record<string, EmailAnalysisRecord>): Promise<v
 }
 
 export const autoAnalysisStateRepo = {
+  async getAll(): Promise<Record<string, EmailAnalysisRecord>> {
+    try {
+      return await readAll();
+    } catch (error) {
+      logger.error('Failed to read analysis state map:', error);
+      return {};
+    }
+  },
+
   /** Returns the record for a message, or undefined if never seen. */
   async get(headerMessageId: string): Promise<EmailAnalysisRecord | undefined> {
     try {

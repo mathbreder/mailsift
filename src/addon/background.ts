@@ -27,6 +27,13 @@ import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-ve
 import type { SecurityHistoryEntry } from '../infrastructure/ollama/security-verdict-history.js';
 import { settingsRepo } from '../infrastructure/settings/settings.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
+import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
+import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
+import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
+import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
+import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
+import { autoAnalysisSettingsRepo } from '../infrastructure/settings/auto-analysis-settings.js';
 
 // ── Message protocol ────────────────────────────────────────────
 
@@ -40,8 +47,23 @@ type ExtensionMessage =
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
   | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'queue:getStatus' }
   | { type: 'settings:get' }
   | { type: 'settings:save'; settings: AiSettings };
+
+interface QueueStatusRecord extends QueuedEmail {
+  state: EmailAnalysisRecord['state'];
+  attempts: number;
+  updatedAt: string;
+}
+
+interface QueueStatusPayload {
+  queue: QueuedEmail[];
+  inProgress: QueueStatusRecord | null;
+  lastProcessed: QueueStatusRecord | null;
+  session: AutoAnalysisSession;
+  batchLimitPerRun: number;
+}
 
 /** Response sent back to the popup. */
 type ExtensionResponse =
@@ -50,6 +72,7 @@ type ExtensionResponse =
       entries?: HistoryEntry[];
       securityEntries?: SecurityHistoryEntry[];
       settings?: AiSettings;
+      queueStatus?: QueueStatusPayload;
     }
   | { ok: false; error: string };
 
@@ -169,6 +192,52 @@ async function initialize(): Promise<void> {
   await setupAlarmListeners();
 
   logger.info('Thunderbird Ollama Organizer loaded. Button + context menu registered.');
+  logger.info(`loaded build ${__BUILD_TIMESTAMP__}`);
+}
+
+function selectLatestRecord(
+  records: Record<string, EmailAnalysisRecord>,
+  predicate: (record: EmailAnalysisRecord) => boolean
+): QueueStatusRecord | null {
+  let latestRecord: QueueStatusRecord | null = null;
+
+  for (const [headerMessageId, record] of Object.entries(records)) {
+    if (!predicate(record)) {
+      continue;
+    }
+    if (!latestRecord || record.updatedAt > latestRecord.updatedAt) {
+      latestRecord = {
+        headerMessageId,
+        accountId: record.accountId,
+        folderPath: record.folderPath,
+        state: record.state,
+        attempts: record.attempts,
+        updatedAt: record.updatedAt,
+      };
+    }
+  }
+
+  return latestRecord;
+}
+
+async function getQueueStatus(): Promise<QueueStatusPayload> {
+  const [queue, stateRecords, session, settings] = await Promise.all([
+    autoAnalysisQueueRepo.getAll(),
+    autoAnalysisStateRepo.getAll(),
+    autoAnalysisSessionRepo.getCurrent(),
+    autoAnalysisSettingsRepo.get(),
+  ]);
+
+  return {
+    queue: queue.slice(0, 5),
+    inProgress: selectLatestRecord(stateRecords, (record) => record.state === 'in_progress'),
+    lastProcessed: selectLatestRecord(
+      stateRecords,
+      (record) => record.state === 'analyzed' || record.state === 'failed'
+    ),
+    session,
+    batchLimitPerRun: settings.batchLimitPerRun,
+  };
 }
 
 // ── Message handler ─────────────────────────────────────────────
@@ -247,6 +316,11 @@ async function handleMessage(
         return { ok: true };
       }
 
+      case 'queue:getStatus': {
+        const queueStatus = await getQueueStatus();
+        return { ok: true, queueStatus };
+      }
+
       case 'settings:get': {
         const settings = await settingsRepo.get();
         return { ok: true, settings };
@@ -272,11 +346,31 @@ async function handleMessage(
  */
 async function handleToolbarClick(): Promise<void> {
   logger.info('"Classify with Ollama" button clicked.');
+
+  // Resolve messageId from the active mail tab first, then pass it
+  // explicitly to BOTH use cases — so neither depends on the tab still
+  // being active moments later (the user may switch tabs or open the
+  // history viewer while classification is in flight).
+  // The Thunderbird mail-tab API can throw internal errors on context
+  // loss (e.g. add-on reload), so the resolution is wrapped: if it
+  // fails, both use cases receive no messageId and resolve from the
+  // tab themselves (the original behavior).
+  let messageId: number | undefined;
+  try {
+    const tabs = await browser.mailTabs.query({ active: true, currentWindow: true });
+    if (tabs?.length) {
+      const selected = await browser.mailTabs.getSelectedMessages(tabs[0].id);
+      messageId = selected?.messages?.[0]?.id;
+    }
+  } catch (error) {
+    logger.warn('Could not resolve messageId from mail tab, falling back to tab-based resolution:', error);
+  }
+
   activeClassifications++;
   await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
   try {
-    await useCase.execute();
-    await securityUseCase.execute();
+    await useCase.execute(messageId);
+    await securityUseCase.execute(messageId);
   } finally {
     activeClassifications--;
     if (activeClassifications === 0) {

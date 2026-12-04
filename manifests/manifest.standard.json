@@ -21,7 +21,7 @@
     "notifications",
     "menus",
     "alarms",
-    "accounts",
+    "accountsRead",
     "unlimitedStorage"
   ],
   "optional_permissions": [

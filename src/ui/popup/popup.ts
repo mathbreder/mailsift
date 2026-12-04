@@ -14,10 +14,13 @@ import {
   type AutoAnalysisSettings,
   type MonitoredFolder,
 } from '../../infrastructure/settings/auto-analysis-settings.js';
+import type { QueuedEmail } from '../../infrastructure/scheduling/auto-analysis-queue.js';
+import type { AutoAnalysisSession } from '../../infrastructure/scheduling/auto-analysis-session.js';
 import {
   listAccountsWithFolders,
   getInboxFolders,
   flattenFolders,
+  getAccountFolders,
 } from '../../infrastructure/scheduling/mail-folder-discovery.js';
 import { automaticActionsSettingsRepo } from '../../infrastructure/settings/automatic-actions-settings.js';
 import type { AutomaticActionsSettings } from '../../domain/automatic-actions.js';
@@ -26,6 +29,7 @@ import {
   type ThreatIntelSettings,
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
+import { readLogBuffer, clearLogBuffer } from '../../shared/logger.js';
 
 // ── DOM refs ────────────────────────────────────────────────
 
@@ -41,11 +45,40 @@ const entryCount = $('entryCount');
 const clearBtn = $('clearBtn') as HTMLButtonElement;
 const refreshBtn = $('refreshBtn') as HTMLButtonElement;
 const retryBtn = $('retryBtn') as HTMLButtonElement;
+const queueLoadingState = $('queueLoadingState');
+const queueErrorState = $('queueErrorState');
+const queueErrorMessage = $('queueErrorMessage');
+const queueCards = $('queueCards');
+const queueNextItems = $('queueNextItems');
+const queueInProgress = $('queueInProgress');
+const queueLastProcessed = $('queueLastProcessed');
+const queueProgress = $('queueProgress');
+const queueRefreshBtn = $('queueRefreshBtn') as HTMLButtonElement;
+const queueRetryBtn = $('queueRetryBtn') as HTMLButtonElement;
 
 // ── Background communication ────────────────────────────────
+interface QueueStatusRecord extends QueuedEmail {
+  state: string;
+  attempts: number;
+  updatedAt: string;
+}
 
-type HistoryResponse =
-  | { ok: true; entries?: HistoryEntry[]; securityEntries?: SecurityHistoryEntry[] }
+interface QueueStatusPayload {
+  queue: QueuedEmail[];
+  inProgress: QueueStatusRecord | null;
+  lastProcessed: QueueStatusRecord | null;
+  session: AutoAnalysisSession;
+  batchLimitPerRun: number;
+}
+
+type BackgroundResponse =
+  | {
+      ok: true;
+      entries?: HistoryEntry[];
+      securityEntries?: SecurityHistoryEntry[];
+      settings?: AiSettings;
+      queueStatus?: QueueStatusPayload;
+    }
   | { ok: false; error: string };
 
 /** Messages this popup sends to the background (subset of ExtensionMessage). */
@@ -57,14 +90,16 @@ type BackgroundMessage =
   | { type: 'security:getAll' }
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
-  | { type: 'security:reanalyze'; messageId: number };
+  | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'queue:getStatus' }
+  | { type: 'settings:get' };
 
 /**
  * Sends a message to the background script and waits for a response.
  */
-async function sendToBackground(msg: BackgroundMessage): Promise<HistoryResponse> {
+async function sendToBackground(msg: BackgroundMessage): Promise<BackgroundResponse> {
   const response = await browser.runtime.sendMessage(msg);
-  return response as HistoryResponse;
+  return response as BackgroundResponse;
 }
 
 async function readEntries(): Promise<HistoryEntry[]> {
@@ -102,6 +137,109 @@ async function markSender(emailFrom: string, marked: 'trusted' | 'blocked'): Pro
 async function reanalyzeSecurity(messageId: number): Promise<void> {
   const response = await sendToBackground({ type: 'security:reanalyze', messageId });
   if (!response.ok) throw new Error(response.error);
+}
+
+async function loadQueueStatus(): Promise<void> {
+  queueLoadingState.hidden = false;
+  queueErrorState.hidden = true;
+  queueCards.hidden = true;
+  queueErrorMessage.textContent = '';
+
+  try {
+    const response = await sendToBackground({ type: 'queue:getStatus' });
+    if (!response.ok) throw new Error(response.error);
+    renderQueueStatus(response.queueStatus ?? null);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Erro desconhecido';
+    showQueueError(msg);
+  }
+}
+
+function queueStateLabel(state: string): string {
+  switch (state) {
+    case 'in_progress':
+      return 'Em andamento';
+    case 'analyzed':
+      return 'Analisado';
+    case 'failed':
+      return 'Falhou';
+    default:
+      return state;
+  }
+}
+
+function renderQueueItem(item: QueuedEmail): string {
+  return (
+    '<div class="queue-item">' +
+    '  <div class="queue-item__id">' + escapeHtml(item.headerMessageId) + '</div>' +
+    '  <div class="queue-item__path">' + escapeHtml(item.folderPath) + '</div>' +
+    '</div>'
+  );
+}
+
+function renderQueueRecord(record: QueueStatusRecord | null, emptyText: string): string {
+  if (!record) {
+    return '<p class="queue-card__empty">' + escapeHtml(emptyText) + '</p>';
+  }
+
+  return (
+    '<div class="queue-record">' +
+    '  <div class="queue-record__id">' + escapeHtml(record.headerMessageId) + '</div>' +
+    '  <div class="queue-record__meta">' +
+    '    <span>' + escapeHtml(record.folderPath) + '</span>' +
+    '    <span>' + escapeHtml(queueStateLabel(record.state)) + '</span>' +
+    '  </div>' +
+    '  <div class="queue-record__submeta">Atualizado em ' + escapeHtml(formatTime(record.updatedAt)) + '</div>' +
+    '</div>'
+  );
+}
+
+function renderQueueProgress(session: AutoAnalysisSession, batchLimitPerRun: number): string {
+  const processed = session.processedCount;
+  const lastProcessedLine = session.lastProcessedAt
+    ? '<div class="queue-progress__submeta">Última execução em ' + escapeHtml(formatTime(session.lastProcessedAt)) + '</div>'
+    : '<div class="queue-progress__submeta">Nenhum item processado nesta sessão.</div>';
+
+  return (
+    '<div class="queue-progress">' +
+    '  <div class="queue-progress__value">' +
+    escapeHtml(`${processed} / ${batchLimitPerRun}`) +
+    '</div>' +
+    '  <div class="queue-progress__label">processados hoje</div>' +
+    lastProcessedLine +
+    '</div>'
+  );
+}
+
+function renderQueueStatus(status: QueueStatusPayload | null): void {
+  queueLoadingState.hidden = true;
+  queueErrorState.hidden = true;
+  queueCards.hidden = false;
+
+  if (!status) {
+    queueNextItems.innerHTML = '<p class="queue-card__empty">Nenhum dado de fila disponível.</p>';
+    queueInProgress.innerHTML = '<p class="queue-card__empty">Nenhum email em andamento.</p>';
+    queueLastProcessed.innerHTML = '<p class="queue-card__empty">Nenhum email processado ainda.</p>';
+    queueProgress.innerHTML = '<p class="queue-card__empty">Nenhum dado de sessão disponível.</p>';
+    return;
+  }
+
+  queueNextItems.innerHTML = status.queue.length
+    ? status.queue.map((item) => renderQueueItem(item)).join('')
+    : '<p class="queue-card__empty">Nenhum item na fila.</p>';
+  queueInProgress.innerHTML = renderQueueRecord(status.inProgress, 'Nenhum email em andamento agora.');
+  queueLastProcessed.innerHTML = renderQueueRecord(
+    status.lastProcessed,
+    'Nenhum email processado ainda.'
+  );
+  queueProgress.innerHTML = renderQueueProgress(status.session, status.batchLimitPerRun);
+}
+
+function showQueueError(msg: string): void {
+  queueLoadingState.hidden = true;
+  queueErrorState.hidden = false;
+  queueCards.hidden = true;
+  queueErrorMessage.textContent = msg;
 }
 
 // ── Grouping ────────────────────────────────────────────────
@@ -496,19 +634,97 @@ retryBtn.addEventListener('click', loadHistory);
 // ── Tab system ──────────────────────────────────────────────
 
 const tabHistory = $('tabHistory');
+const tabQueue = $('tabQueue');
 const tabSettings = $('tabSettings');
+const tabLogs = $('tabLogs');
 const historySection = $('historySection');
+const queueSection = $('queueSection');
 const settingsSection = $('settingsSection');
+const logsSection = $('logsSection');
 
-function switchTab(tab: 'history' | 'settings'): void {
+type PopupTab = 'history' | 'queue' | 'settings' | 'logs';
+
+function switchTab(tab: PopupTab): void {
   tabHistory.classList.toggle('tab-btn--active', tab === 'history');
+  tabQueue.classList.toggle('tab-btn--active', tab === 'queue');
   tabSettings.classList.toggle('tab-btn--active', tab === 'settings');
+  tabLogs.classList.toggle('tab-btn--active', tab === 'logs');
   historySection.classList.toggle('tab-content--active', tab === 'history');
+  queueSection.classList.toggle('tab-content--active', tab === 'queue');
   settingsSection.classList.toggle('tab-content--active', tab === 'settings');
+  logsSection.classList.toggle('tab-content--active', tab === 'logs');
+  if (tab === 'queue') {
+    void loadQueueStatus();
+  }
+  if (tab === 'logs') {
+    startLogsAutoRefresh();
+  } else {
+    stopLogsAutoRefresh();
+  }
 }
 
 tabHistory.addEventListener('click', () => switchTab('history'));
+tabQueue.addEventListener('click', () => switchTab('queue'));
 tabSettings.addEventListener('click', () => switchTab('settings'));
+tabLogs.addEventListener('click', () => switchTab('logs'));
+
+// ── Logs page ───────────────────────────────────────────────
+
+const logsFilterEl = $('logsFilter') as HTMLInputElement;
+const logsOutputEl = $('logsOutput');
+const logsCountEl = $('logsCount');
+const logsRefreshBtn = $('logsRefreshBtn') as HTMLButtonElement;
+const logsExportBtn = $('logsExportBtn') as HTMLButtonElement;
+const logsClearBtn = $('logsClearBtn') as HTMLButtonElement;
+
+const LOGS_AUTO_REFRESH_MS = 3000;
+
+let allLogLines: string[] = [];
+let logsRefreshTimer: number | undefined;
+
+async function loadLogs(): Promise<void> {
+  allLogLines = await readLogBuffer();
+  renderLogs();
+}
+
+function startLogsAutoRefresh(): void {
+  if (logsRefreshTimer !== undefined) return;
+  void loadLogs();
+  logsRefreshTimer = window.setInterval(() => void loadLogs(), LOGS_AUTO_REFRESH_MS);
+}
+
+function stopLogsAutoRefresh(): void {
+  if (logsRefreshTimer === undefined) return;
+  window.clearInterval(logsRefreshTimer);
+  logsRefreshTimer = undefined;
+}
+
+function renderLogs(): void {
+  const filter = logsFilterEl.value.trim().toLowerCase();
+  const visible = filter
+    ? allLogLines.filter((line) => line.toLowerCase().includes(filter))
+    : allLogLines;
+  const wasAtBottom =
+    logsOutputEl.scrollHeight - logsOutputEl.scrollTop - logsOutputEl.clientHeight < 24;
+  logsOutputEl.textContent = visible.join('\n');
+  logsCountEl.textContent = `${visible.length} de ${allLogLines.length} linha(s)`;
+  if (wasAtBottom) {
+    logsOutputEl.scrollTop = logsOutputEl.scrollHeight;
+  }
+}
+
+async function clearLogs(): Promise<void> {
+  if (!window.confirm('Apagar todos os logs salvos?')) return;
+  await clearLogBuffer();
+  await loadLogs();
+}
+
+logsFilterEl.addEventListener('input', renderLogs);
+logsRefreshBtn.addEventListener('click', loadLogs);
+logsExportBtn.addEventListener('click', exportLogs);
+logsClearBtn.addEventListener('click', clearLogs);
+queueRefreshBtn.addEventListener('click', loadQueueStatus);
+queueRetryBtn.addEventListener('click', loadQueueStatus);
 
 // ── Settings ────────────────────────────────────────────────
 
@@ -524,6 +740,10 @@ const timeoutEl = $('settingsTimeout') as HTMLInputElement;
 const transportField = $('transportField');
 const transportEl = $('settingsTransport') as HTMLSelectElement;
 const saveStatusEl = $('saveStatus');
+const saveBtn = $('saveBtn') as HTMLButtonElement;
+const exportBtn = $('exportBtn') as HTMLButtonElement;
+const exportLogsBtn = $('exportLogsBtn') as HTMLButtonElement;
+const importBtn = $('importBtn') as HTMLButtonElement;
 const testBtn = $('testConnectionBtn') as HTMLButtonElement;
 const testResultEl = $('testResult');
 const autoAnalysisEnabledEl = $('autoAnalysisEnabled') as HTMLInputElement;
@@ -557,6 +777,31 @@ const myEmailsListEl = $('myEmailsList') as HTMLDivElement;
 let currentSettings: AiSettings | null = null;
 let saveTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let myEmails: string[] = [];
+
+// ── Auto-analysis bar (start/stop) ──────────────────────────
+
+const autoAnalysisDotEl = $('autoAnalysisDot');
+const autoAnalysisStatusTextEl = $('autoAnalysisStatusText');
+const autoAnalysisToggleBtnEl = $('autoAnalysisToggleBtn') as HTMLButtonElement;
+
+function renderAutoAnalysisBar(settings: AutoAnalysisSettings): void {
+  const active = settings.enabled;
+  autoAnalysisDotEl.className = 'auto-bar__dot ' + (active ? 'auto-bar__dot--active' : 'auto-bar__dot--inactive');
+  autoAnalysisStatusTextEl.textContent = active ? 'Análise automática: ativa' : 'Análise automática: inativa';
+  autoAnalysisToggleBtnEl.textContent = active ? 'Parar' : 'Iniciar';
+  autoAnalysisToggleBtnEl.className = 'btn btn--small btn--auto-toggle ' +
+    (active ? 'btn--auto-toggle-started' : 'btn--auto-toggle-stopped');
+}
+
+autoAnalysisToggleBtnEl.addEventListener('click', async () => {
+  const current = await autoAnalysisSettingsRepo.get();
+  const newEnabled = !current.enabled;
+  await autoAnalysisSettingsRepo.save({ ...current, enabled: newEnabled });
+  autoAnalysisEnabledEl.checked = newEnabled;
+  autoAnalysisFieldsEl.hidden = !newEnabled;
+  renderAutoAnalysisBar({ ...current, enabled: newEnabled });
+  showSaveStatus('success', newEnabled ? 'Análise automática iniciada ✓' : 'Análise automática parada ✓');
+});
 
 // ── "My emails" list ────────────────────────────────────────
 
@@ -759,6 +1004,127 @@ toggleApiKeyBtn.addEventListener('click', () => {
   }
 });
 
+// ── Export / Import / Save ──────────────────────────────────
+
+async function exportSettings(): Promise<void> {
+  try {
+    const [aiSettings, autoAnalysisSettings, automaticActionsSettings, threatIntelSettings] =
+      await Promise.all([
+        settingsRepo.get(),
+        autoAnalysisSettingsRepo.get(),
+        automaticActionsSettingsRepo.get(),
+        threatIntelSettingsRepo.get(),
+      ]);
+
+    const exportData = {
+      exportedAt: new Date().toISOString(),
+      version: '1.0',
+      aiSettings,
+      autoAnalysisSettings,
+      automaticActionsSettings,
+      threatIntelSettings,
+    };
+
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `thunderbird-ollama-settings-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showSaveStatus('success', 'Configurações exportadas ✓');
+  } catch (error) {
+    showSaveStatus('error', 'Erro ao exportar ✗');
+  }
+}
+
+async function exportLogs(): Promise<void> {
+  try {
+    const lines = await readLogBuffer();
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tb-ollama-logs-${stamp}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showSaveStatus('success', `Logs exportados (${lines.length} linhas) ✓`);
+  } catch (error) {
+    showSaveStatus('error', 'Erro ao exportar logs ✗');
+  }
+}
+
+async function importSettings(): Promise<void> {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      let data: any;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        showSaveStatus('error', 'Arquivo JSON inválido ✗');
+        return;
+      }
+
+      if (!data.aiSettings || !data.autoAnalysisSettings || !data.automaticActionsSettings || !data.threatIntelSettings) {
+        showSaveStatus('error', 'Arquivo de configurações inválido — campos obrigatórios ausentes ✗');
+        return;
+      }
+
+      await Promise.all([
+        settingsRepo.save(data.aiSettings),
+        autoAnalysisSettingsRepo.save(data.autoAnalysisSettings),
+        automaticActionsSettingsRepo.save(data.automaticActionsSettings),
+        threatIntelSettingsRepo.save(data.threatIntelSettings),
+      ]);
+
+      // Reload all settings in the UI
+      await loadSettings();
+      await loadAutoAnalysisSettings();
+      await loadAutomaticActionsSettings();
+      await loadThreatIntelSettings();
+
+      showSaveStatus('success', 'Configurações importadas ✓');
+    } catch (error) {
+      showSaveStatus('error', 'Erro ao importar ✗');
+    }
+  });
+
+  input.click();
+}
+
+async function saveAllSettings(): Promise<void> {
+  try {
+    const aiValues = getFormValues();
+    const autoAnalysisValues = getAutoAnalysisFormValues();
+    const automaticActionsValues = getAutomaticActionsFormValues();
+    const threatIntelValues = getThreatIntelFormValues();
+
+    await Promise.all([
+      settingsRepo.save(aiValues),
+      autoAnalysisSettingsRepo.save(autoAnalysisValues),
+      automaticActionsSettingsRepo.save(automaticActionsValues),
+      threatIntelSettingsRepo.save(threatIntelValues),
+    ]);
+    showSaveStatus('success', 'Todas as configurações salvas ✓');
+  } catch {
+    showSaveStatus('error', 'Erro ao salvar configurações ✗');
+  }
+}
+
+saveBtn.addEventListener('click', saveAllSettings);
+exportBtn.addEventListener('click', exportSettings);
+exportLogsBtn.addEventListener('click', exportLogs);
+importBtn.addEventListener('click', importSettings);
+
 testBtn.addEventListener('click', async () => {
   const settings = getFormValues();
   testBtn.disabled = true;
@@ -876,7 +1242,7 @@ async function renderFolderTree(selectedFolders: readonly MonitoredFolder[]): Pr
     accountLabel.textContent = account.name;
     autoAnalysisFolderTreeEl.appendChild(accountLabel);
 
-    for (const folder of flattenFolders(account.folders)) {
+    for (const folder of flattenFolders(getAccountFolders(account))) {
       const isInbox = inboxRefs.some(
         (r) => r.accountId === account.id && r.folderPath === folder.path
       );
@@ -912,6 +1278,7 @@ async function renderFolderTree(selectedFolders: readonly MonitoredFolder[]): Pr
 function applyAutoAnalysisSettings(settings: AutoAnalysisSettings): void {
   autoAnalysisEnabledEl.checked = settings.enabled;
   autoAnalysisFieldsEl.hidden = !settings.enabled;
+  renderAutoAnalysisBar(settings);
   autoAnalysisStartTimeEl.value = settings.startTime;
   autoAnalysisEndTimeEl.value = settings.endTime;
   autoAnalysisBatchLimitEl.value = String(settings.batchLimitPerRun);
@@ -948,6 +1315,9 @@ function triggerAutoAnalysisAutoSave(): void {
 autoAnalysisEnabledEl.addEventListener('change', () => {
   autoAnalysisFieldsEl.hidden = !autoAnalysisEnabledEl.checked;
   triggerAutoAnalysisAutoSave();
+  // Sync the status bar immediately without waiting for debounced save
+  const settings = getAutoAnalysisFormValues();
+  renderAutoAnalysisBar(settings);
 });
 autoAnalysisStartTimeEl.addEventListener('input', triggerAutoAnalysisAutoSave);
 autoAnalysisEndTimeEl.addEventListener('input', triggerAutoAnalysisAutoSave);

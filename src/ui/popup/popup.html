@@ -11,8 +11,19 @@
     <!-- Tab navigation -->
     <nav class="tab-nav">
       <button id="tabHistory" class="tab-btn tab-btn--active" data-tab="history">Histórico</button>
+      <button id="tabQueue" class="tab-btn" data-tab="queue">Fila</button>
       <button id="tabSettings" class="tab-btn" data-tab="settings">Configurações</button>
+      <button id="tabLogs" class="tab-btn" data-tab="logs">Logs</button>
     </nav>
+
+    <!-- Auto-analysis status bar -->
+    <div id="autoAnalysisBar" class="auto-bar">
+      <div class="auto-bar__status">
+        <span id="autoAnalysisDot" class="auto-bar__dot"></span>
+        <span id="autoAnalysisStatusText">Análise automática</span>
+      </div>
+      <button id="autoAnalysisToggleBtn" class="btn btn--small btn--auto-toggle"></button>
+    </div>
 
     <!-- History section -->
     <div id="historySection" class="tab-content tab-content--active">
@@ -56,7 +67,61 @@
       </div>
     </div>
 
+    <!-- Queue section -->
+    <div id="queueSection" class="tab-content queue">
+      <header class="header">
+        <h1 class="header__title">Fila de Análise Automática</h1>
+        <div class="header__actions">
+          <button id="queueRefreshBtn" class="btn btn--secondary" title="Atualizar fila">⟳</button>
+        </div>
+      </header>
+
+      <div id="queueLoadingState" class="state state--loading" hidden>
+        <p>Carregando fila…</p>
+      </div>
+
+      <div id="queueErrorState" class="state state--error" hidden>
+        <div class="state__icon">⚠️</div>
+        <p class="state__title">Erro ao carregar fila</p>
+        <p id="queueErrorMessage" class="state__desc"></p>
+        <button id="queueRetryBtn" class="btn btn--primary">Tentar novamente</button>
+      </div>
+
+      <div id="queueCards" class="queue-cards" hidden>
+        <article class="queue-card">
+          <div class="queue-card__label">Próximos 5 itens</div>
+          <div id="queueNextItems" class="queue-list"></div>
+        </article>
+
+        <article class="queue-card">
+          <div class="queue-card__label">Em andamento</div>
+          <div id="queueInProgress" class="queue-card__body"></div>
+        </article>
+
+        <article class="queue-card">
+          <div class="queue-card__label">Último processado</div>
+          <div id="queueLastProcessed" class="queue-card__body"></div>
+        </article>
+
+        <article class="queue-card">
+          <div class="queue-card__label">Progresso da sessão</div>
+          <div id="queueProgress" class="queue-card__body"></div>
+        </article>
+      </div>
+    </div>
+
     <!-- Settings section -->
+    <div id="logsSection" class="tab-content logs">
+      <div class="logs__toolbar">
+        <input id="logsFilter" class="logs__filter" type="search" placeholder="Filtrar (ex.: ERROR, discovery)" />
+        <button id="logsRefreshBtn" class="btn btn--small">Atualizar</button>
+        <button id="logsExportBtn" class="btn btn--small">Exportar</button>
+        <button id="logsClearBtn" class="btn btn--small btn--danger">Limpar</button>
+      </div>
+      <div id="logsCount" class="logs__count"></div>
+      <pre id="logsOutput" class="logs__output"></pre>
+    </div>
+
     <div id="settingsSection" class="tab-content settings">
       <div class="field">
         <label class="field__label" for="settingsProvider">Provedor</label>
@@ -225,6 +290,13 @@
         <label class="field__label" for="threatIntelApiKey">Chave API do VirusTotal (opcional)</label>
         <input type="password" id="threatIntelApiKey" class="field__input" placeholder="sua chave gratuita do VirusTotal" />
         <p class="field__hint">urlscan.io não precisa de chave. Sem chave do VirusTotal, só o urlscan.io é consultado.</p>
+      </div>
+
+      <div class="settings__actions">
+        <button id="saveBtn" class="btn btn--small settings__action-btn settings__action-btn--save">💾 Salvar tudo</button>
+        <button id="exportBtn" class="btn btn--small settings__action-btn">📤 Exportar</button>
+        <button id="importBtn" class="btn btn--small settings__action-btn">📥 Importar</button>
+        <button id="exportLogsBtn" class="btn btn--small settings__action-btn">🧾 Exportar logs</button>
       </div>
 
       <div id="saveStatus" class="settings__status"></div>

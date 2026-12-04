@@ -13,20 +13,32 @@ export interface FolderRef {
 /** Lists all mail accounts with their full folder hierarchy. */
 export async function listAccountsWithFolders(): Promise<BrowserNS.MailAccount[]> {
   try {
-    return await browser.accounts.list();
+    return await browser.accounts.list(true);
   } catch (error) {
     logger.error('Failed to list mail accounts/folders:', error);
     return [];
   }
 }
 
+function hasSpecialUse(folder: BrowserNS.MailFolder, use: string): boolean {
+  return folder.specialUse?.includes(use) ?? false;
+}
+
+/**
+ * Top-level folders of an account. Manifest V3 replaced the deprecated
+ * `folders` property with `rootFolder`, whose `subFolders` hold the tree.
+ */
+export function getAccountFolders(account: BrowserNS.MailAccount): BrowserNS.MailFolder[] {
+  return account.rootFolder?.subFolders ?? [];
+}
+
 /** Recursively finds the Inbox folder within a folder tree. */
 function findInbox(folders: readonly BrowserNS.MailFolder[]): BrowserNS.MailFolder | undefined {
   for (const folder of folders) {
-    if (folder.type === 'inbox') {
+    if (hasSpecialUse(folder, 'inbox')) {
       return folder;
     }
-    if (folder.subFolders) {
+    if (folder.subFolders && folder.subFolders.length > 0) {
       const found = findInbox(folder.subFolders);
       if (found) return found;
     }
@@ -42,8 +54,9 @@ function findInbox(folders: readonly BrowserNS.MailFolder[]): BrowserNS.MailFold
 export function findJunkFolder(
   folders: readonly BrowserNS.MailFolder[]
 ): BrowserNS.MailFolder | undefined {
+  if (!folders) return undefined;
   for (const folder of folders) {
-    if (folder.type === 'junk') {
+    if (hasSpecialUse(folder, 'junk')) {
       return folder;
     }
     if (folder.subFolders) {
@@ -58,7 +71,7 @@ export function findJunkFolder(
 export function getInboxFolders(accounts: readonly BrowserNS.MailAccount[]): FolderRef[] {
   const refs: FolderRef[] = [];
   for (const account of accounts) {
-    const inbox = findInbox(account.folders);
+    const inbox = findInbox(getAccountFolders(account));
     if (inbox) {
       refs.push({ accountId: account.id, folderPath: inbox.path });
     }
@@ -70,6 +83,7 @@ export function getInboxFolders(accounts: readonly BrowserNS.MailAccount[]): Fol
 export function flattenFolders(
   folders: readonly BrowserNS.MailFolder[]
 ): BrowserNS.MailFolder[] {
+  if (!folders) return [];
   const flat: BrowserNS.MailFolder[] = [];
   for (const folder of folders) {
     flat.push(folder);
