@@ -33,7 +33,11 @@
     "http://127.0.0.1:11434/*"
   ],
   "action": {
-    "default_title": "Classify with Ollama",
+    "default_title": "MailSift: Dashboard",
+    "default_icon": "icons/icon-32.svg"
+  },
+  "message_display_action": {
+    "default_title": "Classify with AI",
     "default_icon": "icons/icon-32.svg"
   },
   "background": {
