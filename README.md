@@ -15,36 +15,36 @@ Classify your emails with local AI via **Ollama**, without sending data to exter
 - 📋 Notification with summary: categories, priority, risk, and suggested action
 - 🛡️ No data leaves your computer
 
-## Escolha seu modo
+## Choose your mode
 
-Este add-on é distribuído em dois builds separados, a partir do mesmo código-base. Escolha um:
+This add-on is distributed in two separate builds from the same codebase. Choose one:
 
 | | **Standard** | **Integrated** |
 |---|---|---|
-| Permissão exibida na instalação | Permissões normais (leitura/tags de e-mail, notificações, armazenamento) | **Acesso completo e irrestrito ao Thunderbird e ao computador** |
-| Configuração extra necessária | Sim — `OLLAMA_ORIGINS` (uma vez) | Não |
-| Como fala com o Ollama | `fetch` direto do WebExtension | Thunderbird Experiment API (`ollamaBridge`), roda no processo privilegiado |
-| Recomendado para | Quem prefere permissões menores e aceita configurar o Ollama uma vez | Quem aceita a permissão forte em troca de instalação mais simples |
-| Pacote | `mailsift-standard.xpi` | `mailsift-integrated.xpi` |
+| Permission displayed during installation | Standard permissions (email reading/tagging, notifications, storage) | **Full, unrestricted access to Thunderbird and your computer** |
+| Additional configuration required | Yes — `OLLAMA_ORIGINS` (once) | No |
+| How it communicates with Ollama | Direct `fetch` from the WebExtension | Thunderbird Experiment API (`ollamaBridge`), running in the privileged process |
+| Recommended for | Users who prefer fewer permissions and are willing to configure Ollama once | Users who accept broader permissions in exchange for easier installation |
+| Package | `mailsift-standard.xpi` | `mailsift-integrated.xpi` |
 
-### Configurar o Standard Mode no Windows
+### Configure Standard Mode on Windows
 
-O Ollama rejeita por padrão requisições vindas de `moz-extension://`. Configure a variável de ambiente uma única vez:
+By default, Ollama rejects requests originating from `moz-extension://`. Configure the environment variable once:
 
 ```powershell
 setx OLLAMA_ORIGINS "moz-extension://*,chrome-extension://*,safari-web-extension://*"
 ```
 
-Depois:
+Then:
 
-1. Feche o Ollama pelo ícone da bandeja do sistema.
-2. Abra o Ollama novamente (para que ele releia a variável de ambiente).
-3. Recarregue o add-on no Thunderbird (`Ferramentas → Depurar complementos` → remover e carregar novamente).
-4. Teste a classificação de um e-mail.
+1. Quit Ollama using its system tray icon.
+2. Restart Ollama so it reloads the environment variable.
+3. Reload the add-on in Thunderbird (`Tools → Debug Add-ons` → remove and load it again).
+4. Test email classification.
 
 ### Integrated Mode
 
-Não precisa de nenhuma configuração de `OLLAMA_ORIGINS`. Basta instalar o add-on e ter o Ollama rodando localmente (`ollama serve`). Em compensação, o Thunderbird exibirá o aviso de **acesso completo e irrestrito ao Thunderbird e ao computador** durante a instalação — isso é esperado, é como o Thunderbird sinaliza o uso de uma Experiment API.
+No `OLLAMA_ORIGINS` configuration is required. Simply install the add-on and run Ollama locally (`ollama serve`). In exchange, Thunderbird displays a **full, unrestricted access to Thunderbird and your computer** warning during installation — this is expected and indicates the use of an Experiment API.
 
 ## Prerequisites
 
@@ -63,7 +63,7 @@ pnpm install
 
 ### 2. Build
 
-Choose a mode (see "Escolha seu modo" above):
+Choose a mode (see "Choose your mode" above):
 
 ```bash
 pnpm build:standard
@@ -360,8 +360,8 @@ for when each one reaches its own brainstorm:
    see [`docs/superpowers/specs/2026-07-05-scheduled-analysis-queue-design.md`](docs/superpowers/specs/2026-07-05-scheduled-analysis-queue-design.md).
 2. **Security/risk-scoring engine** *(implemented)* — a new classification
    dimension beyond today's categories/priority: a 0–100 risk score and a
-   dedicated taxonomy (confiável / provavelmente legítimo / suspeito /
-   possível phishing / spam / golpe provável / precisa revisão manual), with
+   dedicated taxonomy (trusted / probably legitimate / suspicious /
+   possible phishing / spam / probable scam / needs manual review), with
    a short human-readable justification, built from sender domain, links,
    headers, and language — still without ever opening attachments or
    following links. Signal sources to fold in: header analysis (From/Reply-To
@@ -370,8 +370,8 @@ for when each one reaches its own brainstorm:
    homoglyphs/punycode, shorteners), and attachment triage by extension/hash
    only (never opening/executing).
    Delivered as a standalone use case running alongside every existing
-   classification (manual and automatic) plus an independent "Analisar
-   seguranca" context-menu trigger, with its own `AI/Security:*` tags
+   classification (manual and automatic) plus an independent "Analyze security"
+   (`Analisar seguranca`) context-menu trigger, with its own `AI/Security:*` tags
    and history store.
 3. **Local memory / knowledge base + feedback loop** *(implemented)* — a
    persistent store of trusted/suspicious senders and domains, recurring
@@ -385,8 +385,8 @@ for when each one reaches its own brainstorm:
    domain gets blocklisted, a new pattern is learned).
    Delivered as a `SenderProfile` per domain (behavioral stats + manual
    trusted/blocked flags) feeding new signals into the deterministic
-   detector, plus two context-menu actions ("Marcar remetente como
-   confiável" / "Bloquear remetente"). Retroactive re-analysis itself is
+   detector, plus two context-menu actions ("Mark sender as trusted" — `Marcar remetente como confiável`
+   — and "Block sender" — `Bloquear remetente`). Retroactive re-analysis itself is
    deferred — see
    [`docs/superpowers/specs/2026-07-05-sender-profile-memory-design.md`](docs/superpowers/specs/2026-07-05-sender-profile-memory-design.md).
 4. **History screen with manual correction** *(not started)* — extends the

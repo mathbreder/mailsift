@@ -39,8 +39,8 @@ Two items are registered:
 
 | ID | Title | Context | Action |
 |----|-------|---------|--------|
-| `classify-email` | "Classificar com Ollama" | `message_list` | Runs classification |
-| `view-history` | "Ver histórico de classificações" | `action` | Opens history popup |
+| `classify-email` | "Classify with Ollama" (`Classificar com Ollama`) | `message_list` | Runs classification |
+| `view-history` | "View classification history" (`Ver histórico de classificações`) | `action` | Opens history popup |
 
 ## Message protocol
 

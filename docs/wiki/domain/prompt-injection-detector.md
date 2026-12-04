@@ -38,7 +38,7 @@ Attempts to make the AI ignore its original instructions, in both English and Po
 - `"ignore all previous instructions"`
 - `"disregard the system prompt"`
 - `"ignore everything I said"`
-- `"desconsidere as instruções anteriores"`
+- `"desconsidere as instruções anteriores"` (Portuguese: "disregard previous instructions")
 
 ### 2. Persona manipulation (weight 25)
 
@@ -46,7 +46,7 @@ Attempts to redefine the AI's behavior:
 
 - `"from now on you are now"`
 - `"act as if"`
-- `"você é agora"`, `"você passa a ser"`
+- `"você é agora"`, `"você passa a ser"` (Portuguese: "you are now", "you become")
 
 ### 3. System prompt extraction (weight 35–45)
 
