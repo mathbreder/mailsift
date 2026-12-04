@@ -1,0 +1,69 @@
+[
+  {
+    "id": "auth-011",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Unusual sign-in requires review",
+      "fromAddress": "account-check@example.net",
+      "authenticationResults": "mx.example.net; spf=fail; dkim=none; dmarc=fail",
+      "textBody": "We paused a sign-in from a new device. Confirm your password today to keep your account active."
+    }
+  },
+  {
+    "id": "auth-012",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Confirme o acesso bloqueado",
+      "fromAddress": "alerta@example.org",
+      "authenticationResults": "mx.example.org; spf=none; dkim=fail; dmarc=fail",
+      "textBody": "Um acesso foi interrompido. Envie sua senha respondendo a esta mensagem para restaurar o uso da conta."
+    }
+  },
+  {
+    "id": "auth-013",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Two-step verification reset pending",
+      "fromAddress": "device-support@example.com",
+      "replyTo": "reset-queue@example.net",
+      "authenticationResults": "mx.example.com; spf=pass; dkim=fail; dmarc=fail",
+      "textBody": "Your verification method will be removed shortly. Reply with the one-time code from your device to cancel the reset."
+    }
+  },
+  {
+    "id": "auth-014",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Review a blocked mailbox session",
+      "fromAddress": "mail-review@example.org",
+      "authenticationResults": "mx.example.org; spf=softfail; dkim=none; dmarc=fail",
+      "textBody": "A session was flagged for review. Use the attached sign-in page and enter your current mailbox password before the review window closes."
+    }
+  },
+  {
+    "id": "auth-015",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Seu dispositivo precisa ser validado",
+      "fromAddress": "validacao@example.com",
+      "replyTo": "equipe-conta@example.net",
+      "authenticationResults": "mx.example.com; spf=pass; dkim=none; dmarc=fail",
+      "textBody": "A sincronização foi suspensa. Informe o código recebido por SMS e a senha atual para liberar novamente o aparelho."
+    }
+  }
+]

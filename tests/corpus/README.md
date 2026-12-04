@@ -3,14 +3,14 @@
 A set of **synthetic** email cases used to evaluate the classifier's phishing
 signals and to guard them against regressions. This directory holds the
 foundation: the case format, the validator, the loader, the regression test,
-and an initial set of 40 cases. The full target of 370 cases is **not** yet
+and a synthetic set of 120 cases. The full target of 370 cases is **not** yet
 reached (see "Pending work" below).
 
 ## Layout
 
 - `schema.ts` - types, enumerations, and `validateCase(candidate)` returning `{ ok, errors }`.
 - `load.ts` - `loadCorpus()` reads every `cases/*.json` file, validates each case, and throws one error listing all problems if any case is invalid.
-- `cases/*.json` - one JSON array per category: `authentication`, `domain`, `url`, `attachment`, `social-engineering`, `correlation`, `privacy`, `legitimate`.
+- `cases/*.json` - JSON arrays grouped by category and batch: `authentication`, `domain`, `url`, `attachment`, `social-engineering`, `correlation`, `privacy`, `legitimate`.
 - `corpus.test.ts` - regression assertions over the whole corpus (run with `pnpm test`).
 
 ## Case format
@@ -56,7 +56,7 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 ## Split policy
 
 - **Holdout is at least 40%** of all cases. The test suite enforces this.
-- The foundation set uses 2 calibration and 3 holdout cases per category (16 / 24).
+- Each completed batch adds 2 calibration and 3 holdout cases per category. The current 120-case set has 48 calibration and 72 holdout cases.
 - Calibration and holdout must not share an `id` or a normalized subject (lowercase, collapsed whitespace). The test suite enforces this.
 - **Holdout cases are not used for tuning.** Thresholds, keyword lists, weights, and prompt wording are adjusted only against calibration cases. Holdout is read once per evaluation run to measure generalization. If a holdout case is inspected to diagnose a miss, it must be moved out of holdout (and replaced with a new holdout case) before any further tuning uses it.
 - Language and category balance is maintained within each split as cases are added.
@@ -67,6 +67,6 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 
 ## Pending work
 
-- Current count: **80 cases** (per category: 10; per split: 32 calibration, 48 holdout; per language: 48 `en`, 32 `pt-BR`).
-- Target: **370 cases**. **290 remain** to be written, to be split across the same categories with the same split and language policy.
+- Current count: **120 synthetic cases** (per category: 15; per split: 48 calibration, 72 holdout; per language: 72 `en`, 48 `pt-BR`).
+- Target: **370 cases**. **250 remain** to be written. These hand-authored cases are a regression corpus seed and do not establish representative coverage or measured classifier performance.
 - The count `FOUNDATION_CASE_COUNT` in `corpus.test.ts` must be updated when cases are added.

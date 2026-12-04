@@ -27,6 +27,7 @@ import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-ve
 import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
 import { decideAutomaticActions } from '../domain/automatic-actions.js';
 import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
+import type { SenderObservation } from '../domain/sender-profile.js';
 
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
@@ -36,6 +37,26 @@ export function getSecurityAnalysisBody(
   email: Pick<EmailMessage, 'textBody' | 'securityBodyText'>
 ): string {
   return truncateSecurityBody(email.securityBodyText ?? email.textBody);
+}
+
+/** Builds the sender-profile observation with the message's stable identity. */
+export function buildSenderObservation(
+  email: EmailMessage,
+  domain: string,
+  riskScore: number,
+  signals: readonly DetectedSignal[],
+  linkDomains: readonly string[],
+  attachmentTypes: readonly string[]
+): SenderObservation {
+  return {
+    domain,
+    displayName: extractDisplayName(email.sender),
+    riskScore,
+    signals,
+    linkDomains,
+    attachmentTypes,
+    messageId: email.headerMessageId,
+  };
 }
 
 /**
@@ -217,15 +238,18 @@ export class AnalyzeEmailSecurityUseCase {
         return;
       }
 
-      await senderProfileRepo.upsert({
-        domain: senderDomain,
-        displayName: extractDisplayName(email.sender),
-        riskScore: verdict.riskScore,
-        linkDomains: extractLinkDomains(email.links),
-        attachmentTypes: email.attachmentNames
-          .map((name) => lastExtension(name))
-          .filter((ext) => ext.length > 0),
-      });
+      await senderProfileRepo.upsert(
+        buildSenderObservation(
+          email,
+          senderDomain,
+          verdict.riskScore,
+          signals,
+          extractLinkDomains(email.links),
+          email.attachmentNames
+            .map((name) => lastExtension(name))
+            .filter((ext) => ext.length > 0)
+        )
+      );
 
       await securityVerdictHistoryRepo.add({
         model,
