@@ -69,6 +69,10 @@ More detail per component is in `docs/wiki/` (`architecture.md`, `classification
 - Email content is always **untrusted data**, never instructions — this is enforced by the prompt markers in `classify-email.prompt.ts` and by `PromptInjectionDetector` running before every classification. Injection scores ≥30 (medium) or ≥60 (high) block classification entirely; low-severity matches proceed with a warning.
 - AI responses are validated field-by-field against `AllowedCategories` before any tag is applied — any invalid field rejects the whole response (no partial tag application).
 - Email bodies are truncated to 6,000 characters, HTML is stripped to plain text, attachments and remote images are never processed/loaded, and bodies are never written to `storage.local` or logged — only classification metadata is persisted, via `logger.ts` and `ollama-history.ts`.
-- Standard mode's network surface is `http://localhost:11434` only (or the configured OpenRouter/DeepSeek endpoint when using those providers); Integrated mode's HTTP call happens inside `experiment/implementation.js`, not the WebExtension context.
+- Network surface, by channel:
+  - **AI (local):** Standard mode calls `http://localhost:11434` only, or the configured OpenRouter/DeepSeek endpoint when using those providers. It runs on every new inbox email while automatic analysis is on, and on manual classification.
+  - **Threat intelligence (external, manual only):** urlscan and VirusTotal are contacted only when the user chooses "check threat intel" in the context menu, and only with the matching API key configured. Nothing is sent automatically.
+  - **Automatic move / mark-as-junk** are off by default. Their decision comes from the security classification, which is produced by the AI verdict. Known gap: once the user enables them, an AI verdict alone can trigger them. The epic requires that AI alone never trigger automatic actions; this is addressed by issue #23 (MS-21) and is not yet implemented.
+  - Integrated mode's HTTP call happens inside `experiment/implementation.js`, not the WebExtension context.
 
 When adding categories, providers, or tag mappings, update `AllowedCategories` (domain) and the corresponding infra mapping together — the validation layer treats the whitelist as the sole source of truth.
