@@ -43,21 +43,20 @@ Displayed when the background script returns an error, with a retry button.
 
 ### History list
 
-Each entry is a **collapsible card** showing:
+History is a **compact table** (one row per email) with a search box above it. Columns:
 
-**Collapsed:**
-- Subject line
-- Timestamp (formatted in Brazilian locale)
+- Date (formatted in Brazilian locale)
+- Subject
 - Sender
-- Success/error badge
-- Priority badge (if successful)
+- Classification (security verdict, or organizational categories when there is no verdict)
+- Reason (first security reason or summary, one line, truncated)
 
-**Expanded (click to toggle):**
-- Subject, sender, model used
-- Summary, categories (colored badges), priority, suggested action, risk
-- Raw prompt sent to Ollama (monospace block)
-- Raw response from Ollama (monospace block)
-- Delete button
+The search box (`#historySearch`) keeps rows whose subject, sender or classification contains the typed text (case-insensitive, literal match). The filter logic lives in `src/ui/popup/history-table.ts`.
+
+**Expanded (click a row or press Enter/Space to toggle):**
+- Organizational and security details (model, summary, categories, priority, suggested action, risk, score, confidence, reasons)
+- Run history for the email
+- Actions: trust/block sender, reanalyze security, remove
 
 ## Design
 
