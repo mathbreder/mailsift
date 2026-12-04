@@ -16,7 +16,7 @@ export const PSL_SOURCE = {
   license: 'MIT',
 } as const;
 
-export interface PublicSuffixLookup {
+export interface PslLookupResult {
   publicSuffix: string | null;
   registrableDomain: string | null;
   isPrivate: boolean;
@@ -28,7 +28,7 @@ export interface PublicSuffixLookup {
  * locate the registrable-domain boundary; it has no relation to DMARC or
  * DNS-based policy discovery.
  */
-export function lookupPublicSuffix(asciiHostname: string): PublicSuffixLookup {
+export function lookupPublicSuffix(asciiHostname: string): PslLookupResult {
   const result = parse(asciiHostname, { allowPrivateDomains: true });
   return {
     publicSuffix: result.publicSuffix,
