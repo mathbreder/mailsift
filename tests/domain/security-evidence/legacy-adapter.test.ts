@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { detectSecuritySignals, type SecuritySignalInput } from '../../../src/domain/security-signal-detector';
+import {
+  detectSecuritySignals as detectSecuritySignalsWithLookup,
+  type SecuritySignalInput,
+} from '../../../src/domain/security-signal-detector';
 import type { SenderProfile } from '../../../src/domain/sender-profile';
 import {
   LEGACY_EVIDENCE_CALIBRATION,
@@ -7,6 +10,10 @@ import {
   adaptLegacySignals,
   findRuleByLegacySignalCode,
 } from '../../../src/domain/security-evidence/index';
+import { lookupPublicSuffix } from '../../../src/infrastructure/domain/psl-source';
+
+const detectSecuritySignals = (input: SecuritySignalInput, senderProfile?: SenderProfile) =>
+  detectSecuritySignalsWithLookup(input, senderProfile, lookupPublicSuffix);
 
 const LEGACY_SIGNAL_CODES = [
   'punycode_domain',

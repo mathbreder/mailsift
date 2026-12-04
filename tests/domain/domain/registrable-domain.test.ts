@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { registrableDomain } from '../../../src/domain/security-signal-detector';
+import { registrableDomain as registrableDomainWithLookup } from '../../../src/domain/security-signal-detector';
+import { lookupPublicSuffix } from '../../../src/infrastructure/domain/psl-source';
+
+const registrableDomain = (hostname: string) => registrableDomainWithLookup(hostname, lookupPublicSuffix);
 
 describe('registrableDomain (PSL-backed)', () => {
   it.each([

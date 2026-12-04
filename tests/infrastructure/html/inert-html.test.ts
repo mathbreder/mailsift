@@ -7,7 +7,7 @@ import {
   extractAnchors,
   extractFormActions,
   htmlToVisibleText,
-} from '../../../src/domain/html/inert-html';
+} from '../../../src/infrastructure/html/inert-html';
 
 denyNetwork();
 

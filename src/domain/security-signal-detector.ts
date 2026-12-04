@@ -14,6 +14,7 @@
 import type { DetectedSignal } from './security-verdict.js';
 import type { SenderProfile } from './sender-profile.js';
 import { normalizeHostname } from './domain/normalize-domain.js';
+import type { PublicSuffixLookup } from './domain/public-suffix.js';
 
 export interface SecuritySignalInput {
   senderDomain: string;
@@ -33,13 +34,14 @@ export const ESCALATION_SCORE_FLOOR = 20;
 
 /**
  * Registrable domain (eTLD+1) of a hostname, computed from the Public Suffix
- * List via `normalizeHostname`. Returns the ASCII form. When no registrable
- * domain exists (IP literal, bare public suffix, single label), returns the
- * normalized hostname itself. Malformed input has no PSL boundary, so it is
- * returned lowercased with empty labels removed.
+ * List via `normalizeHostname`, using the `lookup` port supplied by the caller.
+ * Returns the ASCII form. When no registrable domain exists (IP literal, bare
+ * public suffix, single label), returns the normalized hostname itself.
+ * Malformed input has no PSL boundary, so it is returned lowercased with empty
+ * labels removed.
  */
-export function registrableDomain(hostname: string): string {
-  const normalized = normalizeHostname(hostname);
+export function registrableDomain(hostname: string, lookup: PublicSuffixLookup): string {
+  const normalized = normalizeHostname(hostname, lookup);
   if (normalized.error) {
     return hostname
       .toLowerCase()
@@ -132,7 +134,10 @@ function hasDoubleExtension(name: string): boolean {
   return DANGEROUS_EXTENSIONS.includes(finalExt);
 }
 
-function checkDomainLookalike(senderDomain: string): DetectedSignal | undefined {
+function checkDomainLookalike(
+  senderDomain: string,
+  lookup: PublicSuffixLookup
+): DetectedSignal | undefined {
   const domain = senderDomain.toLowerCase();
   if (!domain) return undefined;
 
@@ -146,7 +151,7 @@ function checkDomainLookalike(senderDomain: string): DetectedSignal | undefined 
     };
   }
 
-  const registrableLabel = registrableDomain(domain).split('.')[0];
+  const registrableLabel = registrableDomain(domain, lookup).split('.')[0];
   const labelTokens = registrableLabel.split('-');
 
   for (const brand of KNOWN_BRANDS) {
@@ -284,17 +289,21 @@ export function extractLinkDomains(links: readonly { text: string; href: string 
  * first contact, links/attachments unlike anything seen before, and
  * the user's own trusted/blocked marks. Absent profile is treated the
  * same as "first contact" (no history to compare against yet).
+ *
+ * `lookup` is the Public Suffix List port used to find registrable domains
+ * for the brand-lookalike check.
  */
 export function detectSecuritySignals(
   input: SecuritySignalInput,
-  senderProfile?: SenderProfile
+  senderProfile: SenderProfile | undefined,
+  lookup: PublicSuffixLookup
 ): {
   signals: DetectedSignal[];
   riskScore: number;
 } {
   const signals: DetectedSignal[] = [];
 
-  const domainSignal = checkDomainLookalike(input.senderDomain);
+  const domainSignal = checkDomainLookalike(input.senderDomain, lookup);
   if (domainSignal) signals.push(domainSignal);
 
   if (input.replyToDomain && input.replyToDomain !== input.senderDomain) {

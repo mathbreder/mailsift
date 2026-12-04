@@ -2,6 +2,7 @@ import { detectPromptInjection, type InjectionSuspicion } from '../domain/prompt
 import { detectSecuritySignals, type SecuritySignalInput } from '../domain/security-signal-detector.js';
 import type { DetectedSignal } from '../domain/security-verdict.js';
 import type { SenderProfile } from '../domain/sender-profile.js';
+import { lookupPublicSuffix } from '../infrastructure/domain/psl-source.js';
 import { runPassiveStep } from './passive-analysis-gate.js';
 
 /**
@@ -34,7 +35,7 @@ export function runPassiveAnalysis(input: PassiveAnalysisInput): PassiveAnalysis
   }
 
   const { signals, riskScore } = runPassiveStep('detect-security-signals', () =>
-    detectSecuritySignals(input.signalInput, input.senderProfile)
+    detectSecuritySignals(input.signalInput, input.senderProfile, lookupPublicSuffix)
   );
   return { status: 'analyzed', signals, riskScore };
 }

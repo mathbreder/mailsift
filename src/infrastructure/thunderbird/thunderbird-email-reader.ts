@@ -13,7 +13,7 @@ import {
 } from '../../domain/email-message.js';
 import { extractMimeEntries, isAttachmentPart } from '../../domain/mime/mime-entries.js';
 import { logger } from '../../shared/logger.js';
-import { extractAnchors, htmlToVisibleText } from '../../domain/html/inert-html.js';
+import { extractAnchors, htmlToVisibleText } from '../html/inert-html.js';
 
 /**
  * Email reader via the Thunderbird API.

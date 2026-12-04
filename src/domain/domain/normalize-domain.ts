@@ -9,7 +9,7 @@
  * Never throws: malformed or empty input yields `error` with empty strings.
  */
 
-import { lookupPublicSuffix } from './psl-source.js';
+import type { PublicSuffixLookup } from './public-suffix.js';
 
 export type HostnameErrorCode = 'empty_input' | 'malformed_hostname';
 
@@ -126,7 +126,7 @@ function decodeLabel(label: string): string {
   return decodePunycode(label.slice(PUNYCODE_PREFIX.length)) ?? label;
 }
 
-function normalizeValue(input: string): NormalizedHostname {
+function normalizeValue(input: string, lookup: PublicSuffixLookup): NormalizedHostname {
   if (typeof input !== 'string') return failure('malformed_hostname');
 
   const trimmed = input.trim();
@@ -152,7 +152,7 @@ function normalizeValue(input: string): NormalizedHostname {
   const ascii = new URL(`http://${name}`).hostname;
   if (IPV4_PATTERN.test(ascii)) return ipLiteral(ascii);
 
-  const { publicSuffix, registrableDomain } = lookupPublicSuffix(ascii);
+  const { publicSuffix, registrableDomain } = lookup(ascii);
   return {
     ascii,
     unicode: ascii.split('.').map(decodeLabel).join('.'),
@@ -165,12 +165,14 @@ function normalizeValue(input: string): NormalizedHostname {
 /**
  * Normalizes a hostname for comparison and display. Accepts uppercase,
  * an optional single trailing dot, Unicode or punycode labels, IPv4 and
- * bracketed or bare IPv6 literals. Registrable-domain boundaries follow the
- * Public Suffix List, including its private section (e.g. `github.io`).
+ * bracketed or bare IPv6 literals. Registrable-domain boundaries come from
+ * `lookup`, a Public Suffix List port (e.g. `lookupPublicSuffix` from
+ * `src/infrastructure/domain/psl-source.ts`), including its private section
+ * (e.g. `github.io`).
  */
-export function normalizeHostname(input: string): NormalizedHostname {
+export function normalizeHostname(input: string, lookup: PublicSuffixLookup): NormalizedHostname {
   try {
-    return normalizeValue(input);
+    return normalizeValue(input, lookup);
   } catch {
     return failure('malformed_hostname');
   }
