@@ -378,16 +378,16 @@ async function handleMessage(
 async function handleMessageDisplayClick(tab?: BrowserNS.MailTab): Promise<void> {
   logger.info('"Classify with AI" button clicked.');
 
-  let displayedMessage: BrowserNS.MessageHeader | null | undefined;
+  let displayedMessages: BrowserNS.MailMessageListPart | undefined;
   try {
-    displayedMessage =
-      tab?.id === undefined ? undefined : await browser.messageDisplay.getDisplayedMessage(tab.id);
+    displayedMessages =
+      tab?.id === undefined ? undefined : await browser.messageDisplay.getDisplayedMessages(tab.id);
   } catch (error) {
     logger.warn('Could not resolve the displayed message, classification skipped:', error);
     return;
   }
 
-  const messageId = displayedMessage?.id;
+  const messageId = displayedMessages?.messages[0]?.id;
   if (messageId === undefined) {
     logger.warn('No displayed message could be resolved, classification skipped.');
     return;
@@ -578,8 +578,14 @@ async function handleAddressTrustUndo(): Promise<void> {
  * Opens the history viewer in a new Thunderbird tab.
  */
 async function openHistoryPage(): Promise<void> {
-  const url = browser.runtime.getURL('popup.html');
-  await browser.tabs.create({ url, active: true });
+  logger.info('Dashboard button clicked.');
+  try {
+    const url = browser.runtime.getURL('popup.html');
+    await browser.tabs.create({ url, active: true });
+    logger.info('Dashboard tab created.');
+  } catch {
+    logger.error('Dashboard tab could not be opened.');
+  }
 }
 
 /**

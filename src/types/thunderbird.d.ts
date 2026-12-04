@@ -100,8 +100,8 @@ declare namespace BrowserNS {
   }
 
   interface MessageDisplay {
-    /** Returns the message currently displayed in the given mail tab, or null when none is. */
-    getDisplayedMessage(tabId: number): Promise<MessageHeader | null>;
+    /** Returns the messages currently displayed in the given mail tab. */
+    getDisplayedMessages(tabId?: number): Promise<MailMessageListPart>;
   }
 
   interface Messages {
