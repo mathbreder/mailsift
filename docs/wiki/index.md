@@ -19,6 +19,7 @@
 - [AllowedCategories](domain/allowed-categories.md) — allowed values for validation
 - [PromptInjectionDetector](domain/prompt-injection-detector.md) — injection detection
 - [AddressTrust](domain/address-trust.md) — address-level trust precedence in security verdicts
+- [AuthenticationEvidence](domain/authentication-evidence.md) — trusted SPF/DKIM/DMARC evidence, unknown vs. not detected, alignment and forwarding
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
 
 ### Application Layer
