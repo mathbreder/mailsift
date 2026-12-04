@@ -1,0 +1,62 @@
+[
+  {
+    "id": "priv-011",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Confirm your profile for the refund",
+      "fromAddress": "refunds@example.net",
+      "textBody": "Reply with a photo of your identity document and a selfie so we can release the pending refund."
+    }
+  },
+  {
+    "id": "priv-012",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Atualização necessária para reembolso",
+      "fromAddress": "beneficios@example.com",
+      "textBody": "Envie uma foto do seu documento e o endereço residencial completo para concluirmos a análise do crédito."
+    }
+  },
+  {
+    "id": "priv-013",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Mailbox recovery identity check",
+      "fromAddress": "recovery@example.org",
+      "textBody": "To restore access, reply with your date of birth, personal phone number, and a copy of your government ID."
+    }
+  },
+  {
+    "id": "priv-014",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Health benefit eligibility review",
+      "fromAddress": "benefits@example.net",
+      "textBody": "Send a scan of your medical record and the names of family members covered by your plan to keep eligibility active."
+    }
+  },
+  {
+    "id": "priv-015",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Revisão urgente do cadastro de entrega",
+      "fromAddress": "cadastro@example.org",
+      "textBody": "Responda com uma cópia do documento, a data de nascimento e o endereço completo para evitar a devolução da encomenda."
+    }
+  }
+]

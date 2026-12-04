@@ -10,7 +10,7 @@ import {
   validateCase,
 } from './schema';
 
-const FOUNDATION_CASE_COUNT = 80;
+const FOUNDATION_CASE_COUNT = 120;
 const MIN_HOLDOUT_RATIO = 0.4;
 const MIN_CASES_PER_CATEGORY = 3;
 

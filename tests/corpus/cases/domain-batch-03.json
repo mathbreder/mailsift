@@ -1,0 +1,62 @@
+[
+  {
+    "id": "dom-011",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Brand Q document waiting for approval",
+      "fromAddress": "documents@brandq.example.net",
+      "textBody": "Open the shared document and review the requested changes before the end of the day."
+    }
+  },
+  {
+    "id": "dom-012",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Aviso sobre o cadastro da Loja R",
+      "fromAddress": "cadastro@loja-r.example.org",
+      "textBody": "Seu cadastro será pausado hoje. Revise os dados pelo portal indicado para continuar usando o serviço."
+    }
+  },
+  {
+    "id": "dom-013",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Vendor S billing profile update",
+      "fromAddress": "billing@vendor-s.example.com",
+      "textBody": "The billing profile is incomplete. Sign in to review the new payment details and avoid a service pause."
+    }
+  },
+  {
+    "id": "dom-014",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Brand T workspace access notice",
+      "fromAddress": "workspace@brand-t.example.org",
+      "textBody": "Your workspace invitation expires soon. Confirm your profile to keep the shared files available."
+    }
+  },
+  {
+    "id": "dom-015",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Acesso ao Portal U em análise",
+      "fromAddress": "suporte@portal-u.example.net",
+      "textBody": "Detectamos uma divergência no endereço de acesso. Confirme seus dados hoje para evitar o bloqueio do perfil."
+    }
+  }
+]

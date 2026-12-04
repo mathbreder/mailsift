@@ -1,0 +1,62 @@
+[
+  {
+    "id": "url-011",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Review the pending storage charge",
+      "fromAddress": "storage-alert@example.net",
+      "textBody": "Your storage plan is on hold. Review the charge using https://storage.example.net/billing/review before files are removed."
+    }
+  },
+  {
+    "id": "url-012",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Taxa de entrega aguardando confirmação",
+      "fromAddress": "entregas@example.org",
+      "textBody": "A encomenda está retida. Pague a pequena taxa em https://entrega.example.org/liberar para solicitar uma nova tentativa."
+    }
+  },
+  {
+    "id": "url-013",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Shared file access will expire",
+      "fromAddress": "file-notice@example.com",
+      "textBody": "The review copy is available for one hour at http://192.0.2.46/share/open. Sign in to keep access."
+    }
+  },
+  {
+    "id": "url-014",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Confirm your revised statement",
+      "fromAddress": "statements@example.net",
+      "textBody": "A revised statement needs your approval. Continue at https://statements.example.net/session/confirm to prevent a delay."
+    }
+  },
+  {
+    "id": "url-015",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Confirmação necessária para manter o benefício",
+      "fromAddress": "beneficios@example.com",
+      "textBody": "Atualize seu cadastro hoje pelo endereço http://198.51.100.27/conta/validar para evitar a suspensão do benefício."
+    }
+  }
+]
