@@ -565,8 +565,12 @@ body::-webkit-scrollbar-thumb {
 
 /* ── Queue cards ───────────────────────────────────────────── */
 .queue {
-  display: flex;
+  display: none;
   flex-direction: column;
+}
+
+.queue.tab-content--active {
+  display: flex;
 }
 
 .queue-cards {

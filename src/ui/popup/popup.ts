@@ -15,6 +15,7 @@ import {
   type MonitoredFolder,
 } from '../../infrastructure/settings/auto-analysis-settings.js';
 import type { QueuedEmail } from '../../infrastructure/scheduling/auto-analysis-queue.js';
+import { resolvePanelVisibility } from './panel-state.js';
 import type { AutoAnalysisSession } from '../../infrastructure/scheduling/auto-analysis-session.js';
 import {
   listAccountsWithFolders,
@@ -635,15 +636,31 @@ const logsSection = $('logsSection');
 
 type PopupTab = 'history' | 'queue' | 'settings' | 'logs';
 
+const tabButtons: Record<PopupTab, HTMLElement> = {
+  history: tabHistory,
+  queue: tabQueue,
+  settings: tabSettings,
+  logs: tabLogs,
+};
+
+const panels: Record<PopupTab, HTMLElement> = {
+  history: historySection,
+  queue: queueSection,
+  settings: settingsSection,
+  logs: logsSection,
+};
+
+const panelIds = Object.keys(panels) as PopupTab[];
+
 function switchTab(tab: PopupTab): void {
-  tabHistory.classList.toggle('tab-btn--active', tab === 'history');
-  tabQueue.classList.toggle('tab-btn--active', tab === 'queue');
-  tabSettings.classList.toggle('tab-btn--active', tab === 'settings');
-  tabLogs.classList.toggle('tab-btn--active', tab === 'logs');
-  historySection.classList.toggle('tab-content--active', tab === 'history');
-  queueSection.classList.toggle('tab-content--active', tab === 'queue');
-  settingsSection.classList.toggle('tab-content--active', tab === 'settings');
-  logsSection.classList.toggle('tab-content--active', tab === 'logs');
+  const visibility = resolvePanelVisibility(tab, panelIds);
+  for (const id of panelIds) {
+    const visible = visibility.get(id) === true;
+    panels[id].hidden = !visible;
+    panels[id].classList.toggle('tab-content--active', visible);
+    tabButtons[id].classList.toggle('tab-btn--active', visible);
+    tabButtons[id].setAttribute('aria-selected', String(visible));
+  }
   if (tab === 'queue') {
     void loadQueueStatus();
   }
