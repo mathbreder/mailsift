@@ -16,6 +16,14 @@ import {
 } from '../../infrastructure/settings/auto-analysis-settings.js';
 import type { QueuedEmail } from '../../infrastructure/scheduling/auto-analysis-queue.js';
 import { resolvePanelVisibility } from './panel-state.js';
+import {
+  filterHistoryRows,
+  latestEntry,
+  pickHeadEntry,
+  toHistoryTableRow,
+  type HistoryHeader,
+  type HistoryTableRow,
+} from './history-table.js';
 import type { AutoAnalysisSession } from '../../infrastructure/scheduling/auto-analysis-session.js';
 import {
   listAccountsWithFolders,
@@ -47,6 +55,8 @@ const emptyState = $('emptyState');
 const errorState = $('errorState');
 const errorMessage = $('errorMessage');
 const historyList = $('historyList') as HTMLDivElement;
+const historySearch = $('historySearch') as HTMLInputElement;
+const historyTableBody = $('historyTableBody') as HTMLTableSectionElement;
 const entryCount = $('entryCount');
 const clearBtn = $('clearBtn') as HTMLButtonElement;
 const refreshBtn = $('refreshBtn') as HTMLButtonElement;
@@ -250,13 +260,6 @@ function showQueueError(msg: string): void {
 
 // ── Grouping ────────────────────────────────────────────────
 
-/** A shared shape both history entry types have, used for header display. */
-interface EntryHeader {
-  timestamp: string;
-  emailSubject: string;
-  emailFrom: string;
-}
-
 /** One email's combined organizational + security history. */
 interface HistoryGroup {
   key: string;
@@ -310,15 +313,6 @@ function groupHistoryEntries(
   );
 }
 
-/**
- * Picks the most recent entry across both types for header display
- * (subject/sender/time), since either type may have run more recently.
- */
-function pickHeadEntry(group: HistoryGroup): EntryHeader {
-  const candidates: EntryHeader[] = [...group.orgEntries, ...group.securityEntries];
-  return candidates.reduce((latest, e) => (e.timestamp > latest.timestamp ? e : latest));
-}
-
 // ── Formatting helpers ──────────────────────────────────────
 
 function formatTime(iso: string): string {
@@ -329,174 +323,205 @@ function formatTime(iso: string): string {
   });
 }
 
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return text.slice(0, max - 1) + '…';
-}
-
-function priorityBadge(p: string): string {
-  return '<span class="badge badge--priority-' + p + '">' + p + '</span>';
-}
-
-function riskBadge(classification: string): string {
-  return '<span class="badge badge--risk-' + classification + '">' + classification + '</span>';
-}
-
-function successBadge(ok: boolean): string {
-  return ok
-    ? '<span class="badge badge--success">✓</span>'
-    : '<span class="badge badge--fail">✗</span>';
-}
-
 function escapeHtml(text: string): string {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
 }
 
-// ── Render ──────────────────────────────────────────────────
-
-function renderGroup(group: HistoryGroup): HTMLElement {
-  const div = document.createElement('div');
-  div.className = 'entry';
-  div.dataset.key = group.key;
-
-  const latestOrg = group.orgEntries[group.orgEntries.length - 1] as HistoryEntry | undefined;
-  const latestSecurity = group.securityEntries[group.securityEntries.length - 1] as
-    | SecurityHistoryEntry
-    | undefined;
-  const headEntry = pickHeadEntry(group);
-
-  const time = formatTime(headEntry.timestamp);
-  const subject = headEntry.emailSubject || '(sem assunto)';
-  const sender = truncate(headEntry.emailFrom || '(remetente desconhecido)', 40);
-
-  const badges: string[] = [];
-  if (latestOrg) {
-    badges.push(successBadge(latestOrg.success));
-    if (latestOrg.success && latestOrg.priority) badges.push(priorityBadge(latestOrg.priority));
-  }
-  if (latestSecurity) {
-    badges.push(successBadge(latestSecurity.success));
-    if (latestSecurity.success && latestSecurity.classification) {
-      badges.push(riskBadge(latestSecurity.classification));
-    }
-  }
-
-  div.innerHTML =
-    '<div class="entry__summary">' +
-    '  <div class="entry__subject">' + escapeHtml(subject) + '</div>' +
-    '  <div class="entry__meta">' +
-    '    <span>' + time + '</span>' +
-    '    <span>' + escapeHtml(sender) + '</span>' +
-    '  </div>' +
-    '  <div class="entry__badge">' + badges.join('') + '</div>' +
-    '</div>' +
-    '<div class="entry__details">' +
-    (latestOrg
-      ? '<div class="detail__block-label">Classificação organizacional</div>' + renderDetails(latestOrg)
-      : '') +
-    (latestSecurity
-      ? '<div class="detail__block-label">Análise de segurança</div>' + renderSecurityDetails(latestSecurity)
-      : '') +
-    renderRunHistory(group) +
-    '</div>';
-
-  const summary = div.querySelector('.entry__summary') as HTMLElement;
-  summary.addEventListener('click', function () {
-    div.classList.toggle('entry--open');
-  });
-
-  (div.querySelector('.entry__details') as HTMLElement).appendChild(
-    renderGroupActions(group, headEntry)
-  );
-
-  return div;
+/** Creates an element and sets its text with textContent (never innerHTML). */
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
-function renderDetails(entry: HistoryEntry): string {
-  if (!entry.success) {
-    return (
-      '<div class="detail__row">' +
-      '  <span class="detail__label">Erro</span>' +
-      '  <span class="detail__value" style="color:var(--danger)">' + escapeHtml(entry.error ?? 'Falha desconhecida') + '</span>' +
-      '</div>'
-    );
-  }
-
-  const cats = (entry.categories ?? [])
-    .map(function (c: string) { return '<span class="badge badge--category">' + escapeHtml(c) + '</span>'; })
-    .join('');
-
-  const action = entry.suggestedAction ?? '—';
-  const risk = entry.risk ?? '—';
-  const summary = entry.summary ?? '';
-
-  var ret = '';
-  ret += '<div class="detail__row"><span class="detail__label">Assunto</span><span class="detail__value">' + escapeHtml(entry.emailSubject || '(sem assunto)') + '</span></div>';
-  ret += '<div class="detail__row"><span class="detail__label">Remetente</span><span class="detail__value">' + escapeHtml(entry.emailFrom || '—') + '</span></div>';
-  ret += '<div class="detail__row"><span class="detail__label">Modelo</span><span class="detail__value">' + escapeHtml(entry.model) + '</span></div>';
-  if (summary) {
-    ret += '<div class="detail__row"><span class="detail__label">Resumo</span><span class="detail__value">' + escapeHtml(summary) + '</span></div>';
-  }
-  ret += '<div class="detail__row"><span class="detail__label">Categorias</span><div class="detail__categories">' + (cats || '<span style="color:var(--text-muted)">—</span>') + '</div></div>';
-  if (entry.priority) {
-    ret += '<div class="detail__row"><span class="detail__label">Prioridade</span><span class="detail__value">' + priorityBadge(entry.priority) + '</span></div>';
-  }
-  ret += '<div class="detail__row"><span class="detail__label">Ação sugerida</span><span class="detail__value">' + escapeHtml(action) + '</span></div>';
-  ret += '<div class="detail__row"><span class="detail__label">Risco</span><span class="detail__value">' + escapeHtml(risk) + '</span></div>';
-  return ret;
+function badge(text: string, className: string): HTMLSpanElement {
+  return el('span', 'badge ' + className, text);
 }
 
-function renderSecurityDetails(entry: SecurityHistoryEntry): string {
+function priorityBadge(priority: string): HTMLSpanElement {
+  return badge(priority, 'badge--priority-' + priority);
+}
+
+function riskBadge(classification: string): HTMLSpanElement {
+  return badge(classification, 'badge--risk-' + classification);
+}
+
+function detailRow(label: string, value: string | Node, valueClass = ''): HTMLDivElement {
+  const row = el('div', 'detail__row');
+  row.appendChild(el('span', 'detail__label', label));
+  const valueEl = el('div', ('detail__value ' + valueClass).trim());
+  if (typeof value === 'string') {
+    valueEl.textContent = value;
+  } else {
+    valueEl.appendChild(value);
+  }
+  row.appendChild(valueEl);
+  return row;
+}
+
+/** Number of columns in the history table (date, subject, sender, classification, reason). */
+const COLUMN_COUNT = 5;
+
+interface RenderedRow {
+  row: HistoryTableRow;
+  summary: HTMLTableRowElement;
+  details: HTMLTableRowElement;
+}
+
+let renderedRows: RenderedRow[] = [];
+
+const noMatchCell = el('td', undefined, 'Nenhum resultado para a busca.');
+noMatchCell.colSpan = COLUMN_COUNT;
+const noMatchRow = el('tr', 'history-table__empty');
+noMatchRow.hidden = true;
+noMatchRow.appendChild(noMatchCell);
+
+function tableCell(text: string, className?: string): HTMLTableCellElement {
+  const cell = el('td', className, text);
+  cell.title = text;
+  return cell;
+}
+
+function appendOrgDetails(container: HTMLElement, entry: HistoryEntry): void {
   if (!entry.success) {
-    return (
-      '<div class="detail__row">' +
-      '  <span class="detail__label">Erro (segurança)</span>' +
-      '  <span class="detail__value" style="color:var(--danger)">' + escapeHtml(entry.error ?? 'Falha desconhecida') + '</span>' +
-      '</div>'
-    );
+    container.appendChild(detailRow('Erro', entry.error ?? 'Falha desconhecida', 'detail__value--error'));
+    return;
   }
 
-  const reasons = (entry.reasons ?? [])
-    .map(function (r: string) { return '<li>' + escapeHtml(r) + '</li>'; })
-    .join('');
+  const categories = el('div', 'detail__categories');
+  for (const category of entry.categories ?? []) {
+    categories.appendChild(badge(category, 'badge--category'));
+  }
 
-  var ret = '';
-  ret += '<div class="detail__row"><span class="detail__label">Classificação</span><span class="detail__value">' + (entry.classification ? riskBadge(entry.classification) : '—') + '</span></div>';
-  ret += '<div class="detail__row"><span class="detail__label">Score de risco</span><span class="detail__value">' + (entry.riskScore ?? '—') + '/100</span></div>';
-  ret += '<div class="detail__row"><span class="detail__label">Confiança</span><span class="detail__value">' + escapeHtml(entry.confidence ?? '—') + '</span></div>';
+  container.appendChild(detailRow('Assunto', entry.emailSubject || '(sem assunto)'));
+  container.appendChild(detailRow('Remetente', entry.emailFrom || '—'));
+  container.appendChild(detailRow('Modelo', entry.model));
   if (entry.summary) {
-    ret += '<div class="detail__row"><span class="detail__label">Resumo</span><span class="detail__value">' + escapeHtml(entry.summary) + '</span></div>';
+    container.appendChild(detailRow('Resumo', entry.summary));
   }
-  if (reasons) {
-    ret += '<div class="detail__row"><span class="detail__label">Motivos</span><ul class="detail__value">' + reasons + '</ul></div>';
+  container.appendChild(detailRow('Categorias', categories.childNodes.length > 0 ? categories : '—'));
+  if (entry.priority) {
+    container.appendChild(detailRow('Prioridade', priorityBadge(entry.priority)));
   }
-  return ret;
+  container.appendChild(detailRow('Ação sugerida', entry.suggestedAction ?? '—'));
+  container.appendChild(detailRow('Risco', entry.risk ?? '—'));
 }
 
-function renderRunHistory(group: HistoryGroup): string {
+function appendSecurityDetails(container: HTMLElement, entry: SecurityHistoryEntry): void {
+  if (!entry.success) {
+    container.appendChild(
+      detailRow('Erro (segurança)', entry.error ?? 'Falha desconhecida', 'detail__value--error')
+    );
+    return;
+  }
+
+  container.appendChild(
+    detailRow('Classificação', entry.classification ? riskBadge(entry.classification) : '—')
+  );
+  container.appendChild(detailRow('Score de risco', (entry.riskScore ?? '—') + '/100'));
+  container.appendChild(detailRow('Confiança', entry.confidence ?? '—'));
+  if (entry.summary) {
+    container.appendChild(detailRow('Resumo', entry.summary));
+  }
+  const reasons = entry.reasons ?? [];
+  if (reasons.length > 0) {
+    const list = el('ul', 'detail__list');
+    for (const reason of reasons) {
+      list.appendChild(el('li', undefined, reason));
+    }
+    container.appendChild(detailRow('Motivos', list));
+  }
+}
+
+function appendRunHistory(container: HTMLElement, group: HistoryGroup): void {
   const total = group.orgEntries.length + group.securityEntries.length;
-  if (total <= 1) return '';
+  if (total <= 1) return;
 
   const runs = [
     ...group.orgEntries.map((e) => ({ timestamp: e.timestamp, label: 'Classificação', success: e.success })),
     ...group.securityEntries.map((e) => ({ timestamp: e.timestamp, label: 'Segurança', success: e.success })),
   ].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-  const rows = runs
-    .map((r) => '<li>' + formatTime(r.timestamp) + ' — ' + r.label + ' ' + (r.success ? '✓' : '✗') + '</li>')
-    .join('');
-
-  return (
-    '<div>' +
-    '  <div class="detail__block-label">Histórico de execuções</div>' +
-    '  <ul class="detail__value">' + rows + '</ul>' +
-    '</div>'
-  );
+  const block = el('div');
+  block.appendChild(el('div', 'detail__block-label', 'Histórico de execuções'));
+  const list = el('ul', 'detail__list');
+  for (const run of runs) {
+    list.appendChild(
+      el('li', undefined, formatTime(run.timestamp) + ' — ' + run.label + ' ' + (run.success ? '✓' : '✗'))
+    );
+  }
+  block.appendChild(list);
+  container.appendChild(block);
 }
 
-function renderGroupActions(group: HistoryGroup, headEntry: EntryHeader): HTMLElement {
+function renderGroupDetails(group: HistoryGroup, headEntry: HistoryHeader): HTMLElement {
+  const details = el('div', 'history-table__details');
+
+  const latestOrg = latestEntry(group.orgEntries);
+  const latestSecurity = latestEntry(group.securityEntries);
+
+  if (latestOrg) {
+    details.appendChild(el('div', 'detail__block-label', 'Classificação organizacional'));
+    appendOrgDetails(details, latestOrg);
+  }
+  if (latestSecurity) {
+    details.appendChild(el('div', 'detail__block-label', 'Análise de segurança'));
+    appendSecurityDetails(details, latestSecurity);
+  }
+  appendRunHistory(details, group);
+  details.appendChild(renderGroupActions(group, headEntry));
+
+  return details;
+}
+
+function renderTableRow(group: HistoryGroup): RenderedRow {
+  const row = toHistoryTableRow(group);
+  const headEntry = pickHeadEntry(group);
+
+  const summary = el('tr', 'history-table__row');
+  summary.tabIndex = 0;
+  summary.dataset.key = group.key;
+  summary.setAttribute('aria-expanded', 'false');
+  summary.append(
+    tableCell(row.timestamp ? formatTime(row.timestamp) : '—'),
+    tableCell(row.subject || '(sem assunto)', 'history-table__subject'),
+    tableCell(row.sender || '(remetente desconhecido)'),
+    tableCell(row.classification || '—'),
+    tableCell(row.reason || '—', 'history-table__reason')
+  );
+
+  const detailsCell = el('td');
+  detailsCell.colSpan = COLUMN_COUNT;
+  detailsCell.appendChild(renderGroupDetails(group, headEntry));
+  const details = el('tr', 'history-table__detail');
+  details.hidden = true;
+  details.appendChild(detailsCell);
+
+  const toggle = (): void => {
+    const expanded = summary.getAttribute('aria-expanded') !== 'true';
+    summary.setAttribute('aria-expanded', String(expanded));
+    summary.classList.toggle('history-table__row--open', expanded);
+    details.hidden = !expanded;
+  };
+  summary.addEventListener('click', toggle);
+  summary.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggle();
+    }
+  });
+
+  return { row, summary, details };
+}
+
+function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'entry__actions';
 
@@ -550,9 +575,45 @@ function renderGroupActions(group: HistoryGroup, headEntry: EntryHeader): HTMLEl
   return wrap;
 }
 
-function updateCount(): void {
-  const items = historyList.querySelectorAll('.entry').length;
-  entryCount.textContent = items > 0 ? items + ' e-mail(s)' : '';
+function clearTable(): void {
+  renderedRows = [];
+  historyTableBody.replaceChildren();
+}
+
+function renderTable(groups: HistoryGroup[]): void {
+  renderedRows = groups.map(renderTableRow);
+  historyTableBody.replaceChildren(
+    ...renderedRows.flatMap((item) => [item.summary, item.details]),
+    noMatchRow
+  );
+}
+
+/**
+ * Shows only the rows matching the search query, and keeps expanded rows
+ * expanded when they stay visible.
+ */
+function applyHistoryFilter(): void {
+  const query = historySearch.value;
+  const matches = new Set(filterHistoryRows(renderedRows.map((item) => item.row), query));
+
+  let visible = 0;
+  for (const item of renderedRows) {
+    const show = matches.has(item.row);
+    item.summary.hidden = !show;
+    item.details.hidden = !show || item.summary.getAttribute('aria-expanded') !== 'true';
+    if (show) visible += 1;
+  }
+
+  noMatchRow.hidden = visible > 0;
+  updateCount(visible, renderedRows.length, query.trim() !== '');
+}
+
+function updateCount(visible: number, total: number, filtered: boolean): void {
+  if (total === 0) {
+    entryCount.textContent = '';
+    return;
+  }
+  entryCount.textContent = filtered ? visible + ' de ' + total + ' e-mail(s)' : total + ' e-mail(s)';
 }
 
 function showLoading(): void {
@@ -581,10 +642,8 @@ async function loadHistory(): Promise<void> {
     const [entries, securityEntries] = await Promise.all([readEntries(), readSecurityEntries()]);
     const groups = groupHistoryEntries(entries, securityEntries);
 
-    // Clear rendered entries
-    historyList.innerHTML = '';
-
     if (groups.length === 0) {
+      clearTable();
       loadingState.hidden = true;
       emptyState.hidden = false;
       errorState.hidden = true;
@@ -593,27 +652,24 @@ async function loadHistory(): Promise<void> {
       return;
     }
 
-    const fragment = document.createDocumentFragment();
-    for (const group of groups) {
-      fragment.appendChild(renderGroup(group));
-    }
-    historyList.appendChild(fragment);
+    renderTable(groups);
+    applyHistoryFilter();
 
     loadingState.hidden = true;
     emptyState.hidden = true;
     errorState.hidden = true;
     historyList.hidden = false;
-    updateCount();
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Erro desconhecido';
     showError(msg);
   }
 }
 
+
 // ── Event handlers ──────────────────────────────────────────
 
 clearBtn.addEventListener('click', async function () {
-  historyList.innerHTML = '';
+  clearTable();
   showLoading();
   await clearAll();
   await clearAllSecurity();
@@ -622,6 +678,7 @@ clearBtn.addEventListener('click', async function () {
 
 refreshBtn.addEventListener('click', loadHistory);
 retryBtn.addEventListener('click', loadHistory);
+historySearch.addEventListener('input', applyHistoryFilter);
 
 // ── Tab system ──────────────────────────────────────────────
 

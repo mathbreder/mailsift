@@ -63,7 +63,22 @@
 
       <!-- History list -->
       <div id="historyList" class="history" hidden>
-        <!-- Entries rendered by popup.ts -->
+        <div class="history__toolbar">
+          <input id="historySearch" class="history__search" type="search" placeholder="Buscar por assunto, remetente ou classificação" aria-label="Buscar no histórico" />
+        </div>
+        <table class="history-table">
+          <caption class="visually-hidden">Histórico de classificações: data, assunto, remetente, classificação e motivo. Clique em uma linha para ver os detalhes.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Assunto</th>
+              <th scope="col">Remetente</th>
+              <th scope="col">Classificação</th>
+              <th scope="col">Motivo</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
       </div>
     </div>
 

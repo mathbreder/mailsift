@@ -1,0 +1,165 @@
+/**
+ * Pure model for the compact history table in the popup.
+ *
+ * Maps one email's grouped history (organizational + security entries) to a
+ * single table row and filters rows by a free-text query. No DOM access and
+ * no Thunderbird API, so the logic runs under Node in the test suite.
+ *
+ * Record fields are plain data: callers render them with textContent only.
+ */
+
+import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
+import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+
+/** Longest reason kept in a table row. The details pane shows the full text. */
+export const MAX_REASON_LENGTH = 120;
+
+/** One email's history as the popup groups it (see popup.ts groupHistoryEntries). */
+export interface HistoryTableGroup {
+  key: string;
+  orgEntries: readonly HistoryEntry[];
+  securityEntries: readonly SecurityHistoryEntry[];
+}
+
+/** One line of the history table. */
+export interface HistoryTableRow {
+  key: string;
+  timestamp: string;
+  subject: string;
+  sender: string;
+  classification: string;
+  reason: string;
+}
+
+/** The most recent entry's header fields, across both history types. */
+export interface HistoryHeader {
+  timestamp: string;
+  emailSubject: string;
+  emailFrom: string;
+}
+
+interface Timestamped {
+  timestamp?: unknown;
+}
+
+function asText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function listOf<T>(value: readonly T[] | undefined): readonly T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function singleLine(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+function truncateText(text: string, max: number): string {
+  return text.length <= max ? text : text.slice(0, max - 1) + '…';
+}
+
+/**
+ * Returns the entry with the greatest ISO timestamp, or undefined when the
+ * list is empty. Entries without a usable timestamp compare as empty strings.
+ */
+export function latestEntry<T extends Timestamped>(entries: readonly T[]): T | undefined {
+  let latest: T | undefined;
+  for (const entry of entries) {
+    if (!entry) continue;
+    if (latest === undefined || asText(entry.timestamp) > asText(latest.timestamp)) {
+      latest = entry;
+    }
+  }
+  return latest;
+}
+
+/**
+ * Picks the most recent entry across both history types for header display
+ * (time, subject, sender), since either type may have run more recently.
+ */
+export function pickHeadEntry(group: HistoryTableGroup): HistoryHeader {
+  const head = latestEntry<HistoryEntry | SecurityHistoryEntry>([
+    ...listOf(group.orgEntries),
+    ...listOf(group.securityEntries),
+  ]);
+  return {
+    timestamp: asText(head?.timestamp),
+    emailSubject: asText(head?.emailSubject),
+    emailFrom: asText(head?.emailFrom),
+  };
+}
+
+function classificationOf(
+  latestOrg: HistoryEntry | undefined,
+  latestSecurity: SecurityHistoryEntry | undefined
+): string {
+  if (latestSecurity?.success && latestSecurity.classification) {
+    return singleLine(asText(latestSecurity.classification));
+  }
+  if (latestOrg?.success) {
+    const categories = listOf(latestOrg.categories)
+      .map(asText)
+      .filter((category) => category !== '');
+    if (categories.length > 0) return categories.join(', ');
+  }
+  return '';
+}
+
+function reasonOf(
+  latestOrg: HistoryEntry | undefined,
+  latestSecurity: SecurityHistoryEntry | undefined
+): string {
+  if (latestSecurity) {
+    if (!latestSecurity.success) return asText(latestSecurity.error);
+    const reasons = listOf(latestSecurity.reasons)
+      .map(asText)
+      .filter((reason) => reason !== '');
+    return reasons.length > 0 ? reasons[0] : asText(latestSecurity.summary);
+  }
+  if (latestOrg) {
+    if (!latestOrg.success) return asText(latestOrg.error);
+    return asText(latestOrg.summary);
+  }
+  return '';
+}
+
+/**
+ * Maps one email's grouped history to a table row. Missing or non-string
+ * fields become empty strings; the row never throws on a malformed group.
+ */
+export function toHistoryTableRow(group: HistoryTableGroup): HistoryTableRow {
+  const latestOrg = latestEntry(listOf(group.orgEntries));
+  const latestSecurity = latestEntry(listOf(group.securityEntries));
+  const head = pickHeadEntry(group);
+
+  return {
+    key: asText(group.key),
+    timestamp: head.timestamp,
+    subject: singleLine(head.emailSubject),
+    sender: singleLine(head.emailFrom),
+    classification: classificationOf(latestOrg, latestSecurity),
+    reason: truncateText(singleLine(reasonOf(latestOrg, latestSecurity)), MAX_REASON_LENGTH),
+  };
+}
+
+/**
+ * Keeps the rows whose subject, sender or classification contains the query
+ * as a case-insensitive substring. The query is literal text (no regex). An
+ * empty or whitespace-only query returns every row. Rows that are missing
+ * fields are compared as empty strings and never throw.
+ */
+export function filterHistoryRows<T extends Partial<HistoryTableRow>>(
+  rows: readonly T[],
+  query: string
+): T[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return [...rows];
+  return rows.filter((row) => rowMatches(row, needle));
+}
+
+function rowMatches(row: Partial<HistoryTableRow> | null | undefined, needle: string): boolean {
+  if (!row) return false;
+  return [row.subject, row.sender, row.classification].some((field) =>
+    asText(field).toLowerCase().includes(needle)
+  );
+}
