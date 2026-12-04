@@ -24,6 +24,8 @@ import {
   type HistoryHeader,
   type HistoryTableRow,
 } from './history-table.js';
+import { senderProfileRepo } from '../../infrastructure/memory/sender-profile-repository.js';
+import type { TrustFlagIndex } from '../../domain/sender-profile.js';
 import type { AutoAnalysisSession } from '../../infrastructure/scheduling/auto-analysis-session.js';
 import {
   listAccountsWithFolders,
@@ -481,8 +483,16 @@ function renderGroupDetails(group: HistoryGroup, headEntry: HistoryHeader): HTML
   return details;
 }
 
-function renderTableRow(group: HistoryGroup): RenderedRow {
-  const row = toHistoryTableRow(group);
+function classificationCell(row: HistoryTableRow): HTMLTableCellElement {
+  const cell = tableCell(row.classification || '—');
+  if (row.addressTrustLabel) {
+    cell.appendChild(el('span', 'badge badge--address', row.addressTrustLabel));
+  }
+  return cell;
+}
+
+function renderTableRow(group: HistoryGroup, byAddress: TrustFlagIndex): RenderedRow {
+  const row = toHistoryTableRow(group, byAddress);
   const headEntry = pickHeadEntry(group);
 
   const summary = el('tr', 'history-table__row');
@@ -493,7 +503,7 @@ function renderTableRow(group: HistoryGroup): RenderedRow {
     tableCell(row.timestamp ? formatTime(row.timestamp) : '—'),
     tableCell(row.subject || '(sem assunto)', 'history-table__subject'),
     tableCell(row.sender || '(remetente desconhecido)'),
-    tableCell(row.classification || '—'),
+    classificationCell(row),
     tableCell(row.reason || '—', 'history-table__reason')
   );
 
@@ -580,8 +590,8 @@ function clearTable(): void {
   historyTableBody.replaceChildren();
 }
 
-function renderTable(groups: HistoryGroup[]): void {
-  renderedRows = groups.map(renderTableRow);
+function renderTable(groups: HistoryGroup[], byAddress: TrustFlagIndex): void {
+  renderedRows = groups.map((group) => renderTableRow(group, byAddress));
   historyTableBody.replaceChildren(
     ...renderedRows.flatMap((item) => [item.summary, item.details]),
     noMatchRow
@@ -639,7 +649,11 @@ async function loadHistory(): Promise<void> {
   showLoading();
 
   try {
-    const [entries, securityEntries] = await Promise.all([readEntries(), readSecurityEntries()]);
+    const [entries, securityEntries, trustIndexes] = await Promise.all([
+      readEntries(),
+      readSecurityEntries(),
+      senderProfileRepo.getTrustIndexes(),
+    ]);
     const groups = groupHistoryEntries(entries, securityEntries);
 
     if (groups.length === 0) {
@@ -652,7 +666,7 @@ async function loadHistory(): Promise<void> {
       return;
     }
 
-    renderTable(groups);
+    renderTable(groups, trustIndexes.byAddress);
     applyHistoryFilter();
 
     loadingState.hidden = true;

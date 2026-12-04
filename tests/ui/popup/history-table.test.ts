@@ -239,3 +239,70 @@ describe('latestEntry', () => {
     expect(latestEntry(entries)?.id).toBe('c');
   });
 });
+
+describe('toHistoryTableRow address trust label', () => {
+  const group = {
+    key: 'm:7',
+    orgEntries: [orgEntry()],
+    securityEntries: [securityEntry()],
+  };
+
+  it('labels a sender whose address is trusted', () => {
+    const result = toHistoryTableRow(group, {
+      'alerta@bank.test': { userMarkedTrusted: true, userMarkedBlocked: false },
+    });
+
+    expect(result.addressTrustLabel).toBe('Endereço: confiável');
+  });
+
+  it('labels a sender whose address is blocked', () => {
+    const result = toHistoryTableRow(group, {
+      'alerta@bank.test': { userMarkedTrusted: false, userMarkedBlocked: true },
+    });
+
+    expect(result.addressTrustLabel).toBe('Endereço: bloqueado');
+  });
+
+  it('matches the address case-insensitively and ignores the display name', () => {
+    const result = toHistoryTableRow(
+      { ...group, orgEntries: [], securityEntries: [securityEntry({ emailFrom: 'Alerta <ALERTA@bank.test>' })] },
+      { 'alerta@bank.test': { userMarkedTrusted: true, userMarkedBlocked: false } }
+    );
+
+    expect(result.addressTrustLabel).toBe('Endereço: confiável');
+  });
+
+  it('omits the label when the address has no mark', () => {
+    const result = toHistoryTableRow(group, {
+      'other@bank.test': { userMarkedTrusted: true, userMarkedBlocked: false },
+    });
+
+    expect(result).not.toHaveProperty('addressTrustLabel');
+  });
+
+  it('omits the label for a domain-level mark alone', () => {
+    const result = toHistoryTableRow(group, {
+      'bank.test': { userMarkedTrusted: false, userMarkedBlocked: true },
+    });
+
+    expect(result).not.toHaveProperty('addressTrustLabel');
+  });
+
+  it('omits the label when no trust index is given, and keeps the rest of the row unchanged', () => {
+    expect(toHistoryTableRow(group)).toEqual(toHistoryTableRow(group, {}));
+    expect(toHistoryTableRow(group)).not.toHaveProperty('addressTrustLabel');
+  });
+
+  it('does not throw for a malformed sender', () => {
+    const malformed = {
+      key: 'bad',
+      orgEntries: [],
+      securityEntries: [securityEntry({ emailFrom: '(unknown sender)' })],
+    };
+
+    expect(() => toHistoryTableRow(malformed, { '': { userMarkedTrusted: true } })).not.toThrow();
+    expect(toHistoryTableRow(malformed, { '(unknown sender)': { userMarkedBlocked: true } })).not.toHaveProperty(
+      'addressTrustLabel'
+    );
+  });
+});

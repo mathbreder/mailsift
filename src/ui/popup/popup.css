@@ -276,6 +276,7 @@ body::-webkit-scrollbar-thumb {
 .badge--priority-low { background: rgba(148, 155, 180, 0.2); color: var(--text-secondary); }
 .badge--success { background: rgba(166, 227, 161, 0.15); color: var(--success); }
 .badge--fail { background: rgba(243, 139, 168, 0.15); color: var(--danger); }
+.badge--address { margin-left: 4px; background: rgba(137, 180, 250, 0.15); color: var(--text-secondary); }
 
 .badge--category {
   background: rgba(137, 180, 250, 0.15);

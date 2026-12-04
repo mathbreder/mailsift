@@ -138,6 +138,23 @@ async function setAddressFlag(
   }
 }
 
+async function clearAddressFlag(address: string): Promise<void> {
+  const key = normalizeTrustAddress(address);
+  if (!key) {
+    logger.warn('Ignored address trust clear: malformed address.');
+    return;
+  }
+
+  try {
+    const flagsByAddress = await readAddressTrust();
+    if (!Object.hasOwn(flagsByAddress, key)) return;
+    delete flagsByAddress[key];
+    await writeAddressTrust(flagsByAddress);
+  } catch (error) {
+    logger.error('Failed to clear address trust flag:', error);
+  }
+}
+
 /**
  * Repository for per-sender behavioral profiles.
  * All methods are resilient to missing or corrupt storage and never
@@ -211,6 +228,11 @@ export const senderProfileRepo = {
   /** Marks a single address as blocked, clearing any prior trusted mark on that address. */
   async markAddressBlocked(address: string): Promise<void> {
     await setAddressFlag(address, { userMarkedTrusted: false, userMarkedBlocked: true });
+  },
+
+  /** Removes every mark on a single address (trusted and blocked), deleting its entry. Does not touch domain marks. */
+  async clearAddressTrust(address: string): Promise<void> {
+    await clearAddressFlag(address);
   },
 
   /**
