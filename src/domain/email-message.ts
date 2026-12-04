@@ -58,6 +58,18 @@ export interface EmailMessage {
    */
   readonly links: readonly { text: string; href: string }[];
 
+  /** Form submission targets found in inertly parsed HTML. Never submitted. */
+  readonly formActions?: readonly string[];
+
+  /** Whether inert HTML contains one or more password input fields. */
+  readonly hasPasswordField?: boolean;
+
+  /** Number of password input fields found in inertly parsed HTML. */
+  readonly passwordFieldCount?: number;
+
+  /** Bounded HTTP(S) URLs extracted from the plain-text body. Never followed. */
+  readonly plainTextUrls?: readonly string[];
+
   /**
    * Raw `Authentication-Results` header values, as received. Only the
    * security analysis reads them, and only from trusted servers.

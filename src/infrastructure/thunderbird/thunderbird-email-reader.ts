@@ -12,8 +12,14 @@ import {
   ATTACHMENT_NAME_LIMIT,
 } from '../../domain/email-message.js';
 import { extractMimeEntries, isAttachmentPart } from '../../domain/mime/mime-entries.js';
+import { extractPlainTextUrls } from '../../domain/urls/plain-text-urls.js';
 import { logger } from '../../shared/logger.js';
-import { extractAnchors, htmlToVisibleText } from '../html/inert-html.js';
+import {
+  detectPasswordFields,
+  extractAnchors,
+  extractFormActions,
+  htmlToVisibleText,
+} from '../html/inert-html.js';
 
 /**
  * Email reader via the Thunderbird API.
@@ -76,6 +82,7 @@ export class ThunderbirdEmailReader {
       logger.info(`Extracted body length=${textBody.length}`);
 
       const truncatedBody = truncateBody(textBody);
+      const securityBodyText = truncateSecurityBody(textBody);
 
       if (!truncatedBody || truncatedBody.trim().length === 0) {
         return fail(new EmptyMessageError());
@@ -91,6 +98,11 @@ export class ThunderbirdEmailReader {
       // strings are kept.
       const html = this.findBodyByType(full, 'text/html');
       const links = html ? extractAnchors(html).anchors : [];
+      const formActions = html ? extractFormActions(html).actions : [];
+      const passwordFields = html
+        ? detectPasswordFields(html)
+        : { hasPasswordField: false, count: 0, truncated: false };
+      const plainTextUrls = extractPlainTextUrls(securityBodyText).urls;
 
       const replyTo = full.headers?.['reply-to']?.[0];
 
@@ -104,9 +116,13 @@ export class ThunderbirdEmailReader {
         recipients: header.recipients || [],
         date: header.date || new Date(),
         textBody: truncatedBody,
-        securityBodyText: truncateSecurityBody(textBody),
+        securityBodyText,
         attachmentNames,
         links,
+        formActions,
+        hasPasswordField: passwordFields.hasPasswordField,
+        passwordFieldCount: passwordFields.count,
+        plainTextUrls,
         authenticationResults: full.headers?.['authentication-results'] ?? [],
         replyTo,
       });
