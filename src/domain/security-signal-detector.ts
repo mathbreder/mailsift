@@ -53,7 +53,7 @@ export function registrableDomain(hostname: string): string {
  * hardcoded list for v1 — extensible later by the user's own
  * trusted-domain list (sub-projeto 3).
  */
-const KNOWN_BRANDS: ReadonlyArray<{ keyword: string; realDomains: readonly string[] }> = [
+export const KNOWN_BRANDS: ReadonlyArray<{ keyword: string; realDomains: readonly string[] }> = [
   { keyword: 'paypal', realDomains: ['paypal.com'] },
   { keyword: 'microsoft', realDomains: ['microsoft.com', 'live.com', 'outlook.com'] },
   { keyword: 'google', realDomains: ['google.com', 'gmail.com'] },
@@ -76,12 +76,12 @@ const KNOWN_BRANDS: ReadonlyArray<{ keyword: string; realDomains: readonly strin
 ];
 
 /** Known URL shorteners/redirectors — hiding a link's real destination is itself a mild signal. */
-const KNOWN_SHORTENERS = [
+export const KNOWN_SHORTENERS = [
   'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'ow.ly', 'buff.ly', 'rebrand.ly',
 ];
 
 /** Extensions considered dangerous when they're the final extension of an attachment name. */
-const DANGEROUS_EXTENSIONS = ['.exe', '.scr', '.js', '.vbs', '.bat', '.cmd', '.jar', '.ps1', '.msi'];
+export const DANGEROUS_EXTENSIONS = ['.exe', '.scr', '.js', '.vbs', '.bat', '.cmd', '.jar', '.ps1', '.msi'];
 
 interface ContentPattern {
   regex: RegExp;
@@ -91,7 +91,7 @@ interface ContentPattern {
 }
 
 /** Content patterns — Portuguese + English, same multi-language style as `prompt-injection-detector.ts`. */
-const CONTENT_PATTERNS: ContentPattern[] = [
+export const CONTENT_PATTERNS: ContentPattern[] = [
   {
     regex: /\b(sua\s+conta\s+será\s+bloqueada|account\s+will\s+be\s+(suspended|blocked|locked))\b/i,
     weight: 20,

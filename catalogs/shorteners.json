@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "catalog": "shorteners",
+  "version": "1.0.0",
+  "generatedFrom": "repo-seed",
+  "entries": [
+    {
+      "id": "bit.ly",
+      "domain": "bit.ly",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "tinyurl.com",
+      "domain": "tinyurl.com",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "t.co",
+      "domain": "t.co",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "goo.gl",
+      "domain": "goo.gl",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "is.gd",
+      "domain": "is.gd",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "ow.ly",
+      "domain": "ow.ly",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "buff.ly",
+      "domain": "buff.ly",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "rebrand.ly",
+      "domain": "rebrand.ly",
+      "source": "src/domain/security-signal-detector.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    }
+  ]
+}
