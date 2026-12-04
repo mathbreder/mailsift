@@ -66,6 +66,14 @@ export interface EmailMessage {
 
   /** The `Reply-To` header, if present. */
   readonly replyTo?: string;
+
+  /**
+   * Plain-text body for the deterministic security analysis only. Bounded by
+   * SECURITY_BODY_LIMIT, which is larger than the AI budget, so the analysis
+   * sees more of the message. Never sent to the AI, which uses `textBody`.
+   * Absent on messages built without the security extraction.
+   */
+  readonly securityBodyText?: string;
 }
 
 /** Maximum number of attachment names forwarded to the AI. */
@@ -85,4 +93,19 @@ export const CHARACTER_LIMIT = 6_000;
 export function truncateBody(body: string): string {
   if (body.length <= CHARACTER_LIMIT) return body;
   return body.slice(0, CHARACTER_LIMIT - 3) + '...';
+}
+
+/**
+ * Maximum character count for the body given to the deterministic security
+ * analysis. Separate from CHARACTER_LIMIT, which bounds the AI prompt.
+ */
+export const SECURITY_BODY_LIMIT = 20_000;
+
+/**
+ * Truncates the body for the security analysis to SECURITY_BODY_LIMIT,
+ * preserving the beginning. Does not affect truncateBody or CHARACTER_LIMIT.
+ */
+export function truncateSecurityBody(body: string): string {
+  if (body.length <= SECURITY_BODY_LIMIT) return body;
+  return body.slice(0, SECURITY_BODY_LIMIT - 3) + '...';
 }

@@ -7,9 +7,11 @@ import {
 import {
   EmailMessage,
   truncateBody,
+  truncateSecurityBody,
   MAX_ATTACHMENT_NAMES,
   ATTACHMENT_NAME_LIMIT,
 } from '../../domain/email-message.js';
+import { extractMimeEntries, isAttachmentPart } from '../../domain/mime/mime-entries.js';
 import { logger } from '../../shared/logger.js';
 
 /**
@@ -101,6 +103,7 @@ export class ThunderbirdEmailReader {
         recipients: header.recipients || [],
         date: header.date || new Date(),
         textBody: truncatedBody,
+        securityBodyText: truncateSecurityBody(textBody),
         attachmentNames,
         links,
         authenticationResults: full.headers?.['authentication-results'] ?? [],
@@ -165,24 +168,16 @@ export class ThunderbirdEmailReader {
   }
 
   /**
-   * Collects attachment file names recursively.
+   * Collects attachment file names from the MIME tree.
    *
-   * SECURITY: only reads `part.name` (the file name metadata) — never
-   * `part.body`. Attachment content is never fetched, decoded, or
-   * inspected in any way; it may be malicious.
+   * SECURITY: derived from part headers and file name metadata only — the
+   * domain walker never reads `part.body` of an attachment. Attachment
+   * content is never fetched, decoded, or inspected; it may be malicious.
    */
   private collectAttachmentNames(part: BrowserNS.MessagePart): string[] {
-    const names: string[] = [];
-
-    if (part.name) {
-      names.push(part.name);
-    }
-
-    for (const subPart of part.parts ?? []) {
-      names.push(...this.collectAttachmentNames(subPart));
-    }
-
-    return names;
+    return extractMimeEntries(part).flatMap((entry) =>
+      entry.isAttachment && entry.filename !== undefined ? [entry.filename] : []
+    );
   }
 
   /**
@@ -239,11 +234,17 @@ export class ThunderbirdEmailReader {
    * Depth-first search for the first part whose contentType matches,
    * descending into multipart containers (multipart/alternative,
    * multipart/mixed, message/rfc822, ...) at any nesting level.
+   * Attachment parts and everything beneath them are skipped, so an attached
+   * file is never used as the message body.
    */
   private findBodyByType(
     part: BrowserNS.MessagePart,
     contentType: string
   ): string {
+    if (isAttachmentPart(part)) {
+      return '';
+    }
+
     const ct = part.contentType?.toLowerCase() || '';
 
     if (ct.startsWith(contentType) && part.body) {
