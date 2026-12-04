@@ -9,11 +9,11 @@
 <body>
   <div id="app">
     <!-- Tab navigation -->
-    <nav class="tab-nav">
-      <button id="tabHistory" class="tab-btn tab-btn--active" data-tab="history">Histórico</button>
-      <button id="tabQueue" class="tab-btn" data-tab="queue">Fila</button>
-      <button id="tabSettings" class="tab-btn" data-tab="settings">Configurações</button>
-      <button id="tabLogs" class="tab-btn" data-tab="logs">Logs</button>
+    <nav class="tab-nav" role="tablist" aria-label="Seções">
+      <button id="tabHistory" class="tab-btn tab-btn--active" role="tab" aria-selected="true" aria-controls="historySection" data-tab="history">Histórico</button>
+      <button id="tabQueue" class="tab-btn" role="tab" aria-selected="false" aria-controls="queueSection" data-tab="queue">Fila</button>
+      <button id="tabSettings" class="tab-btn" role="tab" aria-selected="false" aria-controls="settingsSection" data-tab="settings">Configurações</button>
+      <button id="tabLogs" class="tab-btn" role="tab" aria-selected="false" aria-controls="logsSection" data-tab="logs">Logs</button>
     </nav>
 
     <!-- Auto-analysis status bar -->
@@ -26,7 +26,7 @@
     </div>
 
     <!-- History section -->
-    <div id="historySection" class="tab-content tab-content--active">
+    <div id="historySection" class="tab-content tab-content--active" role="tabpanel" aria-labelledby="tabHistory">
       <!-- Header -->
       <header class="header">
         <h1 class="header__title">Histórico de Classificações</h1>
@@ -68,7 +68,7 @@
     </div>
 
     <!-- Queue section -->
-    <div id="queueSection" class="tab-content queue">
+    <div id="queueSection" class="tab-content queue" role="tabpanel" aria-labelledby="tabQueue" hidden>
       <header class="header">
         <h1 class="header__title">Fila de Análise Automática</h1>
         <div class="header__actions">
@@ -111,7 +111,7 @@
     </div>
 
     <!-- Settings section -->
-    <div id="logsSection" class="tab-content logs">
+    <div id="logsSection" class="tab-content logs" role="tabpanel" aria-labelledby="tabLogs" hidden>
       <div class="logs__toolbar">
         <input id="logsFilter" class="logs__filter" type="search" placeholder="Filtrar (ex.: ERROR, discovery)" />
         <button id="logsRefreshBtn" class="btn btn--small">Atualizar</button>
@@ -122,7 +122,7 @@
       <pre id="logsOutput" class="logs__output"></pre>
     </div>
 
-    <div id="settingsSection" class="tab-content settings">
+    <div id="settingsSection" class="tab-content settings" role="tabpanel" aria-labelledby="tabSettings" hidden>
       <div class="field">
         <label class="field__label" for="settingsProvider">Provedor</label>
         <select id="settingsProvider" class="field__select">
