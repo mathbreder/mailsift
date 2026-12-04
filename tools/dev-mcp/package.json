@@ -1,0 +1,15 @@
+{
+  "name": "mailsift-dev-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Development MCP server for Mailsift. Exposes only metadata: logs with e-mail content filtered out, git status, build info and typecheck.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.6.7"
+  }
+}
