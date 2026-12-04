@@ -12,6 +12,10 @@ import {
   summarizeFindings,
   ThreatIntelFinding,
 } from '../domain/threat-intel.js';
+import {
+  authorizeExternalChannel,
+  type ExternalChannelRequest,
+} from './external-channel-boundary.js';
 
 /** A deduplicated domain or URL queued for lookup. */
 interface ThreatIntelTarget {
@@ -43,8 +47,14 @@ export class CheckThreatIntelUseCase {
     this.urlscanClient = new UrlscanClient();
   }
 
-  async execute(messageId?: number): Promise<void> {
+  async execute(messageId: number | undefined, request: ExternalChannelRequest): Promise<void> {
     try {
+      const authorization = authorizeExternalChannel('threat_intel', request);
+      if (!authorization.success) {
+        await this.notificationService.showError(authorization.error);
+        return;
+      }
+
       const settings = await threatIntelSettingsRepo.get();
       if (!settings.enabled) {
         await this.notificationService.showError(

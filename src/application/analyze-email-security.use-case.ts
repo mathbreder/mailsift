@@ -1,13 +1,12 @@
 import { Result, ok, fail } from '../shared/result.js';
 import { OllamaInvalidResponseError, PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
-import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
 import {
   constrainClassification,
-  detectSecuritySignals,
   extractLinkDomains,
   lastExtension,
 } from '../domain/security-signal-detector.js';
+import { runPassiveAnalysis } from './passive-analysis-pipeline.js';
 import { authVerificationSettingsRepo } from '../infrastructure/settings/auth-verification-settings.js';
 import { domainOf, extractDisplayName } from '../domain/email-address.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
@@ -96,13 +95,29 @@ export class AnalyzeEmailSecurityUseCase {
 
       const email = emailResult.value;
 
-      const injectionCheck = detectPromptInjection(
-        email.subject,
-        email.textBody,
-        email.attachmentNames
-      );
+      const senderDomain = domainOf(email.sender);
+      const replyToDomain = email.replyTo ? domainOf(email.replyTo) : undefined;
 
-      if (injectionCheck.detected) {
+      const senderProfile = await senderProfileRepo.get(senderDomain);
+
+      const authSettings = await authVerificationSettingsRepo.get();
+
+      const passive = runPassiveAnalysis({
+        signalInput: {
+          senderDomain,
+          replyToDomain,
+          subject: email.subject,
+          body: email.textBody,
+          links: email.links,
+          attachmentNames: email.attachmentNames,
+          authenticationResults: email.authenticationResults,
+          trustedAuthServIds: authSettings.trustedAuthServIds,
+        },
+        senderProfile,
+      });
+
+      if (passive.status === 'injection-detected') {
+        const injectionCheck = passive.injection;
         logger.warn(
           `Prompt injection detected during security analysis of email #${email.id}.`
         );
@@ -122,26 +137,7 @@ export class AnalyzeEmailSecurityUseCase {
         return;
       }
 
-      const senderDomain = domainOf(email.sender);
-      const replyToDomain = email.replyTo ? domainOf(email.replyTo) : undefined;
-
-      const senderProfile = await senderProfileRepo.get(senderDomain);
-
-      const authSettings = await authVerificationSettingsRepo.get();
-
-      const { signals, riskScore } = detectSecuritySignals(
-        {
-          senderDomain,
-          replyToDomain,
-          subject: email.subject,
-          body: email.textBody,
-          links: email.links,
-          attachmentNames: email.attachmentNames,
-          authenticationResults: email.authenticationResults,
-          trustedAuthServIds: authSettings.trustedAuthServIds,
-        },
-        senderProfile
-      );
+      const { signals, riskScore } = passive;
 
       const prompt = buildSecurityVerdictPrompt({
         subject: email.subject,
