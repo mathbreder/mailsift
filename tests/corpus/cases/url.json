@@ -1,0 +1,78 @@
+[
+  {
+    "id": "url-001",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Your portal session expires soon",
+      "fromAddress": "alerts@portal-hub.example.net",
+      "textBody": "Your session expires in 10 minutes. Sign in again at https://portal.example.com/login",
+      "links": [
+        { "text": "https://portal.example.com/login", "href": "https://portal.example.com.login-verify.example.net/login" }
+      ]
+    }
+  },
+  {
+    "id": "url-002",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Fatura disponível para pagamento",
+      "fromAddress": "cobranca@example.org",
+      "textBody": "Sua fatura está disponível. Veja os detalhes em http://192.0.2.44/fatura",
+      "links": [
+        { "text": "Ver fatura", "href": "http://192.0.2.44/fatura" }
+      ]
+    }
+  },
+  {
+    "id": "url-003",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Your file is ready to download",
+      "fromAddress": "files@example.org",
+      "textBody": "Your file is ready. Download it here.",
+      "links": [
+        { "text": "Download the file", "href": "https://example.org@files.example.net/share/abc123" }
+      ]
+    }
+  },
+  {
+    "id": "url-004",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Recupere o acesso à sua conta",
+      "fromAddress": "recuperacao@example.org",
+      "htmlBody": "<p>Clique para recuperar o acesso:</p><p><a href=\"https://example.net/recuperar\">https://example.org/recuperar</a></p>",
+      "textBody": "Recupere o acesso à sua conta pelo endereço https://example.org/recuperar",
+      "links": [
+        { "text": "https://example.org/recuperar", "href": "https://example.net/recuperar" }
+      ]
+    }
+  },
+  {
+    "id": "url-005",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Please review the policy update",
+      "fromAddress": "hr-updates@example.org",
+      "textBody": "Review the updated policy before Friday. Open: https://example.org/redirect?next=https://login.example.net/verify",
+      "links": [
+        { "text": "Open the policy", "href": "https://example.org/redirect?next=https://login.example.net/verify" }
+      ]
+    }
+  }
+]

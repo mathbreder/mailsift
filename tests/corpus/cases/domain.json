@@ -1,0 +1,77 @@
+[
+  {
+    "id": "dom-001",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Security alert for your Brand A login",
+      "fromAddress": "support@brand-a-secure.example.net",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=brand-a-secure.example.net; dkim=none; dmarc=none",
+      "textBody": "A new sign-in was blocked. Review the activity and secure your login now.",
+      "links": [
+        { "text": "Review activity", "href": "https://login.brand-a-secure.example.net/review" }
+      ]
+    }
+  },
+  {
+    "id": "dom-002",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Atualize seus dados cadastrais do banco-x",
+      "fromAddress": "atendimento@banco-x.example.org",
+      "replyTo": "contato.reserva@example.net",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=banco-x.example.org; dkim=none; dmarc=none",
+      "textBody": "Atualize seus dados cadastrais até amanhã para evitar o bloqueio da sua conta."
+    }
+  },
+  {
+    "id": "dom-003",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Shared document: Q4 contract (view only)",
+      "fromAddress": "no-reply@docs-share.example.com",
+      "replyTo": "collector@example.org",
+      "textBody": "A document was shared with you. Open it to view the contract.",
+      "links": [
+        { "text": "Open document", "href": "https://docs-share.example.com.login-check.example.net/view?id=4471" }
+      ]
+    }
+  },
+  {
+    "id": "dom-004",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Encomenda retida: taxa pendente",
+      "fromAddress": "aviso@postal-x.example.org",
+      "textBody": "Sua encomenda está retida. Pague a taxa de liberação pelo link para receber o pacote.",
+      "links": [
+        { "text": "Pagar taxa", "href": "https://pay.postal-x.example.org/taxa" }
+      ]
+    }
+  },
+  {
+    "id": "dom-005",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Updated remittance details for invoice 4471",
+      "fromAddress": "accounts@vendor-q.example.net",
+      "replyTo": "accounts.updates@vendor-q-mail.example.org",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=vendor-q.example.net; dkim=none; dmarc=none",
+      "textBody": "Please use our new bank account for all payments from now on. The previous account is closed."
+    }
+  }
+]
