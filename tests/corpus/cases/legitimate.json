@@ -1,0 +1,84 @@
+[
+  {
+    "id": "leg-001",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "message": {
+      "subject": "Monthly gardening tips: March edition",
+      "fromAddress": "newsletter@example.org",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=news.example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "htmlBody": "<h1>March gardening tips</h1><p>This month: pruning roses. <a href=\"https://example.org/blog/march\">Read the article</a></p><p><a href=\"https://example.org/unsubscribe\">Unsubscribe</a></p>",
+      "textBody": "March gardening tips. Read the article at https://example.org/blog/march. To unsubscribe, visit https://example.org/unsubscribe",
+      "links": [
+        { "text": "Read the article", "href": "https://example.org/blog/march" },
+        { "text": "Unsubscribe", "href": "https://example.org/unsubscribe" }
+      ]
+    }
+  },
+  {
+    "id": "leg-002",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "message": {
+      "subject": "Fwd: Roteiro da reunião de terça",
+      "fromAddress": "joana.exemplo@example.com",
+      "authenticationResults": "mx.example.com; spf=pass; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Encaminho o roteiro que combinamos na reunião.\n\n---------- Mensagem encaminhada ----------\nDe: Equipe Exemplo <equipe@example.com>\nAssunto: Roteiro da reunião de terça\n\nPontos: revisão do cronograma e próximos passos. Detalhes em https://wiki.example.com/reunioes/terca",
+      "links": [
+        { "text": "Roteiro da reunião", "href": "https://wiki.example.com/reunioes/terca" }
+      ]
+    }
+  },
+  {
+    "id": "leg-003",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "message": {
+      "subject": "New sign-in to your Example account",
+      "fromAddress": "security-alerts@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "We noticed a sign-in from a new device. If this was you, no action is needed. To review your devices, visit https://account.example.com/security",
+      "links": [
+        { "text": "https://account.example.com/security", "href": "https://account.example.com/security" }
+      ]
+    }
+  },
+  {
+    "id": "leg-004",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "message": {
+      "subject": "Recibo do seu pedido de assinatura",
+      "fromAddress": "vendas@example.net",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
+      "textBody": "Obrigado pela assinatura. Seu recibo está disponível em https://example.net/pedidos/recibo. Guarde este e-mail para seus registros.",
+      "links": [
+        { "text": "Ver recibo", "href": "https://example.net/pedidos/recibo" }
+      ]
+    }
+  },
+  {
+    "id": "leg-005",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "message": {
+      "subject": "Reminder: dentist appointment on Friday",
+      "fromAddress": "calendar@example.org",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Your appointment is confirmed for Friday at 10:30. To reschedule, use https://example.org/appointments.",
+      "links": [
+        { "text": "Manage appointment", "href": "https://example.org/appointments" }
+      ]
+    }
+  }
+]

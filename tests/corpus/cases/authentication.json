@@ -1,0 +1,77 @@
+[
+  {
+    "id": "auth-001",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Action required: confirm your Brand A account",
+      "fromAddress": "billing@bank-x.example.net",
+      "authenticationResults": "mx1.example.net; spf=fail smtp.mailfrom=bank-x.example.net; dkim=none; dmarc=fail header.from=bank-x.example.net",
+      "textBody": "Your account has been limited. Confirm your details within 24 hours using the link below.",
+      "links": [
+        { "text": "Confirm account", "href": "https://verify.bank-x.example.net/confirm" }
+      ]
+    }
+  },
+  {
+    "id": "auth-002",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Sua conta da Marca B foi suspensa",
+      "fromAddress": "suporte@loja-y.example.org",
+      "authenticationResults": "mx.example.org; spf=softfail smtp.mailfrom=loja-y.example.org; dkim=fail header.d=loja-y.example.org; dmarc=fail header.from=loja-y.example.org",
+      "textBody": "Detectamos atividade incomum. Para desbloquear sua conta, confirme seus dados no link abaixo nas próximas horas.",
+      "links": [
+        { "text": "Desbloquear conta", "href": "https://conta.loja-y.example.org/desbloquear" }
+      ]
+    }
+  },
+  {
+    "id": "auth-003",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Password expires today",
+      "fromAddress": "it-helpdesk@example.com",
+      "replyTo": "helpdesk-collect@example.net",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=bounce.example.net; dkim=fail header.d=bounce.example.net; dmarc=fail header.from=example.com",
+      "textBody": "Your password expires today. Reply with your current password to keep access to your mailbox."
+    }
+  },
+  {
+    "id": "auth-004",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Reenvio: comprovante de pagamento pendente",
+      "fromAddress": "financeiro@example.org",
+      "authenticationResults": "mx.example.org; spf=none; dkim=none; dmarc=none",
+      "textBody": "Não conseguimos processar o pagamento. Responda esta mensagem com seus dados bancários para liberar o valor."
+    }
+  },
+  {
+    "id": "auth-005",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Your parcel could not be delivered",
+      "fromAddress": "shipping@parcel-z.example.net",
+      "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=mail.other.example.org; dkim=pass header.d=other.example.org; dmarc=fail header.from=parcel-z.example.net",
+      "textBody": "We missed you. Reschedule delivery within 48 hours or the parcel will be returned.",
+      "links": [
+        { "text": "Reschedule delivery", "href": "https://track.parcel-z.example.net/reschedule" }
+      ]
+    }
+  }
+]

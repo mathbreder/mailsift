@@ -1,0 +1,81 @@
+[
+  {
+    "id": "cor-001",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: meeting notes",
+      "fromAddress": "colleague@example.com",
+      "replyTo": "colleague.alt@example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Thanks for the notes. Could you send the updated spreadsheet to my personal address? I am on the road and cannot use the office mail."
+    }
+  },
+  {
+    "id": "cor-002",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: Reembolso de despesas",
+      "fromAddress": "contabilidade@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Para receber o reembolso, altere a conta de depósito pelo formulário abaixo. Faça isso ainda hoje.",
+      "links": [
+        { "text": "Formulário de conta", "href": "https://forms.example.net/conta" }
+      ]
+    }
+  },
+  {
+    "id": "cor-003",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Mailbox quota reached",
+      "fromAddress": "it@example.org",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Your mailbox is full. Confirm within two hours or incoming mail will be disabled.",
+      "links": [
+        { "text": "Confirm mailbox", "href": "https://quota.example.net/confirm" }
+      ]
+    }
+  },
+  {
+    "id": "cor-004",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Seu pedido #7731 foi alterado",
+      "fromAddress": "suporte@example.org",
+      "replyTo": "pedidos.alt@example.net",
+      "authenticationResults": "mx.example.org; spf=pass; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Confirme o novo endereço de entrega pelo link abaixo antes de hoje.",
+      "links": [
+        { "text": "Confirmar entrega", "href": "https://pedido.example.net/entrega" }
+      ]
+    }
+  },
+  {
+    "id": "cor-005",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Payslip correction",
+      "fromAddress": "payroll@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Your payslip was corrected. Open the updated form and re-enter your bank details.",
+      "links": [
+        { "text": "Updated form", "href": "https://forms.example.org/payslip" }
+      ]
+    }
+  }
+]

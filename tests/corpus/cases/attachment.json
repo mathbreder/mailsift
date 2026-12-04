@@ -1,0 +1,68 @@
+[
+  {
+    "id": "att-001",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Invoice 4471 attached",
+      "fromAddress": "accounts@vendor-q.example.net",
+      "textBody": "See the attached invoice and confirm receipt.",
+      "attachmentNames": ["invoice-4471.pdf.js"]
+    }
+  },
+  {
+    "id": "att-002",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Folha de pagamento - revisão urgente",
+      "fromAddress": "rh@company-w.example.org",
+      "textBody": "Habilite a edição da planilha anexa para ver os dados corrigidos.",
+      "attachmentNames": ["folha-pagamento.xlsm"]
+    }
+  },
+  {
+    "id": "att-003",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Scanned document from the copier",
+      "fromAddress": "copier@example.net",
+      "textBody": "Open the zip file to view the scanned document.",
+      "attachmentNames": ["scan_0042.zip"]
+    }
+  },
+  {
+    "id": "att-004",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Comprovante de transferência",
+      "fromAddress": "bancos@bank-y.example.net",
+      "textBody": "Segue o comprovante em anexo. Abra o arquivo para conferir.",
+      "attachmentNames": ["comprovante.html"]
+    }
+  },
+  {
+    "id": "att-005",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Q3 report for the review call",
+      "fromAddress": "analyst@example.org",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=fail; dmarc=fail header.from=example.org",
+      "textBody": "Please see the attached report before the call.",
+      "attachmentNames": ["Q3-report.pdf.scr"]
+    }
+  }
+]

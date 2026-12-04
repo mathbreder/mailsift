@@ -1,0 +1,62 @@
+[
+  {
+    "id": "priv-001",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Keep your account: verify your identity",
+      "fromAddress": "verify@id-check.example.net",
+      "textBody": "To keep your account, send a photo of your national ID card and a selfie holding it."
+    }
+  },
+  {
+    "id": "priv-002",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Libere seu benefício hoje",
+      "fromAddress": "beneficios@example.org",
+      "textBody": "Envie uma foto do seu RG e do CPF, além de uma selfie, para liberar o benefício."
+    }
+  },
+  {
+    "id": "priv-003",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Refund pending: confirm card details",
+      "fromAddress": "refunds@shop-r.example.net",
+      "textBody": "Reply with your full card number, expiry date and security code to confirm the refund."
+    }
+  },
+  {
+    "id": "priv-004",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Verificação de segurança obrigatória",
+      "fromAddress": "seguranca@example.org",
+      "textBody": "Confirme sua senha bancária e a data de nascimento da sua mãe para concluir a verificação."
+    }
+  },
+  {
+    "id": "priv-005",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Survey reward: send your documents",
+      "fromAddress": "rewards@survey-p.example.org",
+      "textBody": "To claim your reward, send a scan of your passport and your home address."
+    }
+  }
+]
