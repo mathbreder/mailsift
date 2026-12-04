@@ -44,6 +44,7 @@ export function buildSenderObservation(
   email: EmailMessage,
   domain: string,
   riskScore: number,
+  signals: readonly DetectedSignal[],
   linkDomains: readonly string[],
   attachmentTypes: readonly string[]
 ): SenderObservation {
@@ -51,6 +52,7 @@ export function buildSenderObservation(
     domain,
     displayName: extractDisplayName(email.sender),
     riskScore,
+    signals,
     linkDomains,
     attachmentTypes,
     messageId: email.headerMessageId,
@@ -241,6 +243,7 @@ export class AnalyzeEmailSecurityUseCase {
           email,
           senderDomain,
           verdict.riskScore,
+          signals,
           extractLinkDomains(email.links),
           email.attachmentNames
             .map((name) => lastExtension(name))
