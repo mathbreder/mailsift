@@ -1,6 +1,9 @@
 import { domainToASCII, domainToUnicode } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { normalizeHostname } from '../../../src/domain/domain/normalize-domain';
+import { normalizeHostname as normalizeHostnameWithLookup } from '../../../src/domain/domain/normalize-domain';
+import { lookupPublicSuffix } from '../../../src/infrastructure/domain/psl-source';
+
+const normalizeHostname = (input: string) => normalizeHostnameWithLookup(input, lookupPublicSuffix);
 
 describe('normalizeHostname — public suffixes and registrable domains', () => {
   it('uses the compound suffix co.uk as the public suffix (example.co.uk)', () => {
