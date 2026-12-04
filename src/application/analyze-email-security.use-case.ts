@@ -26,9 +26,17 @@ import { buildSecurityVerdictPrompt } from '../infrastructure/prompts/security-v
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
 import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
 import { decideAutomaticActions } from '../domain/automatic-actions.js';
+import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
 
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
+
+/** Selects and enforces the bounded body used only by security analysis. */
+export function getSecurityAnalysisBody(
+  email: Pick<EmailMessage, 'textBody' | 'securityBodyText'>
+): string {
+  return truncateSecurityBody(email.securityBodyText ?? email.textBody);
+}
 
 /**
  * Use case: run the dedicated security analysis on an email.
@@ -94,6 +102,7 @@ export class AnalyzeEmailSecurityUseCase {
       }
 
       const email = emailResult.value;
+      const securityBody = getSecurityAnalysisBody(email);
 
       const senderDomain = domainOf(email.sender);
       const replyToDomain = email.replyTo ? domainOf(email.replyTo) : undefined;
@@ -108,7 +117,7 @@ export class AnalyzeEmailSecurityUseCase {
           senderDomain,
           replyToDomain,
           subject: email.subject,
-          body: email.textBody,
+          body: securityBody,
           links: email.links,
           attachmentNames: email.attachmentNames,
           authenticationResults: email.authenticationResults,
@@ -148,7 +157,7 @@ export class AnalyzeEmailSecurityUseCase {
       const prompt = buildSecurityVerdictPrompt({
         subject: email.subject,
         senderDomain,
-        body: email.textBody,
+        body: securityBody,
         riskScore,
         signals,
       });
