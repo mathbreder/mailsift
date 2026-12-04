@@ -225,7 +225,7 @@ export class AnalyzeEmailSecurityUseCase {
         reasons: verdict.reasons,
       });
 
-      const automaticActionsDecision = decideAutomaticActions(verdict.classification, automaticActionsSettings);
+      const automaticActionsDecision = decideAutomaticActions(verdict.classification, automaticActionsSettings, verdict.riskScore);
       if (automaticActionsDecision.move) {
         await this.messageActionService.moveToAccountJunkFolder(email.id);
       }
