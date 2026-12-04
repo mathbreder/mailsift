@@ -30,6 +30,10 @@ import {
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
 import { readLogBuffer, clearLogBuffer } from '../../shared/logger.js';
+import {
+  authVerificationSettingsRepo,
+  type AuthVerificationSettings,
+} from '../../infrastructure/settings/auth-verification-settings.js';
 
 // ── DOM refs ────────────────────────────────────────────────
 
@@ -765,6 +769,7 @@ let autoActionsSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
 const threatIntelEnabledEl = $('threatIntelEnabled') as HTMLInputElement;
 const threatIntelFieldsEl = $('threatIntelFields');
 const threatIntelApiKeyEl = $('threatIntelApiKey') as HTMLInputElement;
+const authTrustedServersEl = $('authTrustedServers') as HTMLInputElement;
 let threatIntelSaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
 /** Must match `optional_permissions` in both manifest files. */
@@ -1008,12 +1013,13 @@ toggleApiKeyBtn.addEventListener('click', () => {
 
 async function exportSettings(): Promise<void> {
   try {
-    const [aiSettings, autoAnalysisSettings, automaticActionsSettings, threatIntelSettings] =
+    const [aiSettings, autoAnalysisSettings, automaticActionsSettings, threatIntelSettings, authVerificationSettings] =
       await Promise.all([
         settingsRepo.get(),
         autoAnalysisSettingsRepo.get(),
         automaticActionsSettingsRepo.get(),
         threatIntelSettingsRepo.get(),
+        authVerificationSettingsRepo.get(),
       ]);
 
     const exportData = {
@@ -1023,6 +1029,7 @@ async function exportSettings(): Promise<void> {
       autoAnalysisSettings,
       automaticActionsSettings,
       threatIntelSettings,
+      authVerificationSettings,
     };
 
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
@@ -1084,6 +1091,9 @@ async function importSettings(): Promise<void> {
         autoAnalysisSettingsRepo.save(data.autoAnalysisSettings),
         automaticActionsSettingsRepo.save(data.automaticActionsSettings),
         threatIntelSettingsRepo.save(data.threatIntelSettings),
+        data.authVerificationSettings
+          ? authVerificationSettingsRepo.save(data.authVerificationSettings)
+          : Promise.resolve(),
       ]);
 
       // Reload all settings in the UI
@@ -1091,6 +1101,7 @@ async function importSettings(): Promise<void> {
       await loadAutoAnalysisSettings();
       await loadAutomaticActionsSettings();
       await loadThreatIntelSettings();
+      await loadAuthSettings();
 
       showSaveStatus('success', 'Configurações importadas ✓');
     } catch (error) {
@@ -1107,12 +1118,14 @@ async function saveAllSettings(): Promise<void> {
     const autoAnalysisValues = getAutoAnalysisFormValues();
     const automaticActionsValues = getAutomaticActionsFormValues();
     const threatIntelValues = getThreatIntelFormValues();
+    const authValues = getAuthFormValues();
 
     await Promise.all([
       settingsRepo.save(aiValues),
       autoAnalysisSettingsRepo.save(autoAnalysisValues),
       automaticActionsSettingsRepo.save(automaticActionsValues),
       threatIntelSettingsRepo.save(threatIntelValues),
+      authVerificationSettingsRepo.save(authValues),
     ]);
     showSaveStatus('success', 'Todas as configurações salvas ✓');
   } catch {
@@ -1440,6 +1453,23 @@ function getThreatIntelFormValues(): ThreatIntelSettings {
   };
 }
 
+function getAuthFormValues(): AuthVerificationSettings {
+  const trustedAuthServIds = authTrustedServersEl.value
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  return { trustedAuthServIds };
+}
+
+async function loadAuthSettings(): Promise<void> {
+  try {
+    const settings = await authVerificationSettingsRepo.get();
+    authTrustedServersEl.value = settings.trustedAuthServIds.join(', ');
+  } catch (error) {
+    showSaveStatus('error', 'Erro ao carregar verificação de autenticação ✗');
+  }
+}
+
 async function loadThreatIntelSettings(): Promise<void> {
   try {
     const settings = await threatIntelSettingsRepo.get();
@@ -1496,4 +1526,5 @@ document.addEventListener('DOMContentLoaded', () => {
   loadAutoAnalysisSettings();
   loadAutomaticActionsSettings();
   loadThreatIntelSettings();
+  loadAuthSettings();
 });

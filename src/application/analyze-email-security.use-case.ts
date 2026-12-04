@@ -2,7 +2,13 @@ import { Result, ok, fail } from '../shared/result.js';
 import { OllamaInvalidResponseError, PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
 import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
-import { detectSecuritySignals, extractLinkDomains, lastExtension } from '../domain/security-signal-detector.js';
+import {
+  constrainClassification,
+  detectSecuritySignals,
+  extractLinkDomains,
+  lastExtension,
+} from '../domain/security-signal-detector.js';
+import { authVerificationSettingsRepo } from '../infrastructure/settings/auth-verification-settings.js';
 import { domainOf, extractDisplayName } from '../domain/email-address.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
 import {
@@ -121,6 +127,8 @@ export class AnalyzeEmailSecurityUseCase {
 
       const senderProfile = await senderProfileRepo.get(senderDomain);
 
+      const authSettings = await authVerificationSettingsRepo.get();
+
       const { signals, riskScore } = detectSecuritySignals(
         {
           senderDomain,
@@ -129,6 +137,8 @@ export class AnalyzeEmailSecurityUseCase {
           body: email.textBody,
           links: email.links,
           attachmentNames: email.attachmentNames,
+          authenticationResults: email.authenticationResults,
+          trustedAuthServIds: authSettings.trustedAuthServIds,
         },
         senderProfile
       );
@@ -299,12 +309,23 @@ export class AnalyzeEmailSecurityUseCase {
       return fail(new OllamaInvalidResponseError('the "reasons" field is not a list of strings.'));
     }
 
+    const constrained = constrainClassification(
+      classification as SecurityClassification,
+      riskScore
+    );
+    const finalReasons = constrained.adjusted
+      ? [
+          ...(reasons as string[]),
+          `Classificação ajustada: os sinais determinísticos não sustentam o veredito (score ${riskScore}).`,
+        ]
+      : (reasons as string[]);
+
     return ok({
-      classification: classification as SecurityClassification,
+      classification: constrained.classification as SecurityClassification,
       riskScore,
       confidence: confidence as 'low' | 'medium' | 'high',
       summary,
-      reasons: reasons as string[],
+      reasons: finalReasons,
       detectedSignals: signals,
     });
   }

@@ -58,6 +58,12 @@ export interface EmailMessage {
    */
   readonly links: readonly { text: string; href: string }[];
 
+  /**
+   * Raw `Authentication-Results` header values, as received. Only the
+   * security analysis reads them, and only from trusted servers.
+   */
+  readonly authenticationResults: readonly string[];
+
   /** The `Reply-To` header, if present. */
   readonly replyTo?: string;
 }

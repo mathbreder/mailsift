@@ -21,6 +21,31 @@ export interface SecuritySignalInput {
   body: string;
   links: readonly { text: string; href: string }[];
   attachmentNames: readonly string[];
+  /** Raw `Authentication-Results` header values as received (may be empty). */
+  authenticationResults?: readonly string[];
+  /** `authserv-id`s of servers whose Authentication-Results may be trusted. */
+  trustedAuthServIds?: readonly string[];
+}
+
+/** Below this score, the AI may not escalate to a phishing/suspicious verdict. */
+export const ESCALATION_SCORE_FLOOR = 20;
+
+const PUBLIC_SECOND_LEVEL_LABELS = new Set(['com', 'net', 'org', 'gov', 'edu', 'co', 'ac', 'mil']);
+
+/**
+ * Registrable domain (eTLD+1) of a hostname, using a small built-in set of
+ * common compound suffixes (`.com.br`, `.co.uk`, ...). This is a stopgap
+ * for the Public Suffix List, which would be the complete source.
+ */
+export function registrableDomain(hostname: string): string {
+  const labels = hostname.toLowerCase().split('.').filter((label) => label.length > 0);
+  if (labels.length <= 2) return labels.join('.');
+  const last = labels[labels.length - 1];
+  const second = labels[labels.length - 2];
+  if (last.length === 2 && PUBLIC_SECOND_LEVEL_LABELS.has(second)) {
+    return labels.slice(-3).join('.');
+  }
+  return labels.slice(-2).join('.');
 }
 
 /**
@@ -119,11 +144,14 @@ function checkDomainLookalike(senderDomain: string): DetectedSignal | undefined 
     };
   }
 
+  const registrableLabel = registrableDomain(domain).split('.')[0];
+  const labelTokens = registrableLabel.split('-');
+
   for (const brand of KNOWN_BRANDS) {
     const isRealDomain = brand.realDomains.some(
       (real) => domain === real || domain.endsWith(`.${real}`)
     );
-    if (domain.includes(brand.keyword) && !isRealDomain) {
+    if (labelTokens.includes(brand.keyword) && !isRealDomain) {
       return {
         code: 'brand_lookalike',
         label: `Domínio imita a marca "${brand.keyword}"`,
@@ -181,6 +209,49 @@ function checkLink(link: { text: string; href: string }): DetectedSignal | undef
   }
 
   return undefined;
+}
+
+/**
+ * Reads the DMARC result from the first `Authentication-Results` header
+ * whose `authserv-id` is trusted (RFC 8601). Headers from any other server
+ * are ignored, since a sender can forge them. Returns undefined when no
+ * trusted server is configured or none of its headers carries a DMARC result.
+ */
+export function trustedDmarcResult(
+  headers: readonly string[],
+  trustedAuthServIds: readonly string[]
+): string | undefined {
+  if (trustedAuthServIds.length === 0) return undefined;
+  const trusted = new Set(trustedAuthServIds.map((id) => id.trim().toLowerCase()));
+
+  for (const header of headers) {
+    const [authServSegment = '', ...methods] = header.split(';');
+    const authServId = authServSegment.trim().split(/\s+/)[0]?.toLowerCase();
+    if (!authServId || !trusted.has(authServId)) continue;
+
+    const dmarc = methods
+      .map((method) => method.trim().match(/^dmarc=([a-z]+)/i))
+      .find((match) => match !== null);
+    return dmarc?.[1].toLowerCase();
+  }
+
+  return undefined;
+}
+
+/**
+ * Keeps the AI from escalating a verdict the deterministic signals do not
+ * support: below `ESCALATION_SCORE_FLOOR`, `suspicious` and
+ * `possible_phishing` are downgraded to `probably_safe`.
+ */
+export function constrainClassification<T extends string>(
+  classification: T,
+  riskScore: number
+): { classification: T | 'probably_safe'; adjusted: boolean } {
+  const escalating = classification === 'suspicious' || classification === 'possible_phishing';
+  if (escalating && riskScore < ESCALATION_SCORE_FLOOR) {
+    return { classification: 'probably_safe', adjusted: true };
+  }
+  return { classification, adjusted: false };
 }
 
 /**
@@ -249,6 +320,21 @@ export function detectSecuritySignals(
         explanation: `O anexo "${name}" tem uma extensão associada a risco de malware.`,
       });
     }
+  }
+
+  const dmarcResult = trustedDmarcResult(
+    input.authenticationResults ?? [],
+    input.trustedAuthServIds ?? []
+  );
+  if (dmarcResult === 'fail') {
+    signals.push({
+      code: 'auth_dmarc_fail',
+      label: 'DMARC falhou no servidor confiável',
+      severity: 'high',
+      scoreImpact: 25,
+      explanation:
+        'O servidor confiável registrou dmarc=fail: nenhum mecanismo autenticou o domínio visível do remetente.',
+    });
   }
 
   const textToScan = `${input.subject}\n${input.body}`;

@@ -103,6 +103,7 @@ export class ThunderbirdEmailReader {
         textBody: truncatedBody,
         attachmentNames,
         links,
+        authenticationResults: full.headers?.['authentication-results'] ?? [],
         replyTo,
       });
     } catch (error) {

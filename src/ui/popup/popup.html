@@ -292,6 +292,16 @@
         <p class="field__hint">urlscan.io não precisa de chave. Sem chave do VirusTotal, só o urlscan.io é consultado.</p>
       </div>
 
+      <div class="field">
+        <label class="field__label" for="authTrustedServers">Servidores de autenticação confiáveis (authserv-id)</label>
+        <input type="text" id="authTrustedServers" class="field__input" placeholder="ex.: mx.google.com, outlook.com" />
+        <p class="field__hint">
+          Usado para verificar DMARC. Só os cabeçalhos Authentication-Results desses servidores
+          são considerados. Para descobrir o seu: abra o código-fonte de um e-mail recebido pelo
+          seu provedor e copie o primeiro nome logo após "Authentication-Results:". Vazio desativa a verificação.
+        </p>
+      </div>
+
       <div class="settings__actions">
         <button id="saveBtn" class="btn btn--small settings__action-btn settings__action-btn--save">💾 Salvar tudo</button>
         <button id="exportBtn" class="btn btn--small settings__action-btn">📤 Exportar</button>
