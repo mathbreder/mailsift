@@ -12,6 +12,7 @@ import {
   getInboxFolders,
   findFolderByPath,
   listAccountsWithFolders,
+  listFolderMessagePage,
   type FolderRef,
 } from './mail-folder-discovery.js';
 import type { AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
@@ -87,10 +88,11 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
     const stats = { scanned: 0, terminal: 0, queued: 0, enqueued: 0 };
 
     try {
-      if (!folder.id) {
-        throw new Error(`folder ${folderPath} has no MailFolderId`);
+      const listed = await listFolderMessagePage(folder.id);
+      if (!listed.success) {
+        throw listed.error;
       }
-      let page = await browser.messages.list(folder.id);
+      let page = listed.value;
 
       while (true) {
         for (const message of page.messages) {
