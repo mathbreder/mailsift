@@ -12,9 +12,25 @@
  */
 
 import type { DetectedSignal } from './security-verdict.js';
-import type { SenderProfile } from './sender-profile.js';
+import {
+  applyTrustFlags,
+  resolveTrustScope,
+  type SenderProfile,
+  type TrustFlagIndex,
+} from './sender-profile.js';
 import { normalizeHostname } from './domain/normalize-domain.js';
 import type { PublicSuffixLookup } from './domain/public-suffix.js';
+
+/**
+ * Address-level trust marks for the sender of the analysed message. Resolved
+ * with `resolveTrustScope`: an address mark can trust or block that single
+ * address, and a domain-level block applies to it too.
+ */
+export interface AddressTrustInput {
+  senderAddress: string;
+  byAddress: TrustFlagIndex;
+  byDomain: TrustFlagIndex;
+}
 
 export interface SecuritySignalInput {
   senderDomain: string;
@@ -27,6 +43,11 @@ export interface SecuritySignalInput {
   authenticationResults?: readonly string[];
   /** `authserv-id`s of servers whose Authentication-Results may be trusted. */
   trustedAuthServIds?: readonly string[];
+  /**
+   * Address trust marks (see `AddressTrustInput`). When absent, signals and
+   * score are computed exactly as before address-level trust existed.
+   */
+  addressTrust?: AddressTrustInput;
 }
 
 /** Below this score, the AI may not escalate to a phishing/suspicious verdict. */
@@ -280,6 +301,59 @@ export function extractLinkDomains(links: readonly { text: string; href: string 
 }
 
 /**
+ * Raises `known_blocked_sender` to at least `high` when the sender address
+ * is blocked. Adds the signal with the domain-block score impact (100) when
+ * no such signal exists yet. An existing `critical` signal is left as is.
+ */
+function raiseBlockedSignal(signals: readonly DetectedSignal[]): DetectedSignal[] {
+  const index = signals.findIndex((signal) => signal.code === 'known_blocked_sender');
+  if (index === -1) {
+    return [
+      ...signals,
+      {
+        code: 'known_blocked_sender',
+        label: 'Endereço bloqueado pelo usuário',
+        severity: 'high',
+        scoreImpact: 100,
+        explanation: 'O endereço do remetente foi marcado como bloqueado pelo usuário.',
+      },
+    ];
+  }
+  const existing = signals[index];
+  if (existing.severity === 'high' || existing.severity === 'critical') {
+    return [...signals];
+  }
+  return signals.map((signal, i) => (i === index ? { ...signal, severity: 'high' } : signal));
+}
+
+/**
+ * Applies the address-level trust of the sender to the detected signals.
+ * A trusted address drops only the non-critical signals that
+ * `applyTrustFlags` allows. The domain-level `known_trusted_sender` bonus is
+ * never removed here, so domain trust still scores as before. A blocked
+ * address is handled by `raiseBlockedSignal`. A domain-only mark never
+ * changes the address scope.
+ */
+function applyAddressTrust(
+  signals: readonly DetectedSignal[],
+  addressTrust: AddressTrustInput
+): DetectedSignal[] {
+  const trust = resolveTrustScope(
+    addressTrust.senderAddress,
+    addressTrust.byAddress,
+    addressTrust.byDomain
+  );
+  const kept = new Set(applyTrustFlags(signals, trust));
+  const remaining = signals.filter(
+    (signal) => signal.code === 'known_trusted_sender' || kept.has(signal)
+  );
+  if (trust.scope === 'address' && trust.blocked) {
+    return raiseBlockedSignal(remaining);
+  }
+  return remaining;
+}
+
+/**
  * Runs all v1 signal checks and sums their weighted scoreImpact into a
  * 0-100 riskScore. Never fetches, follows, or executes anything —
  * operates purely on already-extracted strings.
@@ -418,13 +492,17 @@ export function detectSecuritySignals(
     }
   }
 
+  const finalSignals = input.addressTrust
+    ? applyAddressTrust(signals, input.addressTrust)
+    : signals;
+
   const riskScore = Math.max(
     0,
     Math.min(
       100,
-      signals.reduce((sum, s) => sum + s.scoreImpact, 0)
+      finalSignals.reduce((sum, s) => sum + s.scoreImpact, 0)
     )
   );
 
-  return { signals, riskScore };
+  return { signals: finalSignals, riskScore };
 }

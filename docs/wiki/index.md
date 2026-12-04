@@ -18,6 +18,7 @@
 - [EmailClassification](domain/email-classification.md) — classification result
 - [AllowedCategories](domain/allowed-categories.md) — allowed values for validation
 - [PromptInjectionDetector](domain/prompt-injection-detector.md) — injection detection
+- [AddressTrust](domain/address-trust.md) — address-level trust precedence in security verdicts
 
 ### Application Layer
 
