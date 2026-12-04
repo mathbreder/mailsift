@@ -157,16 +157,13 @@ export class AnalyzeEmailSecurityUseCase {
           messageId: email.id,
           success: false,
           error: ollamaResult.error.message,
-          raw: { prompt, response: ollamaResult.error.message },
         });
         await this.notificationService.showError(ollamaResult.error, { silent: silentErrors });
         return;
       }
 
       const rawResponse = ollamaResult.value;
-      logger.info(
-        `Raw security verdict response (${rawResponse.length} chars): "${rawResponse.slice(0, 100)}..."`
-      );
+      logger.info(`Security verdict response received (${rawResponse.length} chars).`);
 
       const parseResult = this.parseVerdict(rawResponse, riskScore, signals);
 
@@ -178,7 +175,6 @@ export class AnalyzeEmailSecurityUseCase {
           messageId: email.id,
           success: false,
           error: parseResult.error.message,
-          raw: { prompt, response: rawResponse },
         });
         await this.notificationService.showError(parseResult.error, { silent: silentErrors });
         return;
@@ -201,7 +197,6 @@ export class AnalyzeEmailSecurityUseCase {
           confidence: verdict.confidence,
           summary: verdict.summary,
           reasons: verdict.reasons,
-          raw: { prompt, response: rawResponse },
         });
         await this.notificationService.showError(tagResult.error, { silent: silentErrors });
         return;
@@ -228,7 +223,6 @@ export class AnalyzeEmailSecurityUseCase {
         confidence: verdict.confidence,
         summary: verdict.summary,
         reasons: verdict.reasons,
-        raw: { prompt, response: rawResponse },
       });
 
       const automaticActionsDecision = decideAutomaticActions(verdict.classification, automaticActionsSettings);

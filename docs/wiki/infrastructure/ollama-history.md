@@ -1,6 +1,6 @@
 # OllamaHistory
 
-> History service for classification prompts and responses.
+> History service for classification results (metadata only).
 
 **File:** `src/infrastructure/ollama/ollama-history.ts`
 
@@ -8,7 +8,7 @@
 
 ## Purpose
 
-Stores classification history entries in Thunderbird's `storage.local` with a cap to prevent unbounded storage growth. Each entry stores the full prompt and response so the user can review what was sent to and received from the AI.
+Stores classification history entries in Thunderbird's `storage.local` with a cap to prevent unbounded storage growth. Entries hold the classification result only. Prompts, raw AI responses and URL query/fragment tokens are never persisted.
 
 ## Configuration
 
@@ -20,11 +20,6 @@ Stores classification history entries in Thunderbird's `storage.local` with a ca
 ## Data model
 
 ```typescript
-interface RawAiExchange {
-  prompt: string;
-  response: string;
-}
-
 interface HistoryEntry {
   id: string;
   timestamp: string;          // ISO-8601
@@ -38,7 +33,6 @@ interface HistoryEntry {
   summary?: string;
   suggestedAction?: string;
   risk?: string;
-  raw?: RawAiExchange;
 }
 ```
 
@@ -73,6 +67,9 @@ When `MAX_ENTRIES` (200) is exceeded, the oldest entry (by timestamp) is removed
 - All data stays in Thunderbird's `storage.local` (user's local machine)
 - Nothing is transmitted outside the extension
 - Email bodies are not stored — only metadata and classification results
+- Prompts and raw AI responses are not stored. `add()` and `update()` sanitize every entry through `stripLegacyContent` (`src/shared/redaction.ts`): URLs are reduced to scheme and host, and emails in free text are replaced
+- Records saved before this rule are migrated on read: raw fields are removed and the cleaned list is written back once
+- The subject (`emailSubject`) is kept because the history popup displays it. `emailFrom` is kept because sender feedback needs it
 
 ## Relationships
 
