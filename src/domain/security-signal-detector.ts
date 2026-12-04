@@ -13,6 +13,7 @@
 
 import type { DetectedSignal } from './security-verdict.js';
 import type { SenderProfile } from './sender-profile.js';
+import { normalizeHostname } from './domain/normalize-domain.js';
 
 export interface SecuritySignalInput {
   senderDomain: string;
@@ -30,22 +31,23 @@ export interface SecuritySignalInput {
 /** Below this score, the AI may not escalate to a phishing/suspicious verdict. */
 export const ESCALATION_SCORE_FLOOR = 20;
 
-const PUBLIC_SECOND_LEVEL_LABELS = new Set(['com', 'net', 'org', 'gov', 'edu', 'co', 'ac', 'mil']);
-
 /**
- * Registrable domain (eTLD+1) of a hostname, using a small built-in set of
- * common compound suffixes (`.com.br`, `.co.uk`, ...). This is a stopgap
- * for the Public Suffix List, which would be the complete source.
+ * Registrable domain (eTLD+1) of a hostname, computed from the Public Suffix
+ * List via `normalizeHostname`. Returns the ASCII form. When no registrable
+ * domain exists (IP literal, bare public suffix, single label), returns the
+ * normalized hostname itself. Malformed input has no PSL boundary, so it is
+ * returned lowercased with empty labels removed.
  */
 export function registrableDomain(hostname: string): string {
-  const labels = hostname.toLowerCase().split('.').filter((label) => label.length > 0);
-  if (labels.length <= 2) return labels.join('.');
-  const last = labels[labels.length - 1];
-  const second = labels[labels.length - 2];
-  if (last.length === 2 && PUBLIC_SECOND_LEVEL_LABELS.has(second)) {
-    return labels.slice(-3).join('.');
+  const normalized = normalizeHostname(hostname);
+  if (normalized.error) {
+    return hostname
+      .toLowerCase()
+      .split('.')
+      .filter((label) => label.length > 0)
+      .join('.');
   }
-  return labels.slice(-2).join('.');
+  return normalized.registrableDomain ?? normalized.ascii;
 }
 
 /**
