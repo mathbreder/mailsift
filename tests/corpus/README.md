@@ -67,6 +67,6 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 
 ## Pending work
 
-- Current count: **40 cases** (per category: 5; per split: 16 calibration, 24 holdout; per language: 24 `en`, 16 `pt-BR`).
-- Target: **370 cases**. **330 remain** to be written, to be split across the same categories with the same split and language policy.
+- Current count: **80 cases** (per category: 10; per split: 32 calibration, 48 holdout; per language: 48 `en`, 32 `pt-BR`).
+- Target: **370 cases**. **290 remain** to be written, to be split across the same categories with the same split and language policy.
 - The count `FOUNDATION_CASE_COUNT` in `corpus.test.ts` must be updated when cases are added.

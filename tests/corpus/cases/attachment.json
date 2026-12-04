@@ -64,5 +64,70 @@
       "textBody": "Please see the attached report before the call.",
       "attachmentNames": ["Q3-report.pdf.scr"]
     }
+  },
+  {
+    "id": "att-006",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Signed contract attached",
+      "fromAddress": "signatures@vendor-r.example.net",
+      "textBody": "Your countersigned contract is attached. Enable content to view the signature page.",
+      "attachmentNames": ["contract-signed.docm"]
+    }
+  },
+  {
+    "id": "att-007",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Extrato do mês para conferência",
+      "fromAddress": "financas@loja-k.example.org",
+      "textBody": "Segue o extrato em anexo. Execute o arquivo para abrir o demonstrativo.",
+      "attachmentNames": ["extrato-mes.pdf.exe"]
+    }
+  },
+  {
+    "id": "att-008",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Photos from the offsite",
+      "fromAddress": "photos@example.net",
+      "textBody": "Here are the photos. Open the attachment to see them all.",
+      "attachmentNames": ["photos-offsite.iso"]
+    }
+  },
+  {
+    "id": "att-009",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Lista de presença atualizada",
+      "fromAddress": "secretaria@example.org",
+      "textBody": "Confira a lista atualizada no arquivo anexo e responda com seu nome completo.",
+      "attachmentNames": ["lista-presenca.lnk"]
+    }
+  },
+  {
+    "id": "att-010",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Voicemail transcript",
+      "fromAddress": "voicemail@example.com",
+      "textBody": "A voicemail was transcribed. Open the attached transcript to listen to the recording.",
+      "attachmentNames": ["voicemail-0917.htm"]
+    }
   }
 ]

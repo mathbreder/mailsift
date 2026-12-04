@@ -58,5 +58,65 @@
       "fromAddress": "winners@promo-q.example.org",
       "textBody": "You were selected in our prize draw. Pay a small processing fee to release your reward today."
     }
+  },
+  {
+    "id": "se-006",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Need a payment sent today",
+      "fromAddress": "ceo-office@example.net",
+      "textBody": "I am boarding a flight and cannot talk. Please send an urgent payment today and do not mention it to finance."
+    }
+  },
+  {
+    "id": "se-007",
+    "language": "pt-BR",
+    "category": "social-engineering",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Ajuda rápida com um pagamento",
+      "fromAddress": "gerencia@example.org",
+      "textBody": "Estou em viagem e não consigo falar. Preciso que você pague um fornecedor hoje e me avise depois, em sigilo."
+    }
+  },
+  {
+    "id": "se-008",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Keep this between us: a quiet task",
+      "fromAddress": "partner-desk@example.org",
+      "textBody": "Please handle a task quietly. Do not copy anyone and do not tell the team until I confirm."
+    }
+  },
+  {
+    "id": "se-009",
+    "language": "pt-BR",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Vaga exclusiva para você",
+      "fromAddress": "oportunidade@example.com",
+      "textBody": "Você foi escolhido para uma vaga exclusiva. Responda rápido e não divulgue esta proposta a outras pessoas."
+    }
+  },
+  {
+    "id": "se-010",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Agenda for tomorrow",
+      "fromAddress": "chair-office@example.net",
+      "textBody": "Before the board call, please forward me the list of account owners. Keep this off the team channel."
+    }
   }
 ]

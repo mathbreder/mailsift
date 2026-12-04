@@ -77,5 +77,72 @@
         { "text": "Updated form", "href": "https://forms.example.org/payslip" }
       ]
     }
+  },
+  {
+    "id": "cor-006",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: invoice schedule",
+      "fromAddress": "accounts@example.com",
+      "replyTo": "accounts-alt@example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Thanks for confirming. Please send the new banking details to this thread's reply address before the next payment run."
+    }
+  },
+  {
+    "id": "cor-007",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: Comprovante do aluguel",
+      "fromAddress": "imobiliaria@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Obrigado pelo envio. Para confirmar o pagamento, responda com o número da sua conta e o código recebido por SMS."
+    }
+  },
+  {
+    "id": "cor-008",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: Sprint review slides",
+      "fromAddress": "pm@example.org",
+      "replyTo": "pm.personal@example.net",
+      "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Great deck. Can you email the final slides to my personal address? My work account is locked."
+    }
+  },
+  {
+    "id": "cor-009",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: Nota fiscal de janeiro",
+      "fromAddress": "financeiro@example.org",
+      "authenticationResults": "mx.example.org; spf=pass; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Recebemos sua mensagem. Pague a nota pelo novo endereço de conta enviado neste fio de e-mail, hoje."
+    }
+  },
+  {
+    "id": "cor-010",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "message": {
+      "subject": "Re: Vacation handover",
+      "fromAddress": "teammate@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Thanks, I picked it up. Please also send me the admin password for the shared drive so I can finish the handover."
+    }
   }
 ]
