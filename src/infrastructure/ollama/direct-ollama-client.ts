@@ -61,6 +61,7 @@ export class DirectOllamaClient implements OllamaClient {
         body: JSON.stringify({
           model: request.model,
           messages: [{ role: 'user', content: request.prompt }],
+          format: 'json',
           stream: false,
           options: {
             temperature: 0.1, // Low temperature for consistency
