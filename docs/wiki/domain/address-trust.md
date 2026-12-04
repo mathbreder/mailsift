@@ -19,7 +19,7 @@
 
 Applied by `detectSecuritySignals` only when `addressTrust` is passed in the input:
 
-- **Trusted address:** `applyTrustFlags` removes non-critical signals whose code is in `TRUST_SUPPRESSIBLE_CODES` (`first_contact`, `unusual_link_domain`, `unusual_attachment_type`). Critical signals are always kept: severity `high` or `critical`, and the codes `auth_dmarc_fail`, `brand_lookalike`, `punycode_domain`.
+- **Trusted address:** `applyTrustFlags` removes non-critical signals whose code is in `TRUST_SUPPRESSIBLE_CODES` (`first_contact`, `known_trusted_sender`, both informational). Medium signals such as `unusual_link_domain` and `unusual_attachment_type` are kept on purpose: a trusted sender that suddenly sends an unfamiliar link or attachment type is the compromised-sender pattern, so trust must not hide it. Critical signals are always kept: severity `high` or `critical`, and the codes `auth_dmarc_fail`, `brand_lookalike`, `punycode_domain`.
 - **Known trusted sender bonus:** `known_trusted_sender` (the domain-level bonus) is never removed by address trust, so the score for domain trust is unchanged.
 - **Blocked address:** `known_blocked_sender` is raised to at least `high`. If the signal is absent it is added with `scoreImpact` 100, the same as a domain block. An existing `critical` signal is kept and never duplicated.
 - **Domain-only trust:** a domain trusted mark never changes the scope of a different address on that domain.

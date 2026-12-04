@@ -63,7 +63,7 @@ describe('address trust in security verdicts', () => {
     expect(trusted.riskScore).toBe(baseline.riskScore - 5);
   });
 
-  it('removes only the low-severity behavioral signals for a trusted address', () => {
+  it('keeps medium-severity behavioral signals (unusual link and attachment) for a trusted address', () => {
     const input: SecuritySignalInput = {
       ...BASE_INPUT,
       subject: 'Atualize seu cadastro imediatamente',
@@ -78,8 +78,8 @@ describe('address trust in security verdicts', () => {
     expect(codesOf(untrusted.signals)).toEqual(
       expect.arrayContaining(['unusual_link_domain', 'unusual_attachment_type', 'artificial_urgency'])
     );
-    expect(codesOf(trusted.signals)).not.toContain('unusual_link_domain');
-    expect(codesOf(trusted.signals)).not.toContain('unusual_attachment_type');
+    expect(codesOf(trusted.signals)).toContain('unusual_link_domain');
+    expect(codesOf(trusted.signals)).toContain('unusual_attachment_type');
     expect(codesOf(trusted.signals)).toContain('artificial_urgency');
   });
 

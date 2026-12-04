@@ -107,7 +107,7 @@ describe('address scope versus domain scope', () => {
 describe('applyTrustFlags', () => {
   const trusted = { trusted: true };
 
-  it('removes trust-suppressible low-severity behavioral signals when trusted', () => {
+  it('removes only informational trust-suppressible signals when trusted', () => {
     const remaining = applyTrustFlags(
       [
         { code: 'known_trusted_sender', severity: 'info' },
@@ -118,7 +118,11 @@ describe('applyTrustFlags', () => {
       ],
       trusted
     );
-    expect(remaining.map((signal) => signal.code)).toEqual(['reply_to_mismatch']);
+    expect(remaining.map((signal) => signal.code)).toEqual([
+      'unusual_link_domain',
+      'unusual_attachment_type',
+      'reply_to_mismatch',
+    ]);
   });
 
   it('never removes high or critical signals, even when they carry a suppressible code', () => {

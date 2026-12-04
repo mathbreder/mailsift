@@ -95,8 +95,6 @@ export const CRITICAL_EVIDENCE_CODES: readonly string[] = [
 export const TRUST_SUPPRESSIBLE_CODES: readonly string[] = [
   'first_contact',
   'known_trusted_sender',
-  'unusual_link_domain',
-  'unusual_attachment_type',
 ];
 
 const CRITICAL_SEVERITIES: readonly string[] = ['high', 'critical'];
