@@ -31,8 +31,15 @@ describe('buildSenderObservation', () => {
       authenticationResults: [],
     };
 
-    const first = buildSenderObservation(email, 'example.com', 4, [], []);
-    const repeated = buildSenderObservation(email, 'example.com', 95, ['spoof.example.net'], ['.exe']);
+    const first = buildSenderObservation(email, 'example.com', 4, [], [], []);
+    const repeated = buildSenderObservation(
+      email,
+      'example.com',
+      95,
+      [],
+      ['spoof.example.net'],
+      ['.exe']
+    );
 
     expect(first.messageId).toBe(email.headerMessageId);
     expect(first.messageId).not.toBe(String(email.id));
@@ -48,5 +55,35 @@ describe('buildSenderObservation', () => {
     expect(profile?.usualLinkDomains).toEqual([]);
     expect(profile?.usualAttachmentTypes).toEqual([]);
     expect(profile?.recordedMessageIds).toEqual([email.headerMessageId]);
+  });
+
+  it('does not create a baseline for critical evidence below the score floor', async () => {
+    const email: EmailMessage = {
+      id: 456,
+      headerMessageId: '<critical-evidence@example.com>',
+      accountId: 'account-1',
+      folderPath: '/Inbox',
+      subject: 'Synthetic notice',
+      sender: 'Sender Example <sender@example.com>',
+      recipients: [],
+      date: new Date('2026-01-01T00:00:00.000Z'),
+      textBody: 'Synthetic body used only in this test.',
+      attachmentNames: [],
+      links: [],
+      authenticationResults: [],
+    };
+    const criticalSignals = [
+      {
+        code: 'auth_dmarc_fail',
+        label: 'Synthetic authentication failure',
+        severity: 'medium' as const,
+        scoreImpact: 1,
+        explanation: 'Synthetic critical evidence for this test.',
+      },
+    ];
+    const observation = buildSenderObservation(email, 'example.com', 1, criticalSignals, [], []);
+
+    await expect(senderProfileRepo.upsert(observation)).resolves.toBeUndefined();
+    await expect(senderProfileRepo.get('example.com')).resolves.toBeUndefined();
   });
 });
