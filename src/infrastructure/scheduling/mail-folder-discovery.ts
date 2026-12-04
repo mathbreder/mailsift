@@ -4,10 +4,47 @@
  */
 
 import { logger } from '../../shared/logger.js';
+import { fail, ok, type Result } from '../../shared/result.js';
 
 export interface FolderRef {
   accountId: string;
   folderPath: string;
+}
+
+function describeArgumentType(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+/**
+ * Checks that a value is a usable MailFolderId (a non-empty string) before it
+ * is handed to `messages.list`. Logs only the received type, never the value.
+ */
+export function validateMailFolderId(folderId: unknown): Result<string> {
+  if (typeof folderId === 'string' && folderId.length > 0) {
+    return ok(folderId);
+  }
+  const received = describeArgumentType(folderId);
+  logger.warn(`messages.list not called: MailFolderId must be a non-empty string (received ${received}).`);
+  return fail(new Error(`invalid MailFolderId (received ${received})`));
+}
+
+/**
+ * Lists the first page of messages in a folder, passing the validated
+ * MailFolderId string through unchanged. Returns a failure instead of calling
+ * `messages.list` when the id is not a usable string.
+ */
+export async function listFolderMessagePage(
+  folderId: unknown
+): Promise<Result<BrowserNS.MailMessageListPart>> {
+  const validated = validateMailFolderId(folderId);
+  if (!validated.success) return validated;
+  try {
+    return ok(await browser.messages.list(validated.value));
+  } catch (error) {
+    return fail(error instanceof Error ? error : new Error(String(error)));
+  }
 }
 
 /** Lists all mail accounts with their full folder hierarchy. */
