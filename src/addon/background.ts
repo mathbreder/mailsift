@@ -88,6 +88,7 @@ let securityUseCase: AnalyzeEmailSecurityUseCase;
 let threatIntelUseCase: CheckThreatIntelUseCase;
 let emailReader: ThunderbirdEmailReader;
 let notificationService: ThunderbirdNotificationService;
+let initializationPromise: Promise<void>;
 
 /**
  * Counts in-flight classifications so the keepalive alarm can prevent
@@ -124,9 +125,9 @@ const AUTO_ANALYSIS_ALARM = 'auto-analysis-tick';
 const AUTO_ANALYSIS_TICK_MINUTES = 1;
 
 /**
- * Creates the periodic auto-analysis alarm and registers the shared
- * alarm listener that handles both the keepalive and auto-analysis
- * tick alarms.
+ * Creates the periodic auto-analysis alarm. The listener itself is
+ * registered synchronously when this module loads so it can wake an
+ * event page after suspension.
  *
  * **Keepalive alarm** — prevents Thunderbird from suspending the event
  * page while a classification is in-flight. It is created before every
@@ -153,29 +154,25 @@ async function setupAlarmListeners(): Promise<void> {
   await browser.alarms.create(AUTO_ANALYSIS_ALARM, {
     periodInMinutes: AUTO_ANALYSIS_TICK_MINUTES,
   });
+}
 
-  browser.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === KEEPALIVE_ALARM && activeClassifications > 0) {
-      // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
-    } else if (alarm.name === AUTO_ANALYSIS_ALARM) {
-      // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      runAutoAnalysisTick(useCase, securityUseCase, {
-        begin: async () => {
-          activeClassifications++;
-          await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
-        },
-        end: async () => {
-          activeClassifications--;
-          if (activeClassifications === 0) {
-            await browser.alarms.clear(KEEPALIVE_ALARM);
-          }
-        },
-      }).catch((error) => {
-        logger.error('Auto-analysis tick failed:', error);
-      });
-    }
-  });
+async function handleAlarm(alarm: BrowserNS.Alarm): Promise<void> {
+  if (alarm.name === KEEPALIVE_ALARM && activeClassifications > 0) {
+    await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
+  } else if (alarm.name === AUTO_ANALYSIS_ALARM) {
+    await runAutoAnalysisTick(useCase, securityUseCase, {
+      begin: async () => {
+        activeClassifications++;
+        await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
+      },
+      end: async () => {
+        activeClassifications--;
+        if (activeClassifications === 0) {
+          await browser.alarms.clear(KEEPALIVE_ALARM);
+        }
+      },
+    });
+  }
 }
 
 /**
@@ -192,14 +189,16 @@ async function initialize(): Promise<void> {
   emailReader = new ThunderbirdEmailReader();
   notificationService = new ThunderbirdNotificationService();
 
-  await registerToolbarAndMenus();
-
-  await setupAlarmListeners();
-
-  await runStartupPrivacyMigration();
-
-  logger.info('Mailsift loaded. Button + context menu registered.');
-  logger.info(`loaded build ${__BUILD_TIMESTAMP__}`);
+  try {
+    await registerToolbarAndMenus();
+    await setupAlarmListeners();
+    await runStartupPrivacyMigration();
+    logger.info('Mailsift loaded. Button + context menu registered.');
+    logger.info(`loaded build ${__BUILD_TIMESTAMP__}`);
+  } catch {
+    logger.error('Background initialization failed.');
+    throw new Error('Mailsift initialization failed.');
+  }
 }
 
 /**
@@ -609,9 +608,6 @@ function getContextMenuMessageId(
 async function registerToolbarAndMenus(): Promise<void> {
   await browser.menus.removeAll();
 
-  browser.action.onClicked.addListener(openHistoryPage);
-  browser.messageDisplayAction.onClicked.addListener(handleMessageDisplayClick);
-
   await browser.menus.create({
     id: 'classify-email',
     title: 'Classificar com AI',
@@ -673,13 +669,41 @@ async function registerToolbarAndMenus(): Promise<void> {
     title: 'Ver histórico de classificações',
     contexts: ['message_display_action'],
   });
-
-  browser.menus.onClicked.addListener(handleMenuClick);
-
-  browser.runtime.onMessage.addListener(handleMessage);
 }
 
-// Initialize (async — deliberately not awaited so the background page
-// finishes loading while initialization proceeds).
-// eslint-disable-next-line @typescript-eslint/no-floating-promises
-initialize();
+function runAfterInitialization(handler: () => Promise<void>): void {
+  void initializationPromise.then(handler).catch(() => {
+    logger.error('Background event could not be handled.');
+  });
+}
+
+function registerBackgroundEventListeners(): void {
+  browser.action.onClicked.addListener(() => {
+    runAfterInitialization(openHistoryPage);
+  });
+
+  browser.messageDisplayAction.onClicked.addListener((tab) => {
+    runAfterInitialization(() => handleMessageDisplayClick(tab));
+  });
+
+  browser.menus.onClicked.addListener((info, tab) => {
+    runAfterInitialization(() => handleMenuClick(info, tab));
+  });
+
+  browser.alarms.onAlarm.addListener((alarm) => {
+    runAfterInitialization(() => handleAlarm(alarm));
+  });
+
+  browser.runtime.onMessage.addListener((message) =>
+    initializationPromise
+      .then(() => handleMessage(message))
+      .catch(() => {
+        logger.error('Extension message could not be handled after initialization failure.');
+        return { ok: false, error: 'Mailsift could not initialize.' };
+      })
+  );
+}
+
+registerBackgroundEventListeners();
+initializationPromise = initialize();
+void initializationPromise.catch(() => undefined);
