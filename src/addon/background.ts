@@ -423,7 +423,7 @@ async function handleMenuClick(
     case 'check-threat-intel': {
       const messageId = getContextMenuMessageId(info);
       logger.info(`Context menu: check threat intel triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
-      await threatIntelUseCase.execute(messageId);
+      await threatIntelUseCase.execute(messageId, { userInitiated: true });
       break;
     }
 
