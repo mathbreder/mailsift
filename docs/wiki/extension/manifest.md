@@ -13,7 +13,7 @@ The add-on uses **Manifest V3**, the current standard for Thunderbird extensions
 ```json
 {
   "manifest_version": 3,
-  "name": "Thunderbird Ollama Organizer",
+  "name": "Mailsift",
   "version": "0.1.0",
   "description": "Classify your emails with local AI via Ollama",
   "browser_specific_settings": {

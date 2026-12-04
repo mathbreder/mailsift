@@ -2,10 +2,10 @@
  * Minimalist, safe logger.
  *
  * - Never logs full email bodies (only metadata).
- * - Prefixes messages with [TB-Ollama] for easy identification in the console.
+ * - Prefixes messages with [Mailsift] for easy identification in the console.
  */
 
-const PREFIX = '[TB-Ollama]';
+const PREFIX = '[Mailsift]';
 
 const LOG_BUFFER_KEY = 'debug_log_buffer';
 const LOG_BUFFER_LIMIT = 1000;

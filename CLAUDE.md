@@ -21,8 +21,8 @@ pnpm install
 pnpm build:standard          # build Standard mode -> dist/
 pnpm build:integrated        # build Integrated mode -> dist/ (includes dist/experiment/)
 
-pnpm package:standard        # -> dist/packages/thunderbird-ollama-organizer-standard.xpi
-pnpm package:integrated      # -> dist/packages/thunderbird-ollama-organizer-integrated.xpi
+pnpm package:standard        # -> dist/packages/mailsift-standard.xpi
+pnpm package:integrated      # -> dist/packages/mailsift-integrated.xpi
 
 pnpm build+package:standard  # build then package, standard
 pnpm build+package:integrated

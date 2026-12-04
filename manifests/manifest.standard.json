@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Thunderbird Ollama Organizer Standard",
+  "name": "Mailsift Standard",
   "version": "0.1.0",
   "description": "Classify your emails with local AI via Ollama (Standard mode — low permissions, requires OLLAMA_ORIGINS).",
   "author": "Thunderbird AI",
-  "homepage_url": "https://github.com/thunderbird-ai/thunderbird-ollama-organizer",
+  "homepage_url": "https://github.com/mathbreder/mailsift",
   "browser_specific_settings": {
     "gecko": {
       "id": "thunderbird-ollama-organizer-standard@thunderbird-ai.github.io",

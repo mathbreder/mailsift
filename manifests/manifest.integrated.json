@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Thunderbird Ollama Organizer Integrated",
+  "name": "Mailsift Integrated",
   "version": "0.1.0",
   "description": "Classify your emails with local AI via Ollama (Integrated mode — simpler install, uses a Thunderbird Experiment API, no OLLAMA_ORIGINS needed).",
   "author": "Thunderbird AI",
-  "homepage_url": "https://github.com/thunderbird-ai/thunderbird-ollama-organizer",
+  "homepage_url": "https://github.com/mathbreder/mailsift",
   "browser_specific_settings": {
     "gecko": {
       "id": "thunderbird-ollama-organizer-integrated@thunderbird-ai.github.io",

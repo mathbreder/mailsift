@@ -1,5 +1,5 @@
 {
-  "name": "thunderbird-ollama-organizer",
+  "name": "mailsift",
   "version": "0.1.0",
   "private": true,
   "description": "Classify your emails with local AI via Ollama",

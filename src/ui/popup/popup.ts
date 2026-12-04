@@ -1053,7 +1053,7 @@ async function exportLogs(): Promise<void> {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `tb-ollama-logs-${stamp}.txt`;
+    a.download = `mailsift-logs-${stamp}.txt`;
     a.click();
     URL.revokeObjectURL(url);
     showSaveStatus('success', `Logs exportados (${lines.length} linhas) ✓`);

@@ -62,8 +62,8 @@ export class GenericOpenAIClient implements OllamaClient {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${this.apiKey}`,
           // OpenRouter uses these headers for rankings
-          'HTTP-Referer': 'https://github.com/thunderbird-ai/thunderbird-ollama-organizer',
-          'X-OpenRouter-Title': 'Thunderbird Ollama Organizer',
+          'HTTP-Referer': 'https://github.com/mathbreder/mailsift',
+          'X-OpenRouter-Title': 'Mailsift',
         },
         body: JSON.stringify({
           model: request.model,

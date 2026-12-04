@@ -1,4 +1,4 @@
-# Thunderbird Ollama Organizer — Wiki
+# Mailsift — Wiki
 
 > Classify your emails with local AI via **Ollama**, without sending data to external services.
 

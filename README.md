@@ -1,4 +1,4 @@
-# Thunderbird Ollama Organizer
+# Mailsift
 
 Classify your emails with local AI via **Ollama**, without sending data to external services.
 
@@ -25,7 +25,7 @@ Este add-on é distribuído em dois builds separados, a partir do mesmo código-
 | Configuração extra necessária | Sim — `OLLAMA_ORIGINS` (uma vez) | Não |
 | Como fala com o Ollama | `fetch` direto do WebExtension | Thunderbird Experiment API (`ollamaBridge`), roda no processo privilegiado |
 | Recomendado para | Quem prefere permissões menores e aceita configurar o Ollama uma vez | Quem aceita a permissão forte em troca de instalação mais simples |
-| Pacote | `thunderbird-ollama-organizer-standard.xpi` | `thunderbird-ollama-organizer-integrated.xpi` |
+| Pacote | `mailsift-standard.xpi` | `mailsift-integrated.xpi` |
 
 ### Configurar o Standard Mode no Windows
 
@@ -79,7 +79,7 @@ pnpm package:standard
 pnpm package:integrated
 ```
 
-This creates `dist/packages/thunderbird-ollama-organizer-standard.xpi` or `dist/packages/thunderbird-ollama-organizer-integrated.xpi`.
+This creates `dist/packages/mailsift-standard.xpi` or `dist/packages/mailsift-integrated.xpi`.
 
 ### 3. Load in Thunderbird
 

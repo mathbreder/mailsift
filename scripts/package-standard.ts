@@ -15,7 +15,7 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(__dirname, '..');
 const distDir = resolve(root, 'dist');
 const packagesDir = resolve(distDir, 'packages');
-const outputPath = resolve(packagesDir, 'thunderbird-ollama-organizer-standard.xpi');
+const outputPath = resolve(packagesDir, 'mailsift-standard.xpi');
 
 async function run(): Promise<void> {
   if (!existsSync(resolve(distDir, 'manifest.json'))) {

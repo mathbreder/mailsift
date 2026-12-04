@@ -1,5 +1,5 @@
 /**
- * Background script for Thunderbird Ollama Organizer.
+ * Background script for Mailsift.
  *
  * Responsibilities:
  * - Register the toolbar button click event.
@@ -191,7 +191,7 @@ async function initialize(): Promise<void> {
 
   await setupAlarmListeners();
 
-  logger.info('Thunderbird Ollama Organizer loaded. Button + context menu registered.');
+  logger.info('Mailsift loaded. Button + context menu registered.');
   logger.info(`loaded build ${__BUILD_TIMESTAMP__}`);
 }
 
