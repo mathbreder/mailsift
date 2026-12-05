@@ -3,4 +3,10 @@ dist/
 *.local.*
 docs/superpowers/
 temp/
+.codex-driven-development/
+.claude/
+harness.toml
+.claude-plugin/
+hooks/
+Plans.md
 .ai/worktrees/
