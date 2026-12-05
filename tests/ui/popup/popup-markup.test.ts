@@ -136,6 +136,100 @@ describe('popup.html form fields', () => {
   });
 });
 
+function isInside(element: Element, container: Element): boolean {
+  let current = element.parentNode as Node | null | undefined;
+  while (current) {
+    if (current === container) return true;
+    current = (current as { parentNode?: Node | null }).parentNode;
+  }
+  return false;
+}
+
+function textOf(element: Element): string {
+  return visibleText(element).replace(/\s+/g, ' ').trim();
+}
+
+describe('popup.html automatic analysis tab', () => {
+  const tab = byId('tabQueue');
+  const queueSection = byId('queueSection');
+
+  it('names the tab Análise automática in visible text and aria-label', () => {
+    expect(textOf(tab)).toBe('Análise automática');
+    expect(attr(tab, 'aria-label')).toBe('Análise automática');
+  });
+
+  it('does not expose the old Fila label on any tab', () => {
+    const tabs = elements.filter((el) => attr(el, 'role') === 'tab');
+    expect(tabs.map(textOf)).not.toContain('Fila');
+    expect(tabs.map(textOf)).toEqual(['Histórico', 'Análise automática', 'Configurações', 'Logs']);
+  });
+
+  it('titles the section Análise automática', () => {
+    const title = elements.find((el) => el.tagName === 'h1' && isInside(el, queueSection));
+    expect(title).toBeDefined();
+    expect(textOf(title as Element)).toBe('Análise automática');
+  });
+
+  it('keeps the start/stop bar and the scheduling options inside the tab', () => {
+    for (const id of ['autoAnalysisBar', 'autoAnalysisToggleBtn', 'autoAnalysisEnabled', 'autoAnalysisFields']) {
+      expect(isInside(byId(id), queueSection), `#${id} inside queueSection`).toBe(true);
+    }
+  });
+
+  it('no longer renders the history-style lists in the tab', () => {
+    for (const id of ['queueNextItems', 'queueInProgress', 'queueLastProcessed']) {
+      expect(elements.some((el) => attr(el, 'id') === id), `#${id} removed`).toBe(false);
+    }
+  });
+
+  it('keeps the auto-analysis options out of the settings section', () => {
+    const settingsSection = byId('settingsSection');
+    for (const id of ['autoAnalysisEnabled', 'autoAnalysisFields']) {
+      expect(isInside(byId(id), settingsSection), `#${id} outside settingsSection`).toBe(false);
+    }
+  });
+});
+
+describe('popup.html history groups', () => {
+  const historyList = byId('historyList');
+
+  it('shows in progress, pending and past groups in that order inside the history list', () => {
+    const groups = elements.filter(
+      (el) => (attr(el, 'class') ?? '').split(' ').includes('history-group') && isInside(el, historyList)
+    );
+    const headings = groups.map((group) => {
+      const heading = elements.find((el) => el.tagName === 'h2' && isInside(el, group));
+      return heading ? textOf(heading) : '';
+    });
+    expect(headings).toEqual(['Em andamento', 'Pendentes', 'Anteriores']);
+  });
+
+  it('gives each group heading a level 2 and a labelled region', () => {
+    for (const id of ['historyInProgressTitle', 'historyPendingTitle', 'historyPastTitle']) {
+      expect(byId(id).tagName, `#${id} tag`).toBe('h2');
+    }
+    const regions = elements.filter((el) => el.tagName === 'section' && isInside(el, historyList));
+    expect(regions).toHaveLength(3);
+    for (const region of regions) {
+      expect(attr(region, 'aria-labelledby'), 'group aria-labelledby').toBeTruthy();
+    }
+  });
+
+  it('keeps the past table and search inside the past group only', () => {
+    const past = byId('historyPastContent');
+    expect(isInside(byId('historyTableBody'), past)).toBe(true);
+    expect(isInside(byId('historySearch'), past)).toBe(true);
+    expect(isInside(byId('historyInProgressList'), past)).toBe(false);
+    expect(isInside(byId('historyPendingList'), past)).toBe(false);
+  });
+
+  it('provides list containers and counters for in progress and pending groups', () => {
+    for (const id of ['historyInProgressList', 'historyInProgressCount', 'historyPendingList', 'historyPendingCount']) {
+      expect(byId(id), `#${id}`).toBeDefined();
+    }
+  });
+});
+
 describe('popup.html status and scroll regions', () => {
   it('announces save, connection test and model status changes to assistive technology', () => {
     for (const id of ['saveStatus', 'testResult', 'modelStatus']) {

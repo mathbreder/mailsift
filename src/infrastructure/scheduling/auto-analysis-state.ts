@@ -29,6 +29,9 @@ export interface EmailAnalysisRecord {
   updatedAt: string;
 }
 
+/** States after which discovery and the queue never touch the email again. */
+export const TERMINAL_ANALYSIS_STATES: readonly AnalysisState[] = ['analyzed', 'failed', 'ignored'];
+
 const STORAGE_KEY = 'auto_analysis_state';
 
 async function readAll(): Promise<Record<string, EmailAnalysisRecord>> {

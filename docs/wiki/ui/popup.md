@@ -2,7 +2,7 @@
 
 > Classification history viewer — displays past classification results.
 
-**Files:** `src/ui/popup/popup.html`, `src/ui/popup/popup.css`, `src/ui/popup/popup.ts`
+**Files:** `src/ui/popup/popup.html`, `src/ui/popup/popup.css`, `src/ui/popup/popup.ts`, `src/ui/popup/analysis-groups.ts`
 
 ---
 
@@ -19,6 +19,24 @@ Since the popup runs in a separate context from the background script, it uses `
 | `history:getAll` | Returns all entries | Load history on open or refresh |
 | `history:delete` | Removes entry by ID | Delete individual entries |
 | `history:clear` | Removes all entries | Clear the entire history |
+| `queue:getStatus` | Returns the full automatic-analysis queue, the open (non-terminal) analysis state records, and the session progress | Load the History groups and the Análise automática tab |
+
+## Tabs
+
+The popup has four tabs, in this order:
+
+| Tab (visible text and `aria-label`) | Element id | Content |
+|-------------------------------------|------------|---------|
+| Histórico | `tabHistory` / `historySection` | Three groups of analyses (see History list) |
+| Análise automática | `tabQueue` / `queueSection` | Start/stop of automatic analysis, queue counters, session progress, and the automatic-analysis options |
+| Configurações | `tabSettings` / `settingsSection` | AI provider, model, timeout, sender profile, automatic actions, threat intel, authentication |
+| Logs | `tabLogs` / `logsSection` | Log viewer |
+
+The tab id `tabQueue` is kept from the earlier "Fila" tab; only the visible text and the `aria-label` changed.
+
+The automatic-analysis status bar (`#autoAnalysisBar`, with the start/stop button) lives inside the Análise automática tab. The scheduling options (enabled, time window, active days, batch limit, interval and monitored folders) also live there, not in Configurações. Their form fields keep the same ids, so "Salvar tudo" in Configurações still saves them.
+
+Listings of analyses (in progress, pending and past) are not part of this tab. They are in the History tab.
 
 ## UI states
 
@@ -43,7 +61,19 @@ Displayed when the background script returns an error, with a retry button.
 
 ### History list
 
-History is a **compact table** (one row per email) with a search box above it. Columns:
+The History tab shows three groups, each with its own heading and count, in this order:
+
+- **Em andamento**: the analysis running now (state `in_progress`), newest change first. Each line shows the Message-ID, the folder and the state.
+- **Pendentes**: emails in the automatic-analysis queue that have not started. Each line shows the Message-ID, the folder and the state "Pendente". Queue order is the processing order.
+- **Anteriores**: concluded analyses, the compact table described below (classification and security verdict).
+
+Pending and in-progress entries have no classification or security verdict yet, so those fields are not shown for them. They show only what the queue stores: Message-ID, folder, state and last change time. Subject and sender are not stored in the queue, so they are not shown for these two groups.
+
+The grouping is a pure function, `groupAnalyses` in `src/ui/popup/analysis-groups.ts`. It takes the queue, the open state records and the grouped past history, and returns the three groups. A queued email whose state is terminal (`analyzed`, `failed` or `ignored`) is not listed as pending. A record with an unknown state that is not in the queue is not listed.
+
+The groups are loaded when the popup opens and when the refresh button (`#refreshBtn`) is pressed, and after the actions on a row. They are not refreshed automatically while the tab is open. If the queue cannot be read, the two queue groups show the error and the Anteriores group still loads.
+
+Anteriores is a **compact table** (one row per email) with a search box above it. Columns:
 
 - Date (formatted in Brazilian locale)
 - Subject
