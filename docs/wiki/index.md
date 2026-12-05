@@ -23,6 +23,7 @@
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
 - [AttachmentMetadata](domain/attachment-metadata.md) — metadata-only attachment rules: dangerous and double extensions, type mismatch, macro-capable formats, bidi controls
 - [BrandImpersonation](domain/brand-impersonation.md) — typosquat, homoglyph, and TLD-swap similarity signals against protected brands (advisory, offline)
+- [URL Risk](domain/url-risk.md) — static URL signals (visible vs. destination, IP, shorteners, embedded and rewritten targets); no redirect resolution
 
 ### Application Layer
 
