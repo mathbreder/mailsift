@@ -91,9 +91,11 @@ Before transmission:
 ### Layer 7: Data persistence
 
 - Email bodies are **never saved** to storage
-- History stores only: subject, sender, classification result, and the raw prompt/response exchange
+- History stores only: subject, sender, classification result and verdict metadata. Prompts and raw AI responses are never stored, and URL query/fragment tokens and email addresses in free text are redacted before every write (see `src/shared/redaction.ts`)
+- Records saved before this rule are migrated when read, and the logs and log export go through the same redaction
 - History is capped at 200 entries to prevent unbounded storage growth
 - All history is stored in Thunderbird's `storage.local` (local machine only)
+- Known limits: the subject and sender remain in the history (the popup shows them), and AI summaries and reasons are kept after redaction of URLs and emails
 
 ---
 

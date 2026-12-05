@@ -7,6 +7,7 @@ import {
 } from '../shared/errors.js';
 import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { logger } from '../shared/logger.js';
+import { describeModelValue } from '../shared/redaction.js';
 import { EmailMessage } from '../domain/email-message.js';
 import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
 import {
@@ -388,7 +389,7 @@ export class ClassifySelectedEmailUseCase {
     if (invalidCategories.length > 0) {
       return fail(
         new OllamaInvalidResponseError(
-          `invalid categories: ${invalidCategories.join(', ')}.`
+          `invalid categories: ${invalidCategories.map((c) => describeModelValue(c)).join(', ')}.`
         )
       );
     }
@@ -408,7 +409,7 @@ export class ClassifySelectedEmailUseCase {
     ) {
       return fail(
         new OllamaInvalidResponseError(
-          `invalid priority: "${String(priority)}". Use: high, medium or low.`
+          `invalid priority: "${describeModelValue(priority)}". Use: high, medium or low.`
         )
       );
     }
@@ -431,7 +432,7 @@ export class ClassifySelectedEmailUseCase {
     ) {
       return fail(
         new OllamaInvalidResponseError(
-          `invalid suggested action: "${String(suggested_action)}".`
+          `invalid suggested action: "${describeModelValue(suggested_action)}".`
         )
       );
     }

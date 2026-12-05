@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  MAX_MODEL_VALUE_LENGTH,
+  MAX_STORED_ERROR_LENGTH,
+  REDACTED_CREDENTIAL,
   REDACTED_EMAIL,
   REDACTED_URL,
   buildLogExport,
+  describeModelValue,
   migrateLegacyEntries,
   redactLogLines,
   redactSettingsForExport,
@@ -398,5 +402,116 @@ describe('logger and log buffer', () => {
   it('ignores a non-array buffer value', async () => {
     await browser.storage.local.set({ debug_log_buffer: 'corrupt' });
     await expect(readLogBuffer()).resolves.toEqual([]);
+  });
+
+  it('keeps a token placed after parentheses or in a serialized key out of the console and buffer', async () => {
+    logger.warn(`Retry ${TOKEN_URL.replace('/reset/abc123?', '/a(b)?')} with ${JSON.stringify({ apiKey: 'SYNTHETIC-TOKEN-KEY' })}`);
+    await flush();
+
+    const buffer = await readLogBuffer();
+    expect(buffer.join('\n')).not.toContain('SYNTHETIC-TOKEN');
+    expect(buffer.join('\n')).toContain(REDACTED_CREDENTIAL);
+    expect(consoleLines.join('\n')).not.toContain('SYNTHETIC-TOKEN');
+  });
+});
+
+describe('URL token edge cases', () => {
+  it('redacts a token placed after parentheses, brackets or quotes', () => {
+    expect(redactText('see https://example.com/a(b)?token=SYNTHETIC-TOKEN')).toBe(
+      'see https://example.com'
+    );
+    expect(redactText('see https://example.com/[v]?token=SYNTHETIC-TOKEN')).toBe(
+      'see https://example.com'
+    );
+    expect(redactText("see 'https://example.com/x'y?token=SYNTHETIC-TOKEN'")).toBe(
+      "see 'https://example.com'"
+    );
+  });
+
+  it('keeps sentence punctuation that follows a URL', () => {
+    expect(redactText('open https://example.com/a?token=SYNTHETIC-TOKEN.')).toBe(
+      'open https://example.com.'
+    );
+  });
+
+  it('redacts scheme-less www hosts and keeps only the host', () => {
+    expect(redactText('go to www.example.com/reset?token=SYNTHETIC-TOKEN')).toBe(
+      'go to https://www.example.com'
+    );
+  });
+
+  it('does not treat ordinary words that start with www as URLs', () => {
+    const text = 'wwwx and the www value, nothing else';
+    expect(redactText(text)).toBe(text);
+  });
+});
+
+describe('credential redaction in text', () => {
+  it('redacts a Bearer token', () => {
+    expect(redactText('Authorization Bearer SYNTHETIC-TOKEN-123')).toBe(
+      `Authorization Bearer ${REDACTED_CREDENTIAL}`
+    );
+  });
+
+  it('does not redact the word Bearer when no token follows it', () => {
+    expect(redactText('token type Bearer.')).toBe('token type Bearer.');
+  });
+
+  it('redacts an apiKey value inside a serialized object', () => {
+    const text = JSON.stringify({ apiKey: 'SYNTHETIC-TOKEN-KEY', baseUrl: 'http://localhost:11434' });
+    const out = redactText(text);
+    expect(out).toContain(`"apiKey":"${REDACTED_CREDENTIAL}"`);
+    expect(out).not.toContain('SYNTHETIC-TOKEN-KEY');
+  });
+
+  it('redacts an API key assignment in a query-like string and keeps the next pair', () => {
+    expect(redactText('virusTotalApiKey=SYNTHETIC-TOKEN-VT&x=1')).toBe(
+      `virusTotalApiKey=${REDACTED_CREDENTIAL}&x=1`
+    );
+  });
+
+  it('keeps a sentence that mentions an API key field without a value', () => {
+    const text = 'the apiKey field is empty';
+    expect(redactText(text)).toBe(text);
+  });
+});
+
+describe('stored error bounds', () => {
+  it('bounds a long error to MAX_STORED_ERROR_LENGTH and keeps a short one', () => {
+    const long = stripLegacyContent({ error: 'x'.repeat(MAX_STORED_ERROR_LENGTH + 50) });
+    expect(long.error).toHaveLength(MAX_STORED_ERROR_LENGTH);
+    expect(long.error?.endsWith('...')).toBe(true);
+    expect(stripLegacyContent({ error: 'short' }).error).toBe('short');
+  });
+
+  it('redacts a URL token in an echoed server body before bounding it', () => {
+    const body = `<html>${TOKEN_URL} ${'y'.repeat(400)}</html>`;
+    const out = stripLegacyContent({ error: `Ollama returned HTTP 500: ${body}` });
+    expect(out.error).not.toContain('SYNTHETIC-TOKEN');
+    expect(out.error?.length).toBeLessThanOrEqual(MAX_STORED_ERROR_LENGTH);
+  });
+});
+
+describe('describeModelValue', () => {
+  it('returns a short plain value unchanged', () => {
+    expect(describeModelValue('high')).toBe('high');
+  });
+
+  it('redacts an email address inside a model value', () => {
+    expect(describeModelValue('mail carol@example.com')).toBe(`mail ${REDACTED_EMAIL}`);
+  });
+
+  it('reduces a URL token to scheme and host', () => {
+    expect(describeModelValue(TOKEN_URL)).toBe('https://example.com');
+  });
+
+  it('bounds a long model value to MAX_MODEL_VALUE_LENGTH', () => {
+    expect(describeModelValue('z'.repeat(200))).toHaveLength(MAX_MODEL_VALUE_LENGTH);
+  });
+
+  it('accepts non-string input without throwing', () => {
+    expect(describeModelValue(undefined)).toBe('undefined');
+    expect(describeModelValue(null)).toBe('null');
+    expect(describeModelValue(7)).toBe('7');
   });
 });
