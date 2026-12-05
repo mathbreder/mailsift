@@ -53,11 +53,25 @@ export const SOCIAL_ENGINEERING_PATTERNS: readonly SocialEngineeringPattern[] = 
     regex: /\b(?:codigo|codigos|token|otp) de (?:verificacao|seguranca|autenticacao|acesso|confirmacao|ativacao)\b/g,
   },
   {
+    id: 'pt.credential.sensitive_data_request',
+    group: 'credential_request',
+    language: 'pt',
+    weight: 20,
+    regex: /\b(?:confirme|confirmem|confirma|informe|informem|envie|enviem|digite|digitem|insira|insiram|forneca|fornecam|pedir|peca|pecam|atualize|atualizem|valide|validem|responda|respondam|compartilhe|compartilhem|repasse|repassem|pedimos|solicitamos|solicite|solicitem)\b[^.!?;:\n,]{0,40}?\b(?:dados bancarios|dados sensiveis|dados do cartao|numero do cartao|conta bancaria)\b/g,
+  },
+  {
     id: 'pt.threat.account_restricted',
     group: 'threat',
     language: 'pt',
     weight: 25,
     regex: /\b(?:sua|seu|suas|seus)\s+(?:conta|acesso|cadastro|cartao|perfil|dados|assinatura|servico|plano)\s+(?:sera|serao|foi|foram|esta|estao|ficara|ficarao|vai\s+ser)\s+(?:bloquead[oa]s?|suspens[oa]s?|encerrad[oa]s?|cancelad[oa]s?|excluid[oa]s?|removid[oa]s?|desativad[oa]s?|limitad[oa]s?|restringid[oa]s?)\b/g,
+  },
+  {
+    id: 'pt.threat.account_will_be',
+    group: 'threat',
+    language: 'pt',
+    weight: 25,
+    regex: /(?<!\b(?:sua|seu|suas|seus)\s)\b(?:conta|acesso|cadastro|cartao)\s+(?:sera|serao|ficara|ficarao|vai\s+ser)\s+(?:bloquead[oa]s?|suspens[oa]s?|encerrad[oa]s?|cancelad[oa]s?|desativad[oa]s?)\b/g,
   },
   {
     id: 'pt.threat.legal_consequence',
@@ -130,6 +144,13 @@ export const SOCIAL_ENGINEERING_PATTERNS: readonly SocialEngineeringPattern[] = 
     regex: /\bem\s+nome\s+d[oae]s?\s+(?:banco|receita|policia|justica|departamento|equipe|setor|empresa)\b/g,
   },
   {
+    id: 'pt.authority.security_team_reference',
+    group: 'authority',
+    language: 'pt',
+    weight: 10,
+    regex: /\b(?:equipe|time|departamento|setor)\s+de\s+(?:seguranca|ti|fraudes?|suporte\s+tecnico|tecnologia\s+da\s+informacao)\b/g,
+  },
+  {
     id: 'pt.risky.click_link',
     group: 'risky_action',
     language: 'pt',
@@ -165,11 +186,25 @@ export const SOCIAL_ENGINEERING_PATTERNS: readonly SocialEngineeringPattern[] = 
     regex: /\b(?:verification|security|one-time|one time|access|login|confirmation|activation) (?:code|pin|password)\b/g,
   },
   {
+    id: 'en.credential.sensitive_data_request',
+    group: 'credential_request',
+    language: 'en',
+    weight: 20,
+    regex: /\b(?:provide|provides|confirm|verify|send|share|enter|update|submit|give|type)\b[^.!?;:\n,]{0,40}?\b(?:bank details|banking details|bank account|account number|card number|routing number|social security number|sensitive information)\b/g,
+  },
+  {
     id: 'en.threat.account_restricted',
     group: 'threat',
     language: 'en',
     weight: 25,
     regex: /\byour (?:account|access|profile|card|data|subscription|mailbox|service) (?:will be|has been|have been|is being|was|is|are) (?:suspended|blocked|locked|closed|terminated|deleted|disabled|restricted|limited|cancell?ed|removed)\b/g,
+  },
+  {
+    id: 'en.threat.account_will_be',
+    group: 'threat',
+    language: 'en',
+    weight: 25,
+    regex: /(?<!\b(?:your|my)\s)\b(?:account|access|mailbox|card) (?:will be|is going to be|is about to be|will get) (?:suspended|blocked|locked|closed|terminated|disabled|restricted|limited)\b/g,
   },
   {
     id: 'en.threat.legal_action',
@@ -226,6 +261,13 @@ export const SOCIAL_ENGINEERING_PATTERNS: readonly SocialEngineeringPattern[] = 
     language: 'en',
     weight: 15,
     regex: /\bon behalf of (?:the\s+)?(?:bank|police|irs|tax office|it department|security team|fraud department)\b/g,
+  },
+  {
+    id: 'en.authority.it_team_reference',
+    group: 'authority',
+    language: 'en',
+    weight: 10,
+    regex: /\b(?:it department|security team|security department|fraud department|fraud team)\b/g,
   },
   {
     id: 'en.risky.click_link',
