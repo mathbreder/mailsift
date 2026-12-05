@@ -6,6 +6,8 @@
 import { logger } from '../../shared/logger.js';
 import { fail, ok, type Result } from '../../shared/result.js';
 
+const log = logger.scoped('auto-analysis');
+
 export interface FolderRef {
   accountId: string;
   folderPath: string;
@@ -26,7 +28,7 @@ export function validateMailFolderId(folderId: unknown): Result<string> {
     return ok(folderId);
   }
   const received = describeArgumentType(folderId);
-  logger.warn(`messages.list not called: MailFolderId must be a non-empty string (received ${received}).`);
+  log.warn(`messages.list not called: MailFolderId must be a non-empty string (received ${received}).`);
   return fail(new Error(`invalid MailFolderId (received ${received})`));
 }
 
@@ -52,7 +54,7 @@ export async function listAccountsWithFolders(): Promise<BrowserNS.MailAccount[]
   try {
     return await browser.accounts.list(true);
   } catch (error) {
-    logger.error('Failed to list mail accounts/folders:', error);
+    log.error('Failed to list mail accounts/folders:', error);
     return [];
   }
 }

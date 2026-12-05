@@ -10,6 +10,8 @@ import { Result, ok, fail } from '../../shared/result.js';
 import { logger } from '../../shared/logger.js';
 import type { ThreatIntelFinding } from '../../domain/threat-intel.js';
 
+const log = logger.scoped('threat-intel');
+
 const URLSCAN_BASE_URL = 'https://urlscan.io/api/v1';
 const TIMEOUT_MS = 10_000;
 
@@ -73,7 +75,7 @@ export class UrlscanClient {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      logger.error(`urlscan.io lookup failed for "${target}":`, error);
+      log.error(`urlscan.io lookup failed for "${target}":`, error);
       return fail(new Error(`Falha ao consultar urlscan.io para "${target}": ${message}`));
     }
   }

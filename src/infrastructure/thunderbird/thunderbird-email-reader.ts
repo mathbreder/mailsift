@@ -21,6 +21,8 @@ import {
   htmlToVisibleText,
 } from '../html/inert-html.js';
 
+const log = logger.scoped('thunderbird');
+
 /**
  * Email reader via the Thunderbird API.
  *
@@ -53,13 +55,13 @@ export class ThunderbirdEmailReader {
       }
       const header = headerResult.value;
 
-      logger.emailMeta(header.id);
+      log.emailMeta(header.id);
 
       // Get full message content
       const full = await browser.messages.getFull(header.id);
 
       // Debug: log what we got back
-      logger.info(
+      log.info(
         `Full message contentType=${full.contentType} ` +
         `body.length=${(full.body ?? '').length} ` +
         `parts=${full.parts?.length ?? 0} ` +
@@ -68,7 +70,7 @@ export class ThunderbirdEmailReader {
       if (full.parts && full.parts.length > 0) {
         for (let i = 0; i < full.parts.length; i++) {
           const p = full.parts[i] as any;
-          logger.info(
+          log.info(
             `  Part[${i}]: contentType=${p.contentType} ` +
             `body.length=${(p.body ?? '').length} ` +
             `parts=${p.parts?.length ?? 0}`
@@ -79,7 +81,7 @@ export class ThunderbirdEmailReader {
       // Extract text body
       const textBody = this.extractTextBody(full);
 
-      logger.info(`Extracted body length=${textBody.length}`);
+      log.info(`Extracted body length=${textBody.length}`);
 
       const truncatedBody = truncateBody(textBody);
       const securityBodyText = truncateSecurityBody(textBody);

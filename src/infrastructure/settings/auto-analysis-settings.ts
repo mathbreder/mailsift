@@ -8,6 +8,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('settings');
+
 /** A monitored folder, identified by account + path. */
 export interface MonitoredFolder {
   accountId: string;
@@ -59,7 +61,7 @@ export const autoAnalysisSettingsRepo = {
       }
       return { ...DEFAULT_AUTO_ANALYSIS_SETTINGS, ...data };
     } catch (error) {
-      logger.error('Failed to read auto-analysis settings:', error);
+      log.error('Failed to read auto-analysis settings:', error);
       return { ...DEFAULT_AUTO_ANALYSIS_SETTINGS };
     }
   },
@@ -67,9 +69,9 @@ export const autoAnalysisSettingsRepo = {
   async save(settings: AutoAnalysisSettings): Promise<void> {
     try {
       await browser.storage.local.set({ [STORAGE_KEY]: settings });
-      logger.info('Auto-analysis settings saved.');
+      log.info('Auto-analysis settings saved.');
     } catch (error) {
-      logger.error('Failed to save auto-analysis settings:', error);
+      log.error('Failed to save auto-analysis settings:', error);
       throw error;
     }
   },

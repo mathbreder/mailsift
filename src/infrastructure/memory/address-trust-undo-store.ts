@@ -9,6 +9,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('trust');
+
 /** Storage key for the last address-trust action. */
 const LAST_ACTION_KEY = 'sender_address_trust_last';
 
@@ -49,7 +51,7 @@ export const addressTrustUndoStore = {
       const data = result[LAST_ACTION_KEY];
       return isLastAction(data) ? data : undefined;
     } catch (error) {
-      logger.error('Failed to read last address trust action:', error);
+      log.error('Failed to read last address trust action:', error);
       return undefined;
     }
   },
@@ -59,7 +61,7 @@ export const addressTrustUndoStore = {
     try {
       await browser.storage.local.set({ [LAST_ACTION_KEY]: record });
     } catch (error) {
-      logger.error('Failed to save last address trust action:', error);
+      log.error('Failed to save last address trust action:', error);
     }
   },
 
@@ -68,7 +70,7 @@ export const addressTrustUndoStore = {
     try {
       await browser.storage.local.remove(LAST_ACTION_KEY);
     } catch (error) {
-      logger.error('Failed to clear last address trust action:', error);
+      log.error('Failed to clear last address trust action:', error);
     }
   },
 };

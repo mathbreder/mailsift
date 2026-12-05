@@ -40,6 +40,8 @@ import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analy
 import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
 import { autoAnalysisSettingsRepo } from '../infrastructure/settings/auto-analysis-settings.js';
 
+const log = logger.scoped('background');
+
 // ── Message protocol ────────────────────────────────────────────
 
 /** Messages the popup can send to the background. */
@@ -192,10 +194,10 @@ async function initialize(): Promise<void> {
     await registerToolbarAndMenus();
     await setupAlarmListeners();
     await runStartupPrivacyMigration();
-    logger.info('Mailsift loaded. Button + context menu registered.');
-    logger.info(`loaded build ${__BUILD_TIMESTAMP__}`);
+    log.info('Mailsift loaded. Button + context menu registered.');
+    log.info(`loaded build ${__BUILD_TIMESTAMP__}`);
   } catch {
-    logger.error('Background initialization failed.');
+    log.error('Background initialization failed.');
     throw new Error('Mailsift initialization failed.');
   }
 }
@@ -217,7 +219,7 @@ async function runStartupPrivacyMigration(): Promise<void> {
     try {
       await step();
     } catch (error) {
-      logger.error(`Startup privacy migration failed for ${name}:`, error);
+      log.error(`Startup privacy migration failed for ${name}:`, error);
     }
   }
 }
@@ -349,7 +351,7 @@ async function handleMessage(
     }
   } catch (error) {
     const msg2 = error instanceof Error ? error.message : 'Unknown error';
-    logger.error('Message handler error:', error);
+    log.error('Message handler error:', error);
     return { ok: false, error: msg2 };
   }
 }
@@ -360,20 +362,20 @@ async function handleMessage(
  * button. Does nothing when the displayed message cannot be resolved.
  */
 async function handleMessageDisplayClick(tab?: BrowserNS.MailTab): Promise<void> {
-  logger.info('"Classify with AI" button clicked.');
+  log.info('"Classify with AI" button clicked.');
 
   let displayedMessages: BrowserNS.MailMessageListPart | undefined;
   try {
     displayedMessages =
       tab?.id === undefined ? undefined : await browser.messageDisplay.getDisplayedMessages(tab.id);
   } catch (error) {
-    logger.warn('Could not resolve the displayed message, classification skipped:', error);
+    log.warn('Could not resolve the displayed message, classification skipped:', error);
     return;
   }
 
   const messageId = displayedMessages?.messages[0]?.id;
   if (messageId === undefined) {
-    logger.warn('No displayed message could be resolved, classification skipped.');
+    log.warn('No displayed message could be resolved, classification skipped.');
     return;
   }
 
@@ -400,7 +402,7 @@ async function handleMenuClick(
   switch (info.menuItemId) {
     case 'classify-email': {
       const messageId = getContextMenuMessageId(info);
-      logger.info(`Context menu: classify email triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
+      log.info(`Context menu: classify email triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
       activeClassifications++;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
@@ -417,7 +419,7 @@ async function handleMenuClick(
 
     case 'analyze-security': {
       const messageId = getContextMenuMessageId(info);
-      logger.info(`Context menu: analyze security triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
+      log.info(`Context menu: analyze security triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
       activeClassifications++;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
@@ -433,43 +435,43 @@ async function handleMenuClick(
 
     case 'check-threat-intel': {
       const messageId = getContextMenuMessageId(info);
-      logger.info(`Context menu: check threat intel triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
+      log.info(`Context menu: check threat intel triggered (messageId=${messageId ?? '(fallback to selection)'}).`);
       await threatIntelUseCase.execute(messageId, { userInitiated: true });
       break;
     }
 
     case 'mark-sender-trusted': {
-      logger.info('Context menu: mark sender as trusted requested.');
+      log.info('Context menu: mark sender as trusted requested.');
       await handleSenderFeedback(info, 'trusted');
       break;
     }
 
     case 'mark-sender-blocked': {
-      logger.info('Context menu: mark sender as blocked requested.');
+      log.info('Context menu: mark sender as blocked requested.');
       await handleSenderFeedback(info, 'blocked');
       break;
     }
 
     case 'mark-address-trusted': {
-      logger.info('Context menu: mark address as trusted requested.');
+      log.info('Context menu: mark address as trusted requested.');
       await handleAddressTrustFeedback(info, 'trust');
       break;
     }
 
     case 'mark-address-blocked': {
-      logger.info('Context menu: mark address as blocked requested.');
+      log.info('Context menu: mark address as blocked requested.');
       await handleAddressTrustFeedback(info, 'block');
       break;
     }
 
     case 'undo-address-trust': {
-      logger.info('Context menu: undo address trust mark requested.');
+      log.info('Context menu: undo address trust mark requested.');
       await handleAddressTrustUndo();
       break;
     }
 
     case 'view-history':
-      logger.info('Context menu: open history requested.');
+      log.info('Context menu: open history requested.');
       await openHistoryPage();
       break;
   }
@@ -494,7 +496,7 @@ async function handleSenderFeedback(
 
   const domain = domainOf(senderResult.value);
   if (!domain) {
-    logger.warn('Could not extract a domain from the sender address; sender feedback skipped.');
+    log.warn('Could not extract a domain from the sender address; sender feedback skipped.');
     return;
   }
 
@@ -562,13 +564,13 @@ async function handleAddressTrustUndo(): Promise<void> {
  * Opens the history viewer in a new Thunderbird tab.
  */
 async function openHistoryPage(): Promise<void> {
-  logger.info('Dashboard button clicked.');
+  log.info('Dashboard button clicked.');
   try {
     const url = browser.runtime.getURL('popup.html');
     await browser.tabs.create({ url, active: true });
-    logger.info('Dashboard tab created.');
+    log.info('Dashboard tab created.');
   } catch {
-    logger.error('Dashboard tab could not be opened.');
+    log.error('Dashboard tab could not be opened.');
   }
 }
 
@@ -658,7 +660,7 @@ async function registerToolbarAndMenus(): Promise<void> {
 
 function runAfterInitialization(handler: () => Promise<void>): void {
   void initializationPromise.then(handler).catch(() => {
-    logger.error('Background event could not be handled.');
+    log.error('Background event could not be handled.');
   });
 }
 
@@ -683,7 +685,7 @@ function registerBackgroundEventListeners(): void {
     initializationPromise
       .then(() => handleMessage(message))
       .catch(() => {
-        logger.error('Extension message could not be handled after initialization failure.');
+        log.error('Extension message could not be handled after initialization failure.');
         return { ok: false, error: 'Mailsift could not initialize.' };
       })
   );

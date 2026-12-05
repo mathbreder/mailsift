@@ -10,6 +10,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('auto-analysis');
+
 export interface AutoAnalysisSession {
   /** Local date (YYYY-MM-DD) of the current run. */
   date: string;
@@ -48,7 +50,7 @@ export const autoAnalysisSessionRepo = {
     try {
       return await readSession();
     } catch (error) {
-      logger.error('Failed to read auto-analysis session:', error);
+      log.error('Failed to read auto-analysis session:', error);
       return { date: todayLocalDate(), processedCount: 0, lastProcessedAt: null };
     }
   },
@@ -61,7 +63,7 @@ export const autoAnalysisSessionRepo = {
       session.lastProcessedAt = new Date().toISOString();
       await writeSession(session);
     } catch (error) {
-      logger.error('Failed to update auto-analysis session:', error);
+      log.error('Failed to update auto-analysis session:', error);
     }
   },
 };

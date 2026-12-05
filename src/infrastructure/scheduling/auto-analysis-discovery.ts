@@ -18,6 +18,8 @@ import {
 import type { AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('auto-analysis');
+
 /** Max new items added to the queue per discovery pass. */
 const REFILL_CHUNK_SIZE = 20;
 
@@ -47,7 +49,7 @@ async function resolveMonitoredFolders(
   const inboxRefs = getInboxFolders(accounts);
 
   if (inboxRefs.length === 0) {
-    logger.warn(`Auto-analysis: no inbox resolved. ${describeAccounts(accounts)}`);
+    log.warn(`Auto-analysis: no inbox resolved. ${describeAccounts(accounts)}`);
   }
 
   const resolved: ResolvedFolder[] = [];
@@ -121,15 +123,15 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
         page = await browser.messages.continueList(page.id);
       }
     } catch (error) {
-      logger.error(`Failed to scan folder ${folderPath} for auto-analysis:`, error);
+      log.error(`Failed to scan folder ${folderPath} for auto-analysis:`, error);
     }
 
-    logger.info(
+    log.info(
       `Auto-analysis scan ${folderPath} (${accountId}): ` +
       `scanned=${stats.scanned} terminal=${stats.terminal} ` +
       `queued=${stats.queued} enqueued=${stats.enqueued}`
     );
   }
 
-  logger.info(`Auto-analysis discovery: enqueued ${added} email(s).`);
+  log.info(`Auto-analysis discovery: enqueued ${added} email(s).`);
 }

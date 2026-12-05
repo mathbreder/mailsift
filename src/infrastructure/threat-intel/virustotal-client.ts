@@ -10,6 +10,8 @@ import { Result, ok, fail } from '../../shared/result.js';
 import { logger } from '../../shared/logger.js';
 import type { ThreatIntelFinding } from '../../domain/threat-intel.js';
 
+const log = logger.scoped('threat-intel');
+
 const VT_BASE_URL = 'https://www.virustotal.com/api/v3';
 const TIMEOUT_MS = 10_000;
 
@@ -93,7 +95,7 @@ export class VirusTotalClient {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      logger.error(`VirusTotal lookup failed for "${target}":`, error);
+      log.error(`VirusTotal lookup failed for "${target}":`, error);
       return fail(new Error(`Falha ao consultar VirusTotal para "${target}": ${message}`));
     }
   }

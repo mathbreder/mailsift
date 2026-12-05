@@ -33,6 +33,8 @@ import { reconcileSuggestedAction } from '../domain/suggested-action.js';
 import { analysisConfidenceOf, type AnalysisCoverage } from '../domain/analysis-coverage.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
+const log = logger.scoped('security');
+
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
 
@@ -175,7 +177,7 @@ export class AnalyzeEmailSecurityUseCase {
 
       if (passive.status === 'injection-detected') {
         const injectionCheck = passive.injection;
-        logger.warn(
+        log.warn(
           `Prompt injection detected during security analysis of email #${email.id}.`
         );
         const injectionError = new PromptInjectionDetectedError(
@@ -285,13 +287,13 @@ export class AnalyzeEmailSecurityUseCase {
       const silentSuccess = trigger === 'auto' && verdict.riskScore < NOTIFICATION_RISK_THRESHOLD;
       await this.notificationService.showSecurityVerdict(verdict, { silent: silentSuccess });
 
-      logger.info('Security analysis completed successfully.');
+      log.info('Security analysis completed successfully.');
     } catch (error) {
       const err =
         error instanceof Error
           ? error
           : new Error('Unexpected error while analyzing email security.');
-      logger.error('Unexpected error in security use case:', error);
+      log.error('Unexpected error in security use case:', error);
       await this.notificationService.showError(err, { silent: silentErrors });
     }
   }

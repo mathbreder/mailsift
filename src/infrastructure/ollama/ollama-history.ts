@@ -16,6 +16,8 @@
 import { logger } from '../../shared/logger.js';
 import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction.js';
 
+const log = logger.scoped('history');
+
 /**
  * Partial fields that can be updated on an existing history entry.
  * `id` and `timestamp` are never overwritten by an update.
@@ -88,9 +90,9 @@ async function readAllEntries(): Promise<HistoryEntry[]> {
   if (migration.changed) {
     try {
       await writeAllEntries(migration.entries as HistoryEntry[]);
-      logger.info('Classification history migrated to the redacted format.');
+      log.info('Classification history migrated to the redacted format.');
     } catch (error) {
-      logger.error('Failed to write back migrated classification history:', error);
+      log.error('Failed to write back migrated classification history:', error);
     }
   }
   return migration.entries as HistoryEntry[];
@@ -119,7 +121,7 @@ export const historyRepo = {
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
     } catch (error) {
-      logger.error('Failed to read classification history:', error);
+      log.error('Failed to read classification history:', error);
       return [];
     }
   },
@@ -164,10 +166,10 @@ export const historyRepo = {
       }
 
       await writeAllEntries(entries);
-      logger.info(`History entry saved (#${fullEntry.id})`);
+      log.info(`History entry saved (#${fullEntry.id})`);
       return fullEntry.id;
     } catch (error) {
-      logger.error('Failed to save classification history:', error);
+      log.error('Failed to save classification history:', error);
       return '';
     }
   },
@@ -181,14 +183,14 @@ export const historyRepo = {
       const entries = await readAllEntries();
       const idx = entries.findIndex((e) => e.id === id);
       if (idx === -1) {
-        logger.warn(`History entry #${id} not found for update.`);
+        log.warn(`History entry #${id} not found for update.`);
         return;
       }
       entries[idx] = stripLegacyContent({ ...entries[idx], ...fields });
       await writeAllEntries(entries);
-      logger.info(`History entry updated (#${id})`);
+      log.info(`History entry updated (#${id})`);
     } catch (error) {
-      logger.error('Failed to update classification history:', error);
+      log.error('Failed to update classification history:', error);
     }
   },
 
@@ -203,7 +205,7 @@ export const historyRepo = {
         await writeAllEntries(filtered);
       }
     } catch (error) {
-      logger.error('Failed to delete history entry:', error);
+      log.error('Failed to delete history entry:', error);
     }
   },
 
@@ -213,9 +215,9 @@ export const historyRepo = {
   async clear(): Promise<void> {
     try {
       await browser.storage.local.remove(STORAGE_KEY);
-      logger.info('Classification history cleared.');
+      log.info('Classification history cleared.');
     } catch (error) {
-      logger.error('Failed to clear classification history:', error);
+      log.error('Failed to clear classification history:', error);
     }
   },
 

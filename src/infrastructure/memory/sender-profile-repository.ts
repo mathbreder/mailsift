@@ -21,6 +21,8 @@ import {
   recordObservation,
 } from '../../domain/sender-profile.js';
 
+const log = logger.scoped('sender-profile');
+
 /** Maximum number of distinct sender profiles retained in storage. */
 const MAX_PROFILES = 500;
 
@@ -114,7 +116,7 @@ async function setManualFlag(
 
     await writeAll(profiles);
   } catch (error) {
-    logger.error(`Failed to update manual flag for sender "${domain}":`, error);
+    log.error(`Failed to update manual flag for sender "${domain}":`, error);
   }
 }
 
@@ -124,7 +126,7 @@ async function setAddressFlag(
 ): Promise<void> {
   const key = normalizeTrustAddress(address);
   if (!key) {
-    logger.warn('Ignored address trust update: malformed address.');
+    log.warn('Ignored address trust update: malformed address.');
     return;
   }
 
@@ -134,14 +136,14 @@ async function setAddressFlag(
     evictOldestAddressFlagIfNeeded(flagsByAddress);
     await writeAddressTrust(flagsByAddress);
   } catch (error) {
-    logger.error('Failed to update address trust flag:', error);
+    log.error('Failed to update address trust flag:', error);
   }
 }
 
 async function clearAddressFlag(address: string): Promise<void> {
   const key = normalizeTrustAddress(address);
   if (!key) {
-    logger.warn('Ignored address trust clear: malformed address.');
+    log.warn('Ignored address trust clear: malformed address.');
     return;
   }
 
@@ -151,7 +153,7 @@ async function clearAddressFlag(address: string): Promise<void> {
     delete flagsByAddress[key];
     await writeAddressTrust(flagsByAddress);
   } catch (error) {
-    logger.error('Failed to clear address trust flag:', error);
+    log.error('Failed to clear address trust flag:', error);
   }
 }
 
@@ -168,7 +170,7 @@ export const senderProfileRepo = {
       const profiles = await readAll();
       return profiles[domain];
     } catch (error) {
-      logger.error(`Failed to read sender profile for "${domain}":`, error);
+      log.error(`Failed to read sender profile for "${domain}":`, error);
       return undefined;
     }
   },
@@ -179,7 +181,7 @@ export const senderProfileRepo = {
       const profiles = await readAll();
       return Object.values(profiles);
     } catch (error) {
-      logger.error('Failed to read sender profiles:', error);
+      log.error('Failed to read sender profiles:', error);
       return [];
     }
   },
@@ -205,7 +207,7 @@ export const senderProfileRepo = {
       await writeAll(profiles);
       return outcome.profile;
     } catch (error) {
-      logger.error(`Failed to save sender profile for "${observation.domain}":`, error);
+      log.error(`Failed to save sender profile for "${observation.domain}":`, error);
       return undefined;
     }
   },
@@ -244,7 +246,7 @@ export const senderProfileRepo = {
       const [byAddress, byDomain] = await Promise.all([readAddressTrust(), readAll()]);
       return { byAddress, byDomain };
     } catch (error) {
-      logger.error('Failed to read sender trust flags:', error);
+      log.error('Failed to read sender trust flags:', error);
       return { byAddress: {}, byDomain: {} };
     }
   },

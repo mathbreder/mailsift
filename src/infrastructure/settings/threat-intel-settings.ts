@@ -9,6 +9,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('settings');
+
 /** Persisted settings for the threat-intel lookup feature. */
 export interface ThreatIntelSettings {
   /** Turns the feature on/off. Also gates the optional host permission. */
@@ -38,7 +40,7 @@ export const threatIntelSettingsRepo = {
       }
       return { ...DEFAULT_THREAT_INTEL_SETTINGS, ...data };
     } catch (error) {
-      logger.error('Failed to read threat intel settings:', error);
+      log.error('Failed to read threat intel settings:', error);
       return { ...DEFAULT_THREAT_INTEL_SETTINGS };
     }
   },
@@ -46,9 +48,9 @@ export const threatIntelSettingsRepo = {
   async save(settings: ThreatIntelSettings): Promise<void> {
     try {
       await browser.storage.local.set({ [STORAGE_KEY]: settings });
-      logger.info('Threat intel settings saved.');
+      log.info('Threat intel settings saved.');
     } catch (error) {
-      logger.error('Failed to save threat intel settings:', error);
+      log.error('Failed to save threat intel settings:', error);
       throw error;
     }
   },

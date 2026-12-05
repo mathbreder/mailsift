@@ -11,6 +11,8 @@ import { Result, ok, fail } from '../../shared/result.js';
 import { logger } from '../../shared/logger.js';
 import { listAccountsWithFolders, findJunkFolder, getAccountFolders } from '../scheduling/mail-folder-discovery.js';
 
+const log = logger.scoped('thunderbird');
+
 export class ThunderbirdMessageActionService {
   /**
    * Marks a message as junk. Thunderbird's own junk-handling then
@@ -20,7 +22,7 @@ export class ThunderbirdMessageActionService {
   async markAsJunk(messageId: number): Promise<Result<void>> {
     try {
       await browser.messages.update(messageId, { junk: true });
-      logger.info(`Email #${messageId} marked as junk.`);
+      log.info(`Email #${messageId} marked as junk.`);
       return ok(undefined);
     } catch (error) {
       if (error instanceof Error) return fail(error);
@@ -57,7 +59,7 @@ export class ThunderbirdMessageActionService {
       }
 
       await browser.messages.move([messageId], junkFolder.id);
-      logger.info(`Email #${messageId} moved to Junk folder ("${junkFolder.path}").`);
+      log.info(`Email #${messageId} moved to Junk folder ("${junkFolder.path}").`);
       return ok(undefined);
     } catch (error) {
       if (error instanceof Error) return fail(error);

@@ -12,6 +12,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('auto-analysis');
+
 export type AnalysisState =
   | 'not_analyzed'
   | 'in_progress'
@@ -51,7 +53,7 @@ export const autoAnalysisStateRepo = {
     try {
       return await readAll();
     } catch (error) {
-      logger.error('Failed to read analysis state map:', error);
+      log.error('Failed to read analysis state map:', error);
       return {};
     }
   },
@@ -62,7 +64,7 @@ export const autoAnalysisStateRepo = {
       const all = await readAll();
       return all[headerMessageId];
     } catch (error) {
-      logger.error(`Failed to read analysis state for ${headerMessageId}:`, error);
+      log.error(`Failed to read analysis state for ${headerMessageId}:`, error);
       return undefined;
     }
   },
@@ -94,7 +96,7 @@ export const autoAnalysisStateRepo = {
       };
       await writeAll(all);
     } catch (error) {
-      logger.error(`Failed to set analysis state for ${headerMessageId}:`, error);
+      log.error(`Failed to set analysis state for ${headerMessageId}:`, error);
     }
   },
 
@@ -123,7 +125,7 @@ export const autoAnalysisStateRepo = {
       await writeAll(all);
       return attempts;
     } catch (error) {
-      logger.error(`Failed to increment analysis attempts for ${headerMessageId}:`, error);
+      log.error(`Failed to increment analysis attempts for ${headerMessageId}:`, error);
       // Try to safely read the current attempt count without persisting changes
       try {
         const all = await readAll();
