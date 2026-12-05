@@ -4,6 +4,7 @@ import {
   constrainClassification,
   extractLinkDomains,
   lastExtension,
+  type ClassificationAdjustmentReason,
 } from '../domain/security-signal-detector.js';
 import { runPassiveAnalysis } from './passive-analysis-pipeline.js';
 import { authVerificationSettingsRepo } from '../infrastructure/settings/auth-verification-settings.js';
@@ -31,6 +32,14 @@ import type { SenderObservation } from '../domain/sender-profile.js';
 
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
+
+/** User-facing reason appended when `constrainClassification` adjusts the AI verdict. */
+function adjustmentMessage(reason: ClassificationAdjustmentReason, riskScore: number): string {
+  if (reason === 'trust_requires_user_mark') {
+    return 'Classificação ajustada: confiança exige marca do usuário.';
+  }
+  return `Classificação ajustada: os sinais determinísticos não sustentam o veredito (score ${riskScore}).`;
+}
 
 /** Selects and enforces the bounded body used only by security analysis. */
 export function getSecurityAnalysisBody(
@@ -281,13 +290,11 @@ export class AnalyzeEmailSecurityUseCase {
     riskScore: number,
     signals: readonly DetectedSignal[]
   ): SecurityVerdict {
-    const constrained = constrainClassification(content.classification, riskScore);
-    const finalReasons = constrained.adjusted
-      ? [
-          ...content.reasons,
-          `Classificação ajustada: os sinais determinísticos não sustentam o veredito (score ${riskScore}).`,
-        ]
-      : content.reasons;
+    const constrained = constrainClassification(content.classification, riskScore, signals);
+    const finalReasons =
+      constrained.adjusted && constrained.reason
+        ? [...content.reasons, adjustmentMessage(constrained.reason, riskScore)]
+        : content.reasons;
 
     return {
       classification: constrained.classification as SecurityClassification,

@@ -250,18 +250,44 @@ function checkLink(link: { text: string; href: string }): DetectedSignal | undef
   return undefined;
 }
 
+/** Why `constrainClassification` changed the AI's classification. */
+export type ClassificationAdjustmentReason = 'escalation_unsupported' | 'trust_requires_user_mark';
+
 /**
- * Keeps the AI from escalating a verdict the deterministic signals do not
- * support: below `ESCALATION_SCORE_FLOOR`, `suspicious` and
- * `possible_phishing` are downgraded to `probably_safe`.
+ * Keeps the AI from escalating or trusting a verdict the deterministic signals
+ * do not support.
+ *
+ * - `trusted` is kept only when `signals` contains `known_trusted_sender`, the
+ *   explicit mark of the user. Without it the verdict becomes `probably_safe`
+ *   (`trust_requires_user_mark`), whatever the score is. Authentication results
+ *   are not used as trust evidence: an attacker-controlled domain can pass
+ *   SPF/DKIM aligned with its own From, so a pass proves control of the domain,
+ *   not that the sender is safe.
+ * - Below `ESCALATION_SCORE_FLOOR`, `suspicious` and `possible_phishing` are
+ *   downgraded to `probably_safe` (`escalation_unsupported`).
+ *
+ * `signals` defaults to none, so a caller that does not pass it gets the
+ * fail-closed behavior: `trusted` is always downgraded.
  */
 export function constrainClassification<T extends string>(
   classification: T,
-  riskScore: number
-): { classification: T | 'probably_safe'; adjusted: boolean } {
+  riskScore: number,
+  signals: readonly DetectedSignal[] = []
+): {
+  classification: T | 'probably_safe';
+  adjusted: boolean;
+  reason?: ClassificationAdjustmentReason;
+} {
+  if (classification === 'trusted') {
+    const userTrusted = signals.some((signal) => signal.code === 'known_trusted_sender');
+    if (!userTrusted) {
+      return { classification: 'probably_safe', adjusted: true, reason: 'trust_requires_user_mark' };
+    }
+    return { classification, adjusted: false };
+  }
   const escalating = classification === 'suspicious' || classification === 'possible_phishing';
   if (escalating && riskScore < ESCALATION_SCORE_FLOOR) {
-    return { classification: 'probably_safe', adjusted: true };
+    return { classification: 'probably_safe', adjusted: true, reason: 'escalation_unsupported' };
   }
   return { classification, adjusted: false };
 }

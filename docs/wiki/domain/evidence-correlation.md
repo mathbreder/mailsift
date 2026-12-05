@@ -72,6 +72,27 @@ The total stays `min(100, sum of scoreImpact)`. The changes against the pre-MS-1
 
 A message that reaches the composite rule can change classification through `constrainClassification`, because the floor is `ESCALATION_SCORE_FLOOR` (20) and the score moves up.
 
+## Classification constraints (`constrainClassification`)
+
+The AI verdict is passed through `constrainClassification` (`src/domain/security-signal-detector.ts`) before it is stored. Two rules apply:
+
+| AI classification | Condition | Result | `reason` |
+|---|---|---|---|
+| `trusted` | `known_trusted_sender` is in the signals (explicit user mark) | kept | none |
+| `trusted` | no `known_trusted_sender` (including score 0 and no signals) | `probably_safe`, `adjusted: true` | `trust_requires_user_mark` |
+| `suspicious` or `possible_phishing` | score below `ESCALATION_SCORE_FLOOR` (20) | `probably_safe`, `adjusted: true` | `escalation_unsupported` |
+| `suspicious` or `possible_phishing` | score at or above 20 | kept | none |
+| any other value | - | unchanged | none |
+
+- The signals argument is optional and defaults to none. A caller that omits it gets the fail-closed result: `trusted` is always downgraded.
+- The use case (`AnalyzeEmailSecurityUseCase.buildVerdict`) appends a Portuguese reason to the verdict for each adjustment. For `trust_requires_user_mark` the text is "Classificação ajustada: confiança exige marca do usuário."
+- Authentication results (SPF, DKIM, DMARC) are **not** trust evidence. `assessAuthentication` exposes `alignedPass`, but an aligned pass only shows that the sender domain controls the signing keys. An attacker can register a domain and pass aligned DKIM for it, so that pass does not establish that the sender is safe. Only the user's explicit mark grants `trusted`.
+- The only way to get `trusted` is the user's mark, which is stored by the sender profile (`known_trusted_sender`, domain level, `-40` score impact). Address-level trust does not add `known_trusted_sender`, so it does not grant `trusted` by itself.
+
+## Phishing action reconciliation (not wired yet)
+
+`reconcileSuggestedAction` (`src/domain/suggested-action.ts`) returns `review` when the security classification is `possible_phishing` or `suspicious` and the organizational `suggested_action` is `ignore`. Otherwise it returns the original action. `review` is used instead of a new `junk` or `delete` action because `ALLOWED_ACTIONS` is the validation whitelist of the organizational contract. The function has no caller yet, so it does not change any screen, history entry or tag.
+
 ## Contract
 
 - `SecurityEvidence` (`evidence.ts`) and `validateSecurityEvidence` are **unchanged**. Every signal produced by `detectSecuritySignals`, including the composite, maps to a registered rule through its legacy code, and `adaptLegacySignals` plus `validateSecurityEvidence` accept the result.
