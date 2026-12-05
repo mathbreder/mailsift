@@ -13,7 +13,10 @@ import type { SecurityClassification } from './security-verdict.js';
  * that contract and the prompt. `review` already exists there and tells the
  * user to look at the email, without moving or deleting it.
  *
- * This function is not wired to any screen, history or use case yet.
+ * Applied by `AnalyzeEmailSecurityUseCase` after the security verdict is
+ * recorded, to the organizational history entry of the same message. The
+ * organizational classification is saved before the verdict exists, so the
+ * reconciliation cannot happen earlier.
  */
 export function reconcileSuggestedAction<T extends string>(
   suggested: T,

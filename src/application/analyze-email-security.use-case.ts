@@ -29,6 +29,8 @@ import { automaticActionsSettingsRepo } from '../infrastructure/settings/automat
 import { decideAutomaticActions } from '../domain/automatic-actions.js';
 import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
 import type { SenderObservation } from '../domain/sender-profile.js';
+import { reconcileSuggestedAction } from '../domain/suggested-action.js';
+import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
@@ -257,6 +259,8 @@ export class AnalyzeEmailSecurityUseCase {
         reasons: verdict.reasons,
       });
 
+      await this.reconcileOrganizationalSuggestion(email.id, verdict.classification);
+
       const automaticActionsDecision = decideAutomaticActions(verdict.classification, automaticActionsSettings, verdict.riskScore);
       if (automaticActionsDecision.move) {
         await this.messageActionService.moveToAccountJunkFolder(email.id);
@@ -278,6 +282,33 @@ export class AnalyzeEmailSecurityUseCase {
       logger.error('Unexpected error in security use case:', error);
       await this.notificationService.showError(err, { silent: silentErrors });
     }
+  }
+
+  /**
+   * Applies `reconcileSuggestedAction` to the organizational history entry of
+   * this message. The organizational classification runs first and is saved
+   * before any security verdict exists, so the reconciliation happens here,
+   * where both results meet. Only `suggestedAction` of the newest successful
+   * entry for the message can change. Entries with no match are left alone.
+   */
+  private async reconcileOrganizationalSuggestion(
+    messageId: number,
+    classification: SecurityClassification
+  ): Promise<void> {
+    const entries = await historyRepo.getAll();
+    const entry = entries.find(
+      (candidate) =>
+        candidate.success &&
+        candidate.messageId === messageId &&
+        candidate.suggestedAction !== undefined
+    );
+    if (!entry || entry.suggestedAction === undefined) return;
+
+    const reconciled = reconcileSuggestedAction(entry.suggestedAction, classification);
+    if (reconciled === entry.suggestedAction) return;
+
+    await historyRepo.update(entry.id, { suggestedAction: reconciled });
+    logger.info(`Organizational suggested action reconciled with security verdict (#${entry.id}).`);
   }
 
   /**
