@@ -3,3 +3,4 @@ dist/
 *.local.*
 docs/superpowers/
 temp/
+.ai/worktrees/
