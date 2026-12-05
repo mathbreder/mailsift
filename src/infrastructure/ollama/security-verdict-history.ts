@@ -16,6 +16,7 @@ import { logger } from '../../shared/logger.js';
 import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction.js';
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 import type { AnalysisConfidence, AnalysisCoverage } from '../../domain/analysis-coverage.js';
+import type { AiComplementStatus } from '../../domain/security-verdict.js';
 
 const log = logger.scoped('history');
 
@@ -44,6 +45,10 @@ export interface SecurityHistoryEntry {
 
   // Only present when success is true:
   classification?: string;
+  /** Classification from deterministic evidence alone (MS-17). Absent on older entries. */
+  deterministicClassification?: string;
+  /** Whether the AI complement applied, was skipped or was unavailable (MS-17). Absent on older entries. */
+  aiStatus?: AiComplementStatus;
   riskScore?: number;
   confidence?: string;
   /** Deterministic confidence read from `coverage` (MS-16). Absent on older entries. */

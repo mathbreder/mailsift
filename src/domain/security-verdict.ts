@@ -52,15 +52,36 @@ export interface DetectedSignal {
   occurrences?: SignalOccurrences;
 }
 
+/** Why the AI complement did not contribute to a verdict (MS-17). */
+export type AiUnavailableReason = 'ai_unavailable' | 'ai_timeout' | 'ai_contract_error';
+
+/** Why the AI was not consulted at all (MS-17). */
+export type AiSkipReason = 'disabled' | 'prompt_injection_detected';
+
+/**
+ * Outcome of the optional AI complement. The deterministic verdict never
+ * depends on this value: `applied` means the AI proposal was merged into the
+ * deterministic classification, anything else means the verdict is purely
+ * deterministic and the reason is recorded.
+ */
+export type AiComplementStatus =
+  | { state: 'applied' }
+  | { state: 'skipped'; reason: AiSkipReason }
+  | { state: 'unavailable'; reason: AiUnavailableReason };
+
 /**
  * Full security verdict for one email. `riskScore` and `detectedSignals`
  * always come from the deterministic detector
  * (`src/domain/security-signal-detector.ts`) — the AI never invents a
- * score, only confirms/adjusts `classification` and writes
- * `summary`/`reasons`.
+ * score. It can only raise `classification` up to what the signals support,
+ * and writes `summary`/`reasons` when it is applied.
  */
 export interface SecurityVerdict {
   classification: SecurityClassification;
+  /** Classification computed from signals, score and coverage alone (MS-17). */
+  deterministicClassification: SecurityClassification;
+  /** Whether the AI complement was applied, skipped or unavailable (MS-17). */
+  aiStatus: AiComplementStatus;
   /** 0-100, summed from detectedSignals' scoreImpact, capped. */
   riskScore: number;
   /** AI self-report, as before MS-16. Not used by the deterministic policy. */

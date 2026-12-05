@@ -20,15 +20,30 @@ const DOMAIN_DIR = resolve(fileURLToPath(new URL('../../../src/domain', import.m
 
 const CHANGED_MODULES = [
   'analysis-coverage.ts',
+  'deterministic-verdict.ts',
   'security-signal-detector.ts',
   'security-verdict.ts',
   'suggested-action.ts',
+];
+
+const APPLICATION_DIR = resolve(fileURLToPath(new URL('../../../src/application', import.meta.url)));
+
+const CHANGED_APPLICATION_MODULES = [
+  'analyze-email-security.use-case.ts',
+  'passive-analysis-pipeline.ts',
 ];
 
 describe('privacy and offline invariants for the MS-16 verdict policy', () => {
   it('the changed domain modules contain no network, console, browser.storage or localStorage calls', () => {
     const offending = CHANGED_MODULES.filter((name) =>
       FORBIDDEN.test(readFileSync(join(DOMAIN_DIR, name), 'utf8'))
+    );
+    expect(offending).toEqual([]);
+  });
+
+  it('the changed passive and verdict application modules contain no network, console or storage calls', () => {
+    const offending = CHANGED_APPLICATION_MODULES.filter((name) =>
+      FORBIDDEN.test(readFileSync(join(APPLICATION_DIR, name), 'utf8'))
     );
     expect(offending).toEqual([]);
   });

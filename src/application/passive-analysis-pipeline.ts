@@ -15,9 +15,17 @@ export interface PassiveAnalysisInput {
   senderProfile?: SenderProfile;
 }
 
-export type PassiveAnalysisResult =
-  | { status: 'injection-detected'; injection: InjectionSuspicion }
-  | { status: 'analyzed'; signals: DetectedSignal[]; riskScore: number; coverage: AnalysisCoverage };
+/**
+ * Deterministic readings for one message. `injection.detected` does not stop
+ * the analysis (MS-17): the signals are still produced, and the caller skips
+ * the AI complement instead.
+ */
+export interface PassiveAnalysisResult {
+  signals: DetectedSignal[];
+  riskScore: number;
+  coverage: AnalysisCoverage;
+  injection: InjectionSuspicion;
+}
 
 /**
  * Deterministic security analysis: prompt-injection screening followed by
@@ -31,12 +39,9 @@ export function runPassiveAnalysis(input: PassiveAnalysisInput): PassiveAnalysis
   const injection = runPassiveStep('detect-prompt-injection', () =>
     detectPromptInjection(subject, body, attachmentNames)
   );
-  if (injection.detected) {
-    return { status: 'injection-detected', injection };
-  }
 
   const { signals, riskScore, coverage } = runPassiveStep('detect-security-signals', () =>
     detectSecuritySignals(input.signalInput, input.senderProfile, lookupPublicSuffix)
   );
-  return { status: 'analyzed', signals, riskScore, coverage };
+  return { signals, riskScore, coverage, injection };
 }

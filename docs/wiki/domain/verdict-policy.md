@@ -9,7 +9,7 @@ The module is pure: no network, no `console`, no `browser.storage`, no `localSto
 | Reading | Field | Meaning |
 |---|---|---|
 | Risk | `riskScore` (0-100) | Sum of the deterministic `scoreImpact` values, clamped. Unchanged by MS-16 except for the trust rule in section 3. |
-| Classification | `classification` | What the verdict says. The AI proposes it, and `constrainClassification` limits it. |
+| Classification | `classification` | What the verdict says. Computed first from the deterministic evidence (`deterministicClassification`). The AI can only raise it (section AI independence). |
 | Coverage | `coverage` | How much of the analysis was possible. See section 2. |
 | Confidence | `analysisConfidence` | Deterministic `high`, `medium` or `low`, read from the coverage level. |
 
@@ -66,13 +66,14 @@ The popup reads the organizational history directly, so it shows the reconciled 
 |---|---|---|---|
 | `ESCALATION_SCORE_FLOOR` | 20 | `security-signal-detector.ts` | Minimum score for `suspicious` and `possible_phishing`, and for automatic move or junk (`decideAutomaticActions`). |
 | `NOTIFICATION_RISK_THRESHOLD` | 61 | `analyze-email-security.use-case.ts` | Automatic analyses notify only at this score or above. Manual analyses always notify. |
+| `POSSIBLE_PHISHING_SCORE_FLOOR` | 61 | `deterministic-verdict.ts` | Score at which the deterministic verdict becomes `possible_phishing` (MS-17). Same value as the notification threshold, but a separate constant with a separate role. |
 | Score cap | 100 | `detectSecuritySignals` | Upper clamp of the sum. |
 | `known_trusted_sender` impact | -40 | `detectSecuritySignals` | Domain-level trust reduction. Zeroed under critical evidence. |
 | `known_blocked_sender` impact | 100 (critical) | `detectSecuritySignals` | Domain block. Address block adds a `high` signal with the same impact. |
 | Critical severity | `severity: 'critical'` | signal `severity` | Rule 1 of the constraint order and the trust reduction rule. |
 | Coverage levels | `complete`, `partial`, `unknown` | `analysis-coverage.ts` | Derived from facts, not from a numeric threshold. |
 
-There are no score bands for the classification. The score only drives the two numeric thresholds above.
+`POSSIBLE_PHISHING_SCORE_FLOOR` (61, MS-17) is the only score band of the deterministic classification. It is described in the AI independence section. The other thresholds above keep their role.
 
 ### Why these are provisional
 
@@ -111,6 +112,75 @@ Stored history is not recomputed. Only new analyses follow the new policy.
 6. Update the table in this page and the effect examples. Record the before and after values in the change description.
 7. Keep the invariant test passing. The domain modules must not gain network, console, or storage calls.
 
+## AI independence (MS-17)
+
+Scope of MS-17 (issue #18): the security verdict is complete without the AI. The AI is an optional complement that can explain the verdict or raise its classification. It is never required to produce the base verdict. The domain code is in `src/domain/deterministic-verdict.ts`. The use case that wires it is `AnalyzeEmailSecurityUseCase`, and the deterministic readings come from `runPassiveAnalysis`.
+
+### Two classifications
+
+| Field | Meaning |
+|---|---|
+| `deterministicClassification` | Computed by `deterministicClassificationOf` from `riskScore`, `detectedSignals`, `coverage` and the injection flag. No AI input. |
+| `classification` | The final value. Equals the deterministic one, or the AI proposal merged by `mergeAiProposal` when the proposal is higher. |
+| `aiStatus` | `applied`, `skipped` (with `disabled` or `prompt_injection_detected`), or `unavailable` (with `ai_unavailable`, `ai_timeout` or `ai_contract_error`). |
+
+### Deterministic classification
+
+Rules, in order. The first match wins:
+
+1. Malformed score (not finite, below 0 or above 100) or a signal list that is not a list: `needs_manual_review`.
+2. `riskScore >= 61` (`POSSIBLE_PHISHING_SCORE_FLOOR`): `possible_phishing`.
+3. `riskScore >= 20` (`ESCALATION_SCORE_FLOOR`), or any `critical` signal: `suspicious`. A critical signal is never reported as safe.
+4. Injection attempt in the content: `needs_manual_review`.
+5. `known_trusted_sender` and no critical evidence: `trusted`.
+6. Unknown coverage: `needs_manual_review`.
+7. Otherwise: `probably_safe`.
+
+Rule 3 is the only place where a critical signal changes the result, and it is not reduced by trust. The result is not passed through `constrainClassification` again, because the rules above already satisfy it.
+
+### Merging the AI proposal (`mergeAiProposal`)
+
+When the AI returns valid content, its proposal is merged like this:
+
+- The proposal first goes through `constrainClassification`, with the same rules as before MS-17.
+- The final value is the higher of the deterministic classification and the constrained proposal, by the order `trusted < probably_safe < needs_manual_review < spam < suspicious < possible_phishing`.
+- The final value is constrained once more. Ties keep the deterministic value.
+- A proposed `spam` is ignored when `riskScore` is below `ESCALATION_SCORE_FLOOR`.
+- A proposal outside the closed set, or any proposal when the evidence is malformed, is ignored. The deterministic value stays.
+
+So the AI cannot lower a verdict, cannot erase a critical signal, and cannot raise a verdict above what the signals support.
+
+### Failure and skip paths
+
+| Situation | Result | `aiStatus` | Stored |
+|---|---|---|---|
+| AI enabled, valid response | deterministic, raised by the merge when the AI is higher | `applied` | verdict with the AI summary and reasons |
+| `securityAiEnabled: false` in settings | deterministic | `skipped`, `disabled` | verdict, no transport call |
+| Injection attempt detected | deterministic, at least `needs_manual_review` | `skipped`, `prompt_injection_detected` | verdict, no transport call |
+| Connection failure or HTTP error | deterministic | `unavailable`, `ai_unavailable` | verdict |
+| Timeout | deterministic | `unavailable`, `ai_timeout` | verdict |
+| Contract error after the retry (`security-v1`) | deterministic | `unavailable`, `ai_contract_error` | verdict |
+
+No AI failure stops the flow. The verdict is saved, tags are applied, the sender profile is updated, and the notification runs. A failure when applying tags is not an AI failure and keeps its previous behavior: no history success and an error notification. Automatic actions use the final classification and the same score floor as before, so an AI failure cannot start them.
+
+Each unavailable or skipped status adds one fixed Portuguese note to `reasons`. Signal explanations are never copied into `reasons`, because they can include text from the email. Only fixed signal labels are used.
+
+### Settings
+
+`AiSettings.securityAiEnabled` is optional. Absent or `true` means the AI is consulted. `false` runs the deterministic verdict only. The default is `true`. There is no popup control for it yet: the settings form is outside this change, so the flag can only be changed in storage until that control exists.
+
+### Privacy and offline
+
+The new domain module has no network, console, `browser.storage` or `localStorage` calls. `tests/domain/verdict-policy/invariants.test.ts` checks it. The application modules changed by MS-17 are checked by the same file. The history stores only `deterministicClassification`, `aiStatus` and the existing metadata. It never stores a prompt, a body, a raw AI response or the text of an AI error.
+
+### Limitations of MS-17
+
+- The thresholds of the deterministic classification (61, and the 20 floor) are provisional, like the others in this page.
+- `trusted` is the only result the user can obtain without the AI that is a safety claim. It still requires the user's mark.
+- An injection attempt is treated as `needs_manual_review`, not as a signal. It does not change the score.
+- Stored records from before MS-17 have no `aiStatus` and no `deterministicClassification`. They stay valid, and nothing is rewritten on read.
+- The timeout path (`ai_timeout`) maps `AiTransportError` with code `TIMEOUT` in `unavailableReasonOf`. No test in this change exercises it end to end, because a real timeout would wait for the configured limit.
+
 ## Limitations
 
 - The reconciliation depends on the organizational entry having a `messageId`. Entries saved before that field existed are not reconciled.
@@ -122,5 +192,8 @@ Stored history is not recomputed. Only new analyses follow the new policy.
 
 - `analysisConfidence` and `coverage` are optional on `SecurityVerdict` and `SecurityHistoryEntry`. Entries saved before MS-16 have neither field, and they remain valid. Nothing is rewritten on read.
 - `needs_manual_review` is an existing classification, so no whitelist or contract change is needed.
+- MS-17: `aiStatus` and `deterministicClassification` are optional on `SecurityHistoryEntry`. The `security-v1` contract and `AllowedCategories` are unchanged.
+- MS-17: an injection attempt no longer stops the security analysis. It produces a deterministic verdict with the AI skipped. Previously it stored only an error entry.
+- MS-17: an AI failure that used to store `success: false` now stores `success: true` with `aiStatus.state: 'unavailable'`. Old `success: false` entries are not changed.
 - `riskScore` changes only for messages with a trust mark and a critical signal, or a trust mark and a block. Stored scores are not recomputed.
 - No Standard-build code or CI path is involved.
