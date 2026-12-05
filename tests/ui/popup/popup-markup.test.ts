@@ -252,3 +252,48 @@ describe('popup.html status and scroll regions', () => {
     expect(designIndex).toBeLessThan(popupIndex);
   });
 });
+
+describe('popup.html history table controls', () => {
+  const historyPast = byId('historyPastContent');
+
+  it.each([
+    'historySecurityFilter',
+    'historyOrgFilter',
+    'historySelectPage',
+    'historySelectionCount',
+    'historyBulkDeleteBtn',
+    'historyPager',
+    'historyPrevPage',
+    'historyNextPage',
+    'historyPageLabel',
+  ])('keeps #%s inside the Anteriores group', (id) => {
+    expect(isInside(byId(id), historyPast)).toBe(true);
+  });
+
+  it('keeps the queue groups out of the table controls', () => {
+    for (const id of ['historySecurityFilter', 'historyOrgFilter', 'historyBulkDeleteBtn', 'historyPager']) {
+      expect(isInside(byId(id), byId('historyInProgressList'))).toBe(false);
+      expect(isInside(byId(id), byId('historyPendingList'))).toBe(false);
+    }
+  });
+
+  it('labels the select-all checkbox and both filters', () => {
+    expect(hasAccessibleName(byId('historySelectPage'))).toBe(true);
+    expect(hasAccessibleName(byId('historySecurityFilter'))).toBe(true);
+    expect(hasAccessibleName(byId('historyOrgFilter'))).toBe(true);
+  });
+
+  it('offers sorting on date, subject and security risk only', () => {
+    const sortButtons = elements
+      .filter((el) => attr(el, 'data-history-sort') !== undefined)
+      .map((el) => attr(el, 'data-history-sort'));
+
+    expect(sortButtons).toEqual(['date', 'subject', 'risk']);
+  });
+
+  it('has the secondary columns marked for the narrow layout', () => {
+    const secondary = elements.filter((el) => (attr(el, 'class') ?? '').includes('history-table__col--secondary'));
+
+    expect(secondary.map(textOf)).toEqual(['Remetente', 'Conta', 'Status organizacional']);
+  });
+});

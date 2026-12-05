@@ -21,14 +21,35 @@ import {
   type AnalysisListItem,
   type AnalysisStateView,
 } from './analysis-groups.js';
+import { filterHistoryRows, pickHeadEntry, type HistoryHeader } from './history-table.js';
 import {
-  filterHistoryRows,
-  latestEntry,
-  pickHeadEntry,
-  toHistoryTableRow,
-  type HistoryHeader,
-  type HistoryTableRow,
-} from './history-table.js';
+  DEFAULT_FILTERS,
+  DEFAULT_SORT,
+  ORGANIZATIONAL_FILTER_OPTIONS,
+  SECURITY_FILTER_OPTIONS,
+  buildHistoryRecord,
+  filterHistoryByStatus,
+  nextSort,
+  pageSelectionState,
+  paginateRows,
+  pruneSelection,
+  removalConfirmationText,
+  runAfterConfirmation,
+  setPageSelected,
+  sortHistoryRows,
+  type FilterOption,
+  type HistoryFilters,
+  type HistoryRecord,
+  type HistorySort,
+  type OrganizationalFilter,
+  type SecurityFilter,
+  type SortKey,
+} from './history-table-view.js';
+import {
+  HISTORY_TABLE_COLUMN_COUNT,
+  renderHistoryRow,
+  type RenderedHistoryRow,
+} from './history-table-render.js';
 import { senderProfileRepo } from '../../infrastructure/memory/sender-profile-repository.js';
 import type { TrustFlagIndex } from '../../domain/sender-profile.js';
 import type { AutoAnalysisSession } from '../../infrastructure/scheduling/auto-analysis-session.js';
@@ -91,6 +112,15 @@ const historyPendingList = $('historyPendingList');
 const historyPendingCount = $('historyPendingCount');
 const historyPastContent = $('historyPastContent');
 const historyPastEmpty = $('historyPastEmpty');
+const historySecurityFilter = $('historySecurityFilter') as HTMLSelectElement;
+const historyOrgFilter = $('historyOrgFilter') as HTMLSelectElement;
+const historySelectPage = $('historySelectPage') as HTMLInputElement;
+const historySelectionCount = $('historySelectionCount');
+const historyBulkDeleteBtn = $('historyBulkDeleteBtn') as HTMLButtonElement;
+const historyPager = $('historyPager');
+const historyPrevPage = $('historyPrevPage') as HTMLButtonElement;
+const historyNextPage = $('historyNextPage') as HTMLButtonElement;
+const historyPageLabel = $('historyPageLabel');
 const queueLoadingState = $('queueLoadingState');
 const queueErrorState = $('queueErrorState');
 const queueErrorMessage = $('queueErrorMessage');
@@ -371,189 +401,44 @@ function badge(text: string, className: string): HTMLSpanElement {
   return el('span', 'badge ' + className, text);
 }
 
-function priorityBadge(priority: string): HTMLSpanElement {
-  return badge(priority, 'badge--priority-' + priority);
-}
-
-function riskBadge(classification: string): HTMLSpanElement {
-  return badge(classification, 'badge--risk-' + classification);
-}
-
-function detailRow(label: string, value: string | Node, valueClass = ''): HTMLDivElement {
-  const row = el('div', 'detail__row');
-  row.appendChild(el('span', 'detail__label', label));
-  const valueEl = el('div', ('detail__value ' + valueClass).trim());
-  if (typeof value === 'string') {
-    valueEl.textContent = value;
-  } else {
-    valueEl.appendChild(value);
-  }
-  row.appendChild(valueEl);
-  return row;
-}
-
-/** Number of columns in the history table (date, subject, sender, classification, reason). */
-const COLUMN_COUNT = 5;
-
-interface RenderedRow {
-  row: HistoryTableRow;
-  summary: HTMLTableRowElement;
-  details: HTMLTableRowElement;
-}
-
-let renderedRows: RenderedRow[] = [];
-
-const noMatchCell = el('td', undefined, 'Nenhum resultado para a busca.');
-noMatchCell.colSpan = COLUMN_COUNT;
+const noMatchCell = el('td', undefined, 'Nenhum resultado para a busca ou os filtros.');
+noMatchCell.colSpan = HISTORY_TABLE_COLUMN_COUNT;
 const noMatchRow = el('tr', 'history-table__empty');
 noMatchRow.hidden = true;
 noMatchRow.appendChild(noMatchCell);
 
-function tableCell(text: string, className?: string): HTMLTableCellElement {
-  const cell = el('td', className, text);
-  cell.title = text;
-  return cell;
-}
-
-function appendOrgDetails(container: HTMLElement, entry: HistoryEntry): void {
-  if (!entry.success) {
-    container.appendChild(detailRow('Erro', entry.error ?? 'Falha desconhecida', 'detail__value--error'));
-    return;
-  }
-
-  const categories = el('div', 'detail__categories');
-  for (const category of entry.categories ?? []) {
-    categories.appendChild(badge(category, 'badge--category'));
-  }
-
-  container.appendChild(detailRow('Assunto', entry.emailSubject || '(sem assunto)'));
-  container.appendChild(detailRow('Remetente', entry.emailFrom || '—'));
-  container.appendChild(detailRow('Modelo', entry.model));
-  if (entry.summary) {
-    container.appendChild(detailRow('Resumo', entry.summary));
-  }
-  container.appendChild(detailRow('Categorias', categories.childNodes.length > 0 ? categories : '—'));
-  if (entry.priority) {
-    container.appendChild(detailRow('Prioridade', priorityBadge(entry.priority)));
-  }
-  container.appendChild(detailRow('Ação sugerida', entry.suggestedAction ?? '—'));
-  container.appendChild(detailRow('Risco', entry.risk ?? '—'));
-}
-
-function appendSecurityDetails(container: HTMLElement, entry: SecurityHistoryEntry): void {
-  if (!entry.success) {
-    container.appendChild(
-      detailRow('Erro (segurança)', entry.error ?? 'Falha desconhecida', 'detail__value--error')
-    );
-    return;
-  }
-
-  container.appendChild(
-    detailRow('Classificação', entry.classification ? riskBadge(entry.classification) : '—')
+function fillSelect<T extends string>(select: HTMLSelectElement, options: readonly FilterOption<T>[]): void {
+  select.replaceChildren(
+    ...options.map((option) => {
+      const node = el('option', undefined, option.label) as HTMLOptionElement;
+      node.value = option.value;
+      return node;
+    })
   );
-  container.appendChild(detailRow('Score de risco', (entry.riskScore ?? '—') + '/100'));
-  container.appendChild(detailRow('Confiança', entry.confidence ?? '—'));
-  if (entry.summary) {
-    container.appendChild(detailRow('Resumo', entry.summary));
-  }
-  const reasons = entry.reasons ?? [];
-  if (reasons.length > 0) {
-    const list = el('ul', 'detail__list');
-    for (const reason of reasons) {
-      list.appendChild(el('li', undefined, reason));
-    }
-    container.appendChild(detailRow('Motivos', list));
-  }
 }
 
-function appendRunHistory(container: HTMLElement, group: HistoryGroup): void {
-  const total = group.orgEntries.length + group.securityEntries.length;
-  if (total <= 1) return;
-
-  const runs = [
-    ...group.orgEntries.map((e) => ({ timestamp: e.timestamp, label: 'Classificação', success: e.success })),
-    ...group.securityEntries.map((e) => ({ timestamp: e.timestamp, label: 'Segurança', success: e.success })),
-  ].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-
-  const block = el('div');
-  block.appendChild(el('div', 'detail__block-label', 'Histórico de execuções'));
-  const list = el('ul', 'detail__list');
-  for (const run of runs) {
-    list.appendChild(
-      el('li', undefined, formatTime(run.timestamp) + ' — ' + run.label + ' ' + (run.success ? '✓' : '✗'))
-    );
-  }
-  block.appendChild(list);
-  container.appendChild(block);
+/** Table state: the records of the past analyses and the view over them. */
+interface HistoryTableState {
+  groups: Map<string, HistoryGroup>;
+  records: HistoryRecord[];
+  query: string;
+  filters: HistoryFilters;
+  sort: HistorySort;
+  page: number;
+  selected: Set<string>;
+  pageRows: RenderedHistoryRow[];
 }
 
-function renderGroupDetails(group: HistoryGroup, headEntry: HistoryHeader): HTMLElement {
-  const details = el('div', 'history-table__details');
-
-  const latestOrg = latestEntry(group.orgEntries);
-  const latestSecurity = latestEntry(group.securityEntries);
-
-  if (latestOrg) {
-    details.appendChild(el('div', 'detail__block-label', 'Classificação organizacional'));
-    appendOrgDetails(details, latestOrg);
-  }
-  if (latestSecurity) {
-    details.appendChild(el('div', 'detail__block-label', 'Análise de segurança'));
-    appendSecurityDetails(details, latestSecurity);
-  }
-  appendRunHistory(details, group);
-  details.appendChild(renderGroupActions(group, headEntry));
-
-  return details;
-}
-
-function classificationCell(row: HistoryTableRow): HTMLTableCellElement {
-  const cell = tableCell(row.classification || '—');
-  if (row.addressTrustLabel) {
-    cell.appendChild(el('span', 'badge badge--address', row.addressTrustLabel));
-  }
-  return cell;
-}
-
-function renderTableRow(group: HistoryGroup, byAddress: TrustFlagIndex): RenderedRow {
-  const row = toHistoryTableRow(group, byAddress);
-  const headEntry = pickHeadEntry(group);
-
-  const summary = el('tr', 'history-table__row');
-  summary.tabIndex = 0;
-  summary.dataset.key = group.key;
-  summary.setAttribute('aria-expanded', 'false');
-  summary.append(
-    tableCell(row.timestamp ? formatTime(row.timestamp) : '—'),
-    tableCell(row.subject || '(sem assunto)', 'history-table__subject'),
-    tableCell(row.sender || '(remetente desconhecido)'),
-    classificationCell(row),
-    tableCell(row.reason || '—', 'history-table__reason')
-  );
-
-  const detailsCell = el('td');
-  detailsCell.colSpan = COLUMN_COUNT;
-  detailsCell.appendChild(renderGroupDetails(group, headEntry));
-  const details = el('tr', 'history-table__detail');
-  details.hidden = true;
-  details.appendChild(detailsCell);
-
-  const toggle = (): void => {
-    const expanded = summary.getAttribute('aria-expanded') !== 'true';
-    summary.setAttribute('aria-expanded', String(expanded));
-    summary.classList.toggle('history-table__row--open', expanded);
-    details.hidden = !expanded;
-  };
-  summary.addEventListener('click', toggle);
-  summary.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      toggle();
-    }
-  });
-
-  return { row, summary, details };
-}
+const tableState: HistoryTableState = {
+  groups: new Map(),
+  records: [],
+  query: '',
+  filters: { ...DEFAULT_FILTERS },
+  sort: DEFAULT_SORT,
+  page: 1,
+  selected: new Set(),
+  pageRows: [],
+};
 
 function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTMLElement {
   const wrap = document.createElement('div');
@@ -598,48 +483,133 @@ function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTML
   removeBtn.textContent = 'Remover';
   removeBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
-    await deleteGroupEntries(
-      group.orgEntries.map((entry) => entry.id),
-      group.securityEntries.map((entry) => entry.id)
-    );
-    await loadHistory();
+    await runAfterConfirmation({
+      message: removalConfirmationText('one', 1),
+      confirm: (message) => window.confirm(message),
+      run: () => removeGroups([group.key]),
+    });
   });
   wrap.appendChild(removeBtn);
 
   return wrap;
 }
 
-function clearTable(): void {
-  renderedRows = [];
+/** Removes the given analyses one by one, then reloads. Errors go to the error state. */
+async function removeGroups(keys: readonly string[]): Promise<void> {
+  try {
+    for (const key of keys) {
+      const group = tableState.groups.get(key);
+      if (!group) continue;
+      await deleteGroupEntries(
+        group.orgEntries.map((entry) => entry.id),
+        group.securityEntries.map((entry) => entry.id)
+      );
+    }
+  } catch (error) {
+    showError(error instanceof Error ? error.message : 'Erro desconhecido');
+    return;
+  }
+  await loadHistory();
+}
+
+function buildRecords(groups: HistoryGroup[], byAddress: TrustFlagIndex): HistoryRecord[] {
+  tableState.groups = new Map(groups.map((group) => [group.key, group] as const));
+  return groups.map((group) => buildHistoryRecord(group, byAddress));
+}
+
+function resetTable(): void {
+  tableState.records = [];
+  tableState.groups = new Map();
+  tableState.selected = new Set();
+  tableState.pageRows = [];
   historyTableBody.replaceChildren();
 }
 
-function renderTable(groups: HistoryGroup[], byAddress: TrustFlagIndex): void {
-  renderedRows = groups.map((group) => renderTableRow(group, byAddress));
-  historyTableBody.replaceChildren(
-    ...renderedRows.flatMap((item) => [item.summary, item.details]),
-    noMatchRow
+function isFiltered(): boolean {
+  return (
+    tableState.query.trim() !== '' ||
+    tableState.filters.security !== 'all' ||
+    tableState.filters.organizational !== 'all'
   );
 }
 
 /**
- * Shows only the rows matching the search query, and keeps expanded rows
- * expanded when they stay visible.
+ * Renders the current page of the table: filter by search and status, sort,
+ * then paginate. Only the rows of the page are built into the DOM.
  */
-function applyHistoryFilter(): void {
-  const query = historySearch.value;
-  const matches = new Set(filterHistoryRows(renderedRows.map((item) => item.row), query));
+function renderHistoryTable(): void {
+  const matched = filterHistoryRows(tableState.records, tableState.query);
+  const filtered = filterHistoryByStatus(matched, tableState.filters);
+  const sorted = sortHistoryRows(filtered, tableState.sort);
+  const page = paginateRows(sorted, tableState.page);
+  tableState.page = page.page;
 
-  let visible = 0;
-  for (const item of renderedRows) {
-    const show = matches.has(item.row);
-    item.summary.hidden = !show;
-    item.details.hidden = !show || item.summary.getAttribute('aria-expanded') !== 'true';
-    if (show) visible += 1;
+  const rows: RenderedHistoryRow[] = [];
+  for (const record of page.items) {
+    const group = tableState.groups.get(record.key);
+    if (!group) continue;
+    const actions = renderGroupActions(group, pickHeadEntry(group));
+    rows.push(
+      renderHistoryRow(document, record, group, {
+        selected: tableState.selected.has(record.key),
+        actions,
+        onSelectChange: handleRowSelection,
+      })
+    );
+  }
+  tableState.pageRows = rows;
+
+  historyTableBody.replaceChildren(...rows.flatMap((row) => [row.summary, row.details]), noMatchRow);
+  noMatchRow.hidden = sorted.length > 0;
+  updateCount(sorted.length, tableState.records.length, isFiltered());
+  updatePager(page.page, page.pageCount, page.total);
+  updateSortHeaders();
+  updateSelectionUi();
+}
+
+function updatePager(page: number, pageCount: number, total: number): void {
+  historyPager.hidden = total === 0;
+  historyPrevPage.disabled = page <= 1;
+  historyNextPage.disabled = page >= pageCount;
+  historyPageLabel.textContent = 'Página ' + page + ' de ' + pageCount;
+}
+
+function updateSortHeaders(): void {
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-history-sort]'))) {
+    const key = button.getAttribute('data-history-sort');
+    const header = button.parentElement;
+    const indicator = button.querySelector('.history-table__sort-indicator');
+    const active = key === tableState.sort.key;
+    header?.setAttribute(
+      'aria-sort',
+      active ? (tableState.sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'
+    );
+    if (indicator) {
+      indicator.textContent = active ? (tableState.sort.direction === 'asc' ? '↑' : '↓') : '';
+    }
+  }
+}
+
+function updateSelectionUi(): void {
+  const pageKeys = tableState.pageRows.map((row) => row.summary.getAttribute('data-key') ?? '');
+  const state = pageSelectionState(tableState.selected, pageKeys);
+  historySelectPage.checked = state === 'all';
+  historySelectPage.indeterminate = state === 'some';
+  historySelectPage.disabled = pageKeys.length === 0;
+
+  for (const row of tableState.pageRows) {
+    row.checkbox.checked = tableState.selected.has(row.summary.getAttribute('data-key') ?? '');
   }
 
-  noMatchRow.hidden = visible > 0;
-  updateCount(visible, renderedRows.length, query.trim() !== '');
+  const count = tableState.selected.size;
+  historySelectionCount.textContent =
+    count === 0 ? 'Nenhuma análise selecionada' : count === 1 ? '1 análise selecionada' : count + ' análises selecionadas';
+  historyBulkDeleteBtn.disabled = count === 0;
+}
+
+function handleRowSelection(key: string, checked: boolean): void {
+  tableState.selected = setPageSelected(tableState.selected, [key], checked);
+  updateSelectionUi();
 }
 
 function updateCount(visible: number, total: number, filtered: boolean): void {
@@ -703,14 +673,18 @@ async function loadHistory(): Promise<void> {
       queueError
     );
 
-    renderTable(analyses.past, trustIndexes.byAddress);
-    applyHistoryFilter();
+    tableState.records = buildRecords(analyses.past, trustIndexes.byAddress);
+    tableState.selected = pruneSelection(
+      tableState.selected,
+      new Set(tableState.records.map((record) => record.key))
+    );
+    renderHistoryTable();
     historyPastContent.hidden = analyses.past.length === 0;
     historyPastEmpty.hidden = analyses.past.length > 0;
 
     const showList = hasAnyAnalysis || queueError !== null;
     if (!showList) {
-      clearTable();
+      resetTable();
       entryCount.textContent = '';
     }
     loadingState.hidden = true;
@@ -726,17 +700,84 @@ async function loadHistory(): Promise<void> {
 
 // ── Event handlers ──────────────────────────────────────────
 
-clearBtn.addEventListener('click', async function () {
-  clearTable();
-  showLoading();
-  await clearAll();
-  await clearAllSecurity();
-  await loadHistory();
+clearBtn.addEventListener('click', async () => {
+  await runAfterConfirmation({
+    message: removalConfirmationText('all', tableState.records.length),
+    confirm: (message) => window.confirm(message),
+    run: async () => {
+      showLoading();
+      try {
+        await clearAll();
+        await clearAllSecurity();
+      } catch (error) {
+        showError(error instanceof Error ? error.message : 'Erro desconhecido');
+        return;
+      }
+      await loadHistory();
+    },
+  });
 });
 
 refreshBtn.addEventListener('click', loadHistory);
 retryBtn.addEventListener('click', loadHistory);
-historySearch.addEventListener('input', applyHistoryFilter);
+
+historySearch.addEventListener('input', () => {
+  tableState.query = historySearch.value;
+  tableState.page = 1;
+  renderHistoryTable();
+});
+
+fillSelect(historySecurityFilter, SECURITY_FILTER_OPTIONS);
+fillSelect(historyOrgFilter, ORGANIZATIONAL_FILTER_OPTIONS);
+
+historySecurityFilter.addEventListener('change', () => {
+  tableState.filters = { ...tableState.filters, security: historySecurityFilter.value as SecurityFilter };
+  tableState.page = 1;
+  renderHistoryTable();
+});
+
+historyOrgFilter.addEventListener('change', () => {
+  tableState.filters = {
+    ...tableState.filters,
+    organizational: historyOrgFilter.value as OrganizationalFilter,
+  };
+  tableState.page = 1;
+  renderHistoryTable();
+});
+
+for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-history-sort]'))) {
+  button.addEventListener('click', () => {
+    const key = button.getAttribute('data-history-sort') as SortKey;
+    tableState.sort = nextSort(tableState.sort, key);
+    tableState.page = 1;
+    renderHistoryTable();
+  });
+}
+
+historySelectPage.addEventListener('change', () => {
+  const pageKeys = tableState.pageRows.map((row) => row.summary.getAttribute('data-key') ?? '');
+  tableState.selected = setPageSelected(tableState.selected, pageKeys, historySelectPage.checked);
+  updateSelectionUi();
+});
+
+historyPrevPage.addEventListener('click', () => {
+  tableState.page -= 1;
+  renderHistoryTable();
+});
+
+historyNextPage.addEventListener('click', () => {
+  tableState.page += 1;
+  renderHistoryTable();
+});
+
+historyBulkDeleteBtn.addEventListener('click', async () => {
+  const keys = [...tableState.selected];
+  await runAfterConfirmation({
+    message: removalConfirmationText('selected', keys.length),
+    confirm: (message) => window.confirm(message),
+    run: () => removeGroups(keys),
+  });
+});
 
 // ── Tab system ──────────────────────────────────────────────
 

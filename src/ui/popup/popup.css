@@ -82,6 +82,62 @@ body::-webkit-scrollbar-thumb {
   border-color: var(--primary);
 }
 
+.history__filters {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.history__select {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--target-min);
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.history__select:focus {
+  border-color: var(--primary);
+}
+
+.history__bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-7);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.history__bulk .btn:disabled {
+  opacity: 0.5;
+}
+
+.history__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-7);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.history__pager[hidden] {
+  display: none;
+}
+
+.history__page-label {
+  white-space: nowrap;
+}
+
 .history-table {
   width: 100%;
   border-collapse: collapse;
@@ -99,11 +155,37 @@ body::-webkit-scrollbar-thumb {
   overflow: hidden;
 }
 
-.history-table th:nth-child(1) { width: 20%; }
-.history-table th:nth-child(2) { width: 27%; }
-.history-table th:nth-child(3) { width: 19%; }
-.history-table th:nth-child(4) { width: 17%; }
-.history-table th:nth-child(5) { width: 17%; }
+.history-table th.history-table__select,
+.history-table td.history-table__select {
+  width: 2.5em;
+  text-align: center;
+}
+
+.history-table th.history-table__date,
+.history-table td.history-table__date { width: 15%; }
+
+.history-table th.history-table__subject,
+.history-table td.history-table__subject { width: 27%; }
+
+.history-table th.history-table__security,
+.history-table td.history-table__security { width: 20%; }
+
+.history-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-table__sort-indicator {
+  min-width: 1em;
+  color: var(--primary);
+}
 
 .history-table td {
   padding: var(--space-2) var(--space-3);
@@ -136,10 +218,6 @@ body::-webkit-scrollbar-thumb {
 
 .history-table__subject {
   font-weight: var(--fw-medium);
-}
-
-.history-table__reason {
-  color: var(--text-secondary);
 }
 
 .history-table__detail > td {
@@ -871,10 +949,14 @@ body::-webkit-scrollbar-thumb {
     padding: var(--space-3) var(--space-5);
   }
 
-  /* A coluna Motivo some em telas estreitas; o texto completo fica no painel de detalhes da linha. */
-  .history-table th:nth-child(5),
-  .history-table td:nth-child(5) {
+  /* Colunas secundárias somem em telas estreitas; o conteúdo completo fica no painel de detalhes da linha. */
+  .history-table__col--secondary {
     display: none;
+  }
+
+  .history__bulk,
+  .history__pager {
+    padding-inline: var(--space-5);
   }
 
   .settings {
