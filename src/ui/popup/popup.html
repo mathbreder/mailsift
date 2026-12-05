@@ -12,19 +12,10 @@
     <!-- Tab navigation -->
     <nav class="tab-nav" role="tablist" aria-label="Seções">
       <button id="tabHistory" class="tab-btn tab-btn--active" role="tab" aria-selected="true" aria-controls="historySection" data-tab="history">Histórico</button>
-      <button id="tabQueue" class="tab-btn" role="tab" aria-selected="false" aria-controls="queueSection" data-tab="queue">Fila</button>
+      <button id="tabQueue" class="tab-btn" role="tab" aria-selected="false" aria-controls="queueSection" aria-label="Análise automática" data-tab="queue">Análise automática</button>
       <button id="tabSettings" class="tab-btn" role="tab" aria-selected="false" aria-controls="settingsSection" data-tab="settings">Configurações</button>
       <button id="tabLogs" class="tab-btn" role="tab" aria-selected="false" aria-controls="logsSection" data-tab="logs">Logs</button>
     </nav>
-
-    <!-- Auto-analysis status bar -->
-    <div id="autoAnalysisBar" class="auto-bar">
-      <div class="auto-bar__status">
-        <span id="autoAnalysisDot" class="auto-bar__dot"></span>
-        <span id="autoAnalysisStatusText">Análise automática</span>
-      </div>
-      <button id="autoAnalysisToggleBtn" class="btn btn--small btn--auto-toggle">Carregando…</button>
-    </div>
 
     <!-- History section -->
     <div id="historySection" class="tab-content tab-content--active" role="tabpanel" aria-labelledby="tabHistory">
@@ -63,67 +54,139 @@
         <button id="retryBtn" class="btn btn--primary">Tentar novamente</button>
       </div>
 
-      <!-- History list -->
+      <!-- History list: three groups -->
       <div id="historyList" class="history" hidden>
-        <div class="history__toolbar">
-          <input id="historySearch" class="history__search" type="search" placeholder="Buscar por assunto, remetente ou classificação" aria-label="Buscar no histórico" />
-        </div>
-        <table class="history-table">
-          <caption class="visually-hidden">Histórico de classificações: data, assunto, remetente, classificação e motivo. Clique em uma linha para ver os detalhes.</caption>
-          <thead>
-            <tr>
-              <th scope="col">Data</th>
-              <th scope="col">Assunto</th>
-              <th scope="col">Remetente</th>
-              <th scope="col">Classificação</th>
-              <th scope="col">Motivo</th>
-            </tr>
-          </thead>
-          <tbody id="historyTableBody"></tbody>
-        </table>
+        <section class="history-group" aria-labelledby="historyInProgressTitle">
+          <h2 id="historyInProgressTitle" class="history-group__title">Em andamento <span id="historyInProgressCount" class="history-group__count"></span></h2>
+          <div id="historyInProgressList" class="history-group__list"></div>
+        </section>
+
+        <section class="history-group" aria-labelledby="historyPendingTitle">
+          <h2 id="historyPendingTitle" class="history-group__title">Pendentes <span id="historyPendingCount" class="history-group__count"></span></h2>
+          <div id="historyPendingList" class="history-group__list"></div>
+        </section>
+
+        <section class="history-group" aria-labelledby="historyPastTitle">
+          <h2 id="historyPastTitle" class="history-group__title">Anteriores</h2>
+          <p id="historyPastEmpty" class="history-group__empty" hidden>Nenhuma análise anterior.</p>
+          <div id="historyPastContent">
+            <div class="history__toolbar">
+              <input id="historySearch" class="history__search" type="search" placeholder="Buscar por assunto, remetente ou classificação" aria-label="Buscar no histórico" />
+            </div>
+            <table class="history-table">
+              <caption class="visually-hidden">Análises anteriores: data, assunto, remetente, classificação e motivo. Clique em uma linha para ver os detalhes.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Assunto</th>
+                  <th scope="col">Remetente</th>
+                  <th scope="col">Classificação</th>
+                  <th scope="col">Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
 
-    <!-- Queue section -->
+    <!-- Automatic analysis section -->
     <div id="queueSection" class="tab-content queue" role="tabpanel" aria-labelledby="tabQueue" hidden>
       <header class="header">
-        <h1 class="header__title">Fila de Análise Automática</h1>
+        <h1 class="header__title">Análise automática</h1>
         <div class="header__actions">
-          <button id="queueRefreshBtn" class="btn btn--secondary" title="Atualizar fila" aria-label="Atualizar fila"><span aria-hidden="true">⟳</span></button>
+          <button id="queueRefreshBtn" class="btn btn--secondary" title="Atualizar estado da análise automática" aria-label="Atualizar estado da análise automática"><span aria-hidden="true">⟳</span></button>
         </div>
       </header>
 
+      <!-- Auto-analysis status bar -->
+      <div id="autoAnalysisBar" class="auto-bar">
+        <div class="auto-bar__status">
+          <span id="autoAnalysisDot" class="auto-bar__dot"></span>
+          <span id="autoAnalysisStatusText">Análise automática</span>
+        </div>
+        <button id="autoAnalysisToggleBtn" class="btn btn--small btn--auto-toggle">Carregando…</button>
+      </div>
+
       <div id="queueLoadingState" class="state state--loading" hidden>
-        <p>Carregando fila…</p>
+        <p>Carregando estado da análise automática…</p>
       </div>
 
       <div id="queueErrorState" class="state state--error" hidden>
         <div class="state__icon" aria-hidden="true">⚠️</div>
-        <p class="state__title">Erro ao carregar fila</p>
+        <p class="state__title">Erro ao carregar a análise automática</p>
         <p id="queueErrorMessage" class="state__desc"></p>
         <button id="queueRetryBtn" class="btn btn--primary">Tentar novamente</button>
       </div>
 
       <div id="queueCards" class="queue-cards" hidden>
         <article class="queue-card card">
-          <div class="queue-card__label">Próximos 5 itens</div>
-          <div id="queueNextItems" class="queue-list"></div>
+          <div class="queue-card__label">Pendentes na fila</div>
+          <div id="queuePendingCount" class="queue-card__value">0</div>
         </article>
 
         <article class="queue-card card">
           <div class="queue-card__label">Em andamento</div>
-          <div id="queueInProgress" class="queue-card__body"></div>
-        </article>
-
-        <article class="queue-card card">
-          <div class="queue-card__label">Último processado</div>
-          <div id="queueLastProcessed" class="queue-card__body"></div>
+          <div id="queueInProgressCount" class="queue-card__value">0</div>
         </article>
 
         <article class="queue-card card">
           <div class="queue-card__label">Progresso da sessão</div>
           <div id="queueProgress" class="queue-card__body"></div>
         </article>
+      </div>
+
+      <div class="queue-options">
+        <div class="field">
+          <label class="field__label">
+            <input type="checkbox" id="autoAnalysisEnabled" />
+            Análise automática agendada
+          </label>
+        </div>
+
+        <div id="autoAnalysisFields" class="auto-analysis" hidden>
+          <div class="field">
+            <label class="field__label" for="autoAnalysisStartTime">Horário inicial</label>
+            <input type="time" id="autoAnalysisStartTime" class="field__input field__input--short" />
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="autoAnalysisEndTime">Horário final</label>
+            <input type="time" id="autoAnalysisEndTime" class="field__input field__input--short" />
+          </div>
+
+          <div class="field">
+            <label class="field__label">Dias ativos</label>
+            <div class="auto-analysis__days">
+              <label><input type="checkbox" class="auto-analysis__day" value="0" />Dom</label>
+              <label><input type="checkbox" class="auto-analysis__day" value="1" />Seg</label>
+              <label><input type="checkbox" class="auto-analysis__day" value="2" />Ter</label>
+              <label><input type="checkbox" class="auto-analysis__day" value="3" />Qua</label>
+              <label><input type="checkbox" class="auto-analysis__day" value="4" />Qui</label>
+              <label><input type="checkbox" class="auto-analysis__day" value="5" />Sex</label>
+              <label><input type="checkbox" class="auto-analysis__day" value="6" />Sáb</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="autoAnalysisBatchLimit">Limite de e-mails por execução</label>
+            <input type="number" id="autoAnalysisBatchLimit" class="field__input field__input--short" min="1" max="500" />
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="autoAnalysisInterval">Intervalo entre análises (segundos)</label>
+            <input type="number" id="autoAnalysisInterval" class="field__input field__input--short" min="1" max="3600" />
+          </div>
+
+          <div class="field">
+            <label class="field__label">Pastas monitoradas</label>
+            <div id="autoAnalysisFolderTree" class="auto-analysis__folder-tree">
+              <!-- Rendered by popup.ts -->
+            </div>
+            <p class="field__hint">A Inbox de cada conta é sempre incluída e não pode ser desmarcada.</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -189,56 +252,6 @@
         </div>
         <div id="myEmailsList" class="settings__email-list"></div>
         <p class="field__hint">Usado para informar à IA se o e-mail foi endereçado diretamente a você (em vez de, por exemplo, uma lista de e-mails).</p>
-      </div>
-
-      <div class="field">
-        <label class="field__label">
-          <input type="checkbox" id="autoAnalysisEnabled" />
-          Análise automática agendada
-        </label>
-      </div>
-
-      <div id="autoAnalysisFields" class="auto-analysis" hidden>
-        <div class="field">
-          <label class="field__label" for="autoAnalysisStartTime">Horário inicial</label>
-          <input type="time" id="autoAnalysisStartTime" class="field__input field__input--short" />
-        </div>
-
-        <div class="field">
-          <label class="field__label" for="autoAnalysisEndTime">Horário final</label>
-          <input type="time" id="autoAnalysisEndTime" class="field__input field__input--short" />
-        </div>
-
-        <div class="field">
-          <label class="field__label">Dias ativos</label>
-          <div class="auto-analysis__days">
-            <label><input type="checkbox" class="auto-analysis__day" value="0" />Dom</label>
-            <label><input type="checkbox" class="auto-analysis__day" value="1" />Seg</label>
-            <label><input type="checkbox" class="auto-analysis__day" value="2" />Ter</label>
-            <label><input type="checkbox" class="auto-analysis__day" value="3" />Qua</label>
-            <label><input type="checkbox" class="auto-analysis__day" value="4" />Qui</label>
-            <label><input type="checkbox" class="auto-analysis__day" value="5" />Sex</label>
-            <label><input type="checkbox" class="auto-analysis__day" value="6" />Sáb</label>
-          </div>
-        </div>
-
-        <div class="field">
-          <label class="field__label" for="autoAnalysisBatchLimit">Limite de e-mails por execução</label>
-          <input type="number" id="autoAnalysisBatchLimit" class="field__input field__input--short" min="1" max="500" />
-        </div>
-
-        <div class="field">
-          <label class="field__label" for="autoAnalysisInterval">Intervalo entre análises (segundos)</label>
-          <input type="number" id="autoAnalysisInterval" class="field__input field__input--short" min="1" max="3600" />
-        </div>
-
-        <div class="field">
-          <label class="field__label">Pastas monitoradas</label>
-          <div id="autoAnalysisFolderTree" class="auto-analysis__folder-tree">
-            <!-- Rendered by popup.ts -->
-          </div>
-          <p class="field__hint">A Inbox de cada conta é sempre incluída e não pode ser desmarcada.</p>
-        </div>
       </div>
 
       <div class="field">

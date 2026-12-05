@@ -17,6 +17,11 @@ import {
 import type { QueuedEmail } from '../../infrastructure/scheduling/auto-analysis-queue.js';
 import { resolvePanelVisibility } from './panel-state.js';
 import {
+  groupAnalyses,
+  type AnalysisListItem,
+  type AnalysisStateView,
+} from './analysis-groups.js';
+import {
   filterHistoryRows,
   latestEntry,
   pickHeadEntry,
@@ -63,28 +68,30 @@ const entryCount = $('entryCount');
 const clearBtn = $('clearBtn') as HTMLButtonElement;
 const refreshBtn = $('refreshBtn') as HTMLButtonElement;
 const retryBtn = $('retryBtn') as HTMLButtonElement;
+const historyInProgressList = $('historyInProgressList');
+const historyInProgressCount = $('historyInProgressCount');
+const historyPendingList = $('historyPendingList');
+const historyPendingCount = $('historyPendingCount');
+const historyPastContent = $('historyPastContent');
+const historyPastEmpty = $('historyPastEmpty');
 const queueLoadingState = $('queueLoadingState');
 const queueErrorState = $('queueErrorState');
 const queueErrorMessage = $('queueErrorMessage');
 const queueCards = $('queueCards');
-const queueNextItems = $('queueNextItems');
-const queueInProgress = $('queueInProgress');
-const queueLastProcessed = $('queueLastProcessed');
+const queuePendingCount = $('queuePendingCount');
+const queueInProgressCount = $('queueInProgressCount');
 const queueProgress = $('queueProgress');
 const queueRefreshBtn = $('queueRefreshBtn') as HTMLButtonElement;
 const queueRetryBtn = $('queueRetryBtn') as HTMLButtonElement;
 
 // ── Background communication ────────────────────────────────
-interface QueueStatusRecord extends QueuedEmail {
-  state: string;
+interface QueueStatusRecord extends AnalysisStateView {
   attempts: number;
-  updatedAt: string;
 }
 
 interface QueueStatusPayload {
   queue: QueuedEmail[];
-  inProgress: QueueStatusRecord | null;
-  lastProcessed: QueueStatusRecord | null;
+  records: QueueStatusRecord[];
   session: AutoAnalysisSession;
   batchLimitPerRun: number;
 }
@@ -157,6 +164,21 @@ async function reanalyzeSecurity(messageId: number): Promise<void> {
   if (!response.ok) throw new Error(response.error);
 }
 
+async function readQueueStatus(): Promise<QueueStatusPayload> {
+  const response = await sendToBackground({ type: 'queue:getStatus' });
+  if (!response.ok) throw new Error(response.error);
+  if (!response.queueStatus) throw new Error('Resposta sem dados da fila.');
+  return response.queueStatus;
+}
+
+async function readQueueStatusSafely(): Promise<{ status: QueueStatusPayload } | { error: string }> {
+  try {
+    return { status: await readQueueStatus() };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Erro desconhecido' };
+  }
+}
+
 async function loadQueueStatus(): Promise<void> {
   queueLoadingState.hidden = false;
   queueErrorState.hidden = true;
@@ -164,52 +186,50 @@ async function loadQueueStatus(): Promise<void> {
   queueErrorMessage.textContent = '';
 
   try {
-    const response = await sendToBackground({ type: 'queue:getStatus' });
-    if (!response.ok) throw new Error(response.error);
-    renderQueueStatus(response.queueStatus ?? null);
+    renderQueueStatus(await readQueueStatus());
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Erro desconhecido';
     showQueueError(msg);
   }
 }
 
-function queueStateLabel(state: string): string {
-  switch (state) {
-    case 'in_progress':
-      return 'Em andamento';
-    case 'analyzed':
-      return 'Analisado';
-    case 'failed':
-      return 'Falhou';
-    default:
-      return state;
-  }
+function analysisStatusLabel(status: AnalysisListItem['status']): string {
+  return status === 'in_progress' ? 'Em andamento' : 'Pendente';
 }
 
-function renderQueueItem(item: QueuedEmail): string {
-  return (
-    '<div class="queue-item">' +
-    '  <div class="queue-item__id">' + escapeHtml(item.headerMessageId) + '</div>' +
-    '  <div class="queue-item__path">' + escapeHtml(item.folderPath) + '</div>' +
-    '</div>'
-  );
+function renderAnalysisItem(item: AnalysisListItem): HTMLElement {
+  const wrap = el('div', 'analysis-item');
+  wrap.appendChild(el('div', 'analysis-item__id', item.headerMessageId));
+
+  const meta = el('div', 'analysis-item__meta');
+  meta.appendChild(el('span', 'analysis-item__path', item.folderPath));
+  const statusClass = item.status === 'in_progress' ? 'badge--status-in-progress' : 'badge--status-pending';
+  meta.appendChild(badge(analysisStatusLabel(item.status), statusClass));
+  wrap.appendChild(meta);
+
+  if (item.updatedAt) {
+    wrap.appendChild(el('div', 'analysis-item__submeta', 'Atualizado em ' + formatTime(item.updatedAt)));
+  }
+  return wrap;
 }
 
-function renderQueueRecord(record: QueueStatusRecord | null, emptyText: string): string {
-  if (!record) {
-    return '<p class="queue-card__empty">' + escapeHtml(emptyText) + '</p>';
+function renderAnalysisGroup(
+  list: HTMLElement,
+  countEl: HTMLElement,
+  items: AnalysisListItem[],
+  emptyText: string,
+  unavailableMessage: string | null
+): void {
+  countEl.textContent = items.length > 0 ? String(items.length) : '';
+  if (unavailableMessage !== null) {
+    list.replaceChildren(el('p', 'history-group__empty', 'Não foi possível carregar a fila: ' + unavailableMessage));
+    return;
   }
-
-  return (
-    '<div class="queue-record">' +
-    '  <div class="queue-record__id">' + escapeHtml(record.headerMessageId) + '</div>' +
-    '  <div class="queue-record__meta">' +
-    '    <span>' + escapeHtml(record.folderPath) + '</span>' +
-    '    <span>' + escapeHtml(queueStateLabel(record.state)) + '</span>' +
-    '  </div>' +
-    '  <div class="queue-record__submeta">Atualizado em ' + escapeHtml(formatTime(record.updatedAt)) + '</div>' +
-    '</div>'
-  );
+  if (items.length === 0) {
+    list.replaceChildren(el('p', 'history-group__empty', emptyText));
+    return;
+  }
+  list.replaceChildren(...items.map((item) => renderAnalysisItem(item)));
 }
 
 function renderQueueProgress(session: AutoAnalysisSession, batchLimitPerRun: number): string {
@@ -229,27 +249,14 @@ function renderQueueProgress(session: AutoAnalysisSession, batchLimitPerRun: num
   );
 }
 
-function renderQueueStatus(status: QueueStatusPayload | null): void {
+function renderQueueStatus(status: QueueStatusPayload): void {
+  const groups = groupAnalyses({ queue: status.queue, records: status.records, past: [] });
+
   queueLoadingState.hidden = true;
   queueErrorState.hidden = true;
   queueCards.hidden = false;
-
-  if (!status) {
-    queueNextItems.innerHTML = '<p class="queue-card__empty">Nenhum dado de fila disponível.</p>';
-    queueInProgress.innerHTML = '<p class="queue-card__empty">Nenhum email em andamento.</p>';
-    queueLastProcessed.innerHTML = '<p class="queue-card__empty">Nenhum email processado ainda.</p>';
-    queueProgress.innerHTML = '<p class="queue-card__empty">Nenhum dado de sessão disponível.</p>';
-    return;
-  }
-
-  queueNextItems.innerHTML = status.queue.length
-    ? status.queue.map((item) => renderQueueItem(item)).join('')
-    : '<p class="queue-card__empty">Nenhum item na fila.</p>';
-  queueInProgress.innerHTML = renderQueueRecord(status.inProgress, 'Nenhum email em andamento agora.');
-  queueLastProcessed.innerHTML = renderQueueRecord(
-    status.lastProcessed,
-    'Nenhum email processado ainda.'
-  );
+  queuePendingCount.textContent = String(groups.pending.length);
+  queueInProgressCount.textContent = String(groups.inProgress.length);
   queueProgress.innerHTML = renderQueueProgress(status.session, status.batchLimitPerRun);
 }
 
@@ -649,30 +656,50 @@ async function loadHistory(): Promise<void> {
   showLoading();
 
   try {
-    const [entries, securityEntries, trustIndexes] = await Promise.all([
+    const [entries, securityEntries, trustIndexes, queue] = await Promise.all([
       readEntries(),
       readSecurityEntries(),
       senderProfileRepo.getTrustIndexes(),
+      readQueueStatusSafely(),
     ]);
-    const groups = groupHistoryEntries(entries, securityEntries);
+    const past = groupHistoryEntries(entries, securityEntries);
+    const queueError = 'error' in queue ? queue.error : null;
+    const analyses =
+      'status' in queue
+        ? groupAnalyses({ queue: queue.status.queue, records: queue.status.records, past })
+        : groupAnalyses({ queue: [], records: [], past });
+    const hasAnyAnalysis =
+      analyses.inProgress.length + analyses.pending.length + analyses.past.length > 0;
 
-    if (groups.length === 0) {
-      clearTable();
-      loadingState.hidden = true;
-      emptyState.hidden = false;
-      errorState.hidden = true;
-      historyList.hidden = true;
-      entryCount.textContent = '';
-      return;
-    }
+    renderAnalysisGroup(
+      historyInProgressList,
+      historyInProgressCount,
+      analyses.inProgress,
+      'Nenhuma análise em andamento.',
+      queueError
+    );
+    renderAnalysisGroup(
+      historyPendingList,
+      historyPendingCount,
+      analyses.pending,
+      'Nenhum e-mail pendente na fila.',
+      queueError
+    );
 
-    renderTable(groups, trustIndexes.byAddress);
+    renderTable(analyses.past, trustIndexes.byAddress);
     applyHistoryFilter();
+    historyPastContent.hidden = analyses.past.length === 0;
+    historyPastEmpty.hidden = analyses.past.length > 0;
 
+    const showList = hasAnyAnalysis || queueError !== null;
+    if (!showList) {
+      clearTable();
+      entryCount.textContent = '';
+    }
     loadingState.hidden = true;
-    emptyState.hidden = true;
+    emptyState.hidden = showList;
     errorState.hidden = true;
-    historyList.hidden = false;
+    historyList.hidden = !showList;
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Erro desconhecido';
     showError(msg);

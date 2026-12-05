@@ -34,7 +34,7 @@ import { settingsRepo } from '../infrastructure/settings/settings.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
-import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES } from '../infrastructure/scheduling/auto-analysis-state.js';
 import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
 import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
@@ -64,8 +64,7 @@ interface QueueStatusRecord extends QueuedEmail {
 
 interface QueueStatusPayload {
   queue: QueuedEmail[];
-  inProgress: QueueStatusRecord | null;
-  lastProcessed: QueueStatusRecord | null;
+  records: QueueStatusRecord[];
   session: AutoAnalysisSession;
   batchLimitPerRun: number;
 }
@@ -223,29 +222,19 @@ async function runStartupPrivacyMigration(): Promise<void> {
   }
 }
 
-function selectLatestRecord(
-  records: Record<string, EmailAnalysisRecord>,
-  predicate: (record: EmailAnalysisRecord) => boolean
-): QueueStatusRecord | null {
-  let latestRecord: QueueStatusRecord | null = null;
-
-  for (const [headerMessageId, record] of Object.entries(records)) {
-    if (!predicate(record)) {
-      continue;
-    }
-    if (!latestRecord || record.updatedAt > latestRecord.updatedAt) {
-      latestRecord = {
-        headerMessageId,
-        accountId: record.accountId,
-        folderPath: record.folderPath,
-        state: record.state,
-        attempts: record.attempts,
-        updatedAt: record.updatedAt,
-      };
-    }
-  }
-
-  return latestRecord;
+function openRecords(
+  stateRecords: Record<string, EmailAnalysisRecord>
+): QueueStatusRecord[] {
+  return Object.entries(stateRecords)
+    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(record.state))
+    .map(([headerMessageId, record]) => ({
+      headerMessageId,
+      accountId: record.accountId,
+      folderPath: record.folderPath,
+      state: record.state,
+      attempts: record.attempts,
+      updatedAt: record.updatedAt,
+    }));
 }
 
 async function getQueueStatus(): Promise<QueueStatusPayload> {
@@ -257,12 +246,8 @@ async function getQueueStatus(): Promise<QueueStatusPayload> {
   ]);
 
   return {
-    queue: queue.slice(0, 5),
-    inProgress: selectLatestRecord(stateRecords, (record) => record.state === 'in_progress'),
-    lastProcessed: selectLatestRecord(
-      stateRecords,
-      (record) => record.state === 'analyzed' || record.state === 'failed'
-    ),
+    queue,
+    records: openRecords(stateRecords),
     session,
     batchLimitPerRun: settings.batchLimitPerRun,
   };
