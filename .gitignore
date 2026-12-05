@@ -1,12 +1,12 @@
-# Dependências e saída de build
+# Dependencies and build output
 node_modules/
 dist/
 
-# Arquivos locais de configuração e temporários
+# Local config files and temporary files
 *.local.*
 temp/
 
-# Ferramentas de IA e de planejamento local
+# Local AI tooling and planning files
 .ai/worktrees/
 .claude/
 .claude-plugin/
