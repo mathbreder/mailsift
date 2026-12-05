@@ -2,7 +2,7 @@
 
 > Classification history viewer — displays past classification results.
 
-**Files:** `src/ui/popup/popup.html`, `src/ui/popup/popup.css`, `src/ui/popup/popup.ts`, `src/ui/popup/analysis-groups.ts`
+**Files:** `src/ui/popup/popup.html`, `src/ui/popup/popup.css`, `src/ui/popup/popup.ts`, `src/ui/popup/analysis-groups.ts`, `src/ui/popup/history-table.ts`, `src/ui/popup/history-table-view.ts`, `src/ui/popup/history-table-render.ts`
 
 ---
 
@@ -73,20 +73,54 @@ The grouping is a pure function, `groupAnalyses` in `src/ui/popup/analysis-group
 
 The groups are loaded when the popup opens and when the refresh button (`#refreshBtn`) is pressed, and after the actions on a row. They are not refreshed automatically while the tab is open. If the queue cannot be read, the two queue groups show the error and the Anteriores group still loads.
 
-Anteriores is a **compact table** (one row per email) with a search box above it. Columns:
+Anteriores is a **compact, searchable table** with one row per email. The queue groups (Em andamento and Pendentes) are not part of it and are unchanged.
 
-- Date (formatted in Brazilian locale)
-- Subject
-- Sender
-- Classification (security verdict, or organizational categories when there is no verdict)
-- Reason (first security reason or summary, one line, truncated)
+**Columns.** The selection checkbox, date, subject and security status are always shown. Sender, account and organizational status are secondary: below 480 px (the narrow popup) they are hidden, and their full content is in the expanded row.
 
-The search box (`#historySearch`) keeps rows whose subject, sender or classification contains the typed text (case-insensitive, literal match). The filter logic lives in `src/ui/popup/history-table.ts`.
+| Column | Source | Narrow popup |
+|--------|--------|--------------|
+| Checkbox | row selection | shown |
+| Data | timestamp of the most recent analysis of the email (pt-BR, short) | shown |
+| Assunto | subject of the most recent analysis; `(sem assunto)` when empty | shown |
+| Status de segurança | security classification label and score (`· 80`); `Falhou` or `Sem análise` when there is no successful verdict; an address trust badge when the sender address is marked | shown |
+| Remetente | sender of the most recent analysis | hidden, shown in the details |
+| Conta | account. **Not stored in the history**, so the cell shows `—` and the details say "Não registrada no histórico" | hidden, shown in the details |
+| Status organizacional | organizational categories (identifiers as stored, e.g. `billing`), or `Classificada`, `Falhou`, `Sem classificação` | hidden, shown in the details |
 
-**Expanded (click a row or press Enter/Space to toggle):**
-- Organizational and security details (model, summary, categories, priority, suggested action, risk, score, confidence, reasons)
-- Run history for the email
-- Actions: trust/block sender, reanalyze security, remove
+The "Motivo" column of the earlier table is gone. The first reason and the summary are in the expanded row, in full.
+
+Dates are the time of the analysis. The history does not store when the email was received.
+
+**Expanded row** (click the row, or press Enter/Space while it has focus): full sender, account, both statuses, the latest organizational and security analyses, the run history, and the actions (trust or block sender, reanalyze security, remove). Expanded rows collapse when the page, sort or filter changes.
+
+**Search** (`#historySearch`): keeps rows whose subject, sender or classification contains the typed text (case-insensitive, literal match). Reasons and timestamps are not searched.
+
+**Filters**:
+- Status de segurança (`#historySecurityFilter`): all, each security classification, `Falhou`, `Sem análise`.
+- Status organizacional (`#historyOrgFilter`): all, `Classificada`, `Falhou`, `Sem classificação`.
+
+Both filters combine with the search. Changing a filter or the search returns to page 1.
+
+**Sorting**: click the Data, Assunto or Status de segurança header (sorts by risk score). The first click on a column sorts newest first for dates, highest first for risk and A to Z for the subject; another click reverses it. Records without a value for that column (unreadable date, no score) always go last. Ties keep a stable order by key.
+
+**Pagination**: 25 rows per page, with Anterior and Próxima and the label "Página X de Y". Only the rows of the current page are built in the DOM. A page past the end shows the last page; an empty result shows the no-match message in the table.
+
+**Selection**: each row has a checkbox. The header checkbox selects or clears every row of the current page; its state is "some" when only part of the page is selected. Selection is kept across pages and filters, and is limited to the analyses still in the history after a reload. The bulk bar shows the count (`N análises selecionadas`) and the button **Remover selecionados**.
+
+**Removal** (every removal asks for confirmation, and each confirmation says it cannot be undone):
+- **Remover** in an expanded row: asks "Remover esta análise do histórico?" and removes that email's organizational and security entries.
+- **Remover selecionados**: asks with the count, e.g. "Remover 3 análises selecionadas do histórico?", then removes the selected emails one by one. If one removal fails, the error state is shown with a retry button and the rest is not removed.
+- **Apagar** (in the header, all history): asks with the total, e.g. "Apagar todo o histórico (12 análises)?", and clears organizational and security history.
+
+Cancelling a confirmation changes nothing. The pure logic lives in `src/ui/popup/history-table-view.ts` (status, filters, sorting, pagination, selection, confirmation text); the row rendering in `src/ui/popup/history-table-render.ts`, which writes all stored text with `textContent` only. The popup never shows a message body, prompt or raw AI response.
+
+**Labels.** Security classifications use the Portuguese names already shown in Configurações: Confiável, Provavelmente seguro, Suspeito, Possível phishing, Spam, Precisa revisão manual. The status labels Falhou, Sem análise, Classificada and Sem classificação are new in MS-26. The organizational categories are not translated: the code has no Portuguese names for them, so they are shown as stored.
+
+**Limitations:**
+- The account column has no data until the history stores the account of each analysis.
+- The received time is not stored; the table shows the analysis time.
+- Pagination and filters work on the history already loaded in the popup; the popup does not page through the storage.
+- Expansion is not kept when the page changes.
 
 ## Logs tab
 
