@@ -3,8 +3,8 @@ import { resolve } from 'path';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'fs';
 import { fileURLToPath } from 'url';
 
-// scripts/build-standard.ts and scripts/build-integrated.ts (Task 12) import
-// this config object directly via tsx rather than going through Vite's own
+// scripts/build-integrated.ts imports this config object directly via tsx
+// rather than going through Vite's own
 // CLI config loader, which normally shims __dirname/__filename for CJS
 // compat. Under plain ESM (this repo's package.json has "type": "module"),
 // tsx does NOT provide __dirname, so it must be derived from import.meta.url.
@@ -16,9 +16,7 @@ export default defineConfig({
   },
   build: {
     outDir: resolve(__dirname, 'dist'),
-    // false, not true: dist/packages/*.xpi must survive when the OTHER
-    // mode is built next (build:standard then build:integrated must
-    // leave both .xpi files in place — see Task 12).
+    // false, not true: dist/packages/*.xpi must survive across builds.
     emptyOutDir: false,
     minify: false,
     rollupOptions: {
@@ -40,8 +38,8 @@ export default defineConfig({
         mkdirSync(dist, { recursive: true });
 
         // NOTE: manifest.json is intentionally NOT copied here.
-        // scripts/build-standard.ts and scripts/build-integrated.ts
-        // each copy their own manifests/*.json after calling `build()`.
+        // scripts/build-integrated.ts copies manifests/manifest.integrated.json
+        // after calling `build()`.
 
         // Copy icons
         const iconsDir = resolve(__dirname, 'icons');

@@ -31,8 +31,8 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Build standard
-        run: pnpm build:standard
-
-      - name: Build integrated
+      - name: Build
         run: pnpm build:integrated
+
+      - name: Package
+        run: pnpm package:integrated

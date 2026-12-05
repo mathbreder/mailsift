@@ -86,21 +86,30 @@ The phishing and false-positive values are the calibration in `LEGACY_EVIDENCE_C
 
 ## Limitations
 
-- **Trusted identifier discovery is not implemented.** The caller must supply the `authserv-id` of the receiving server for the account. How the add-on learns it (for example from account or server configuration) is a future integration task. With no identifier, every result is `unknown`.
+- **Trusted identifier discovery is not implemented.** The `authserv-id` comes only from the user's configuration (see "Fonte de authserv-id e encaminhamento"). Automatic discovery is not done. With no identifier, every result is `unknown`.
 - **DMARC policy is not read.** The MS-05 parser strips RFC 5322 comments before parsing, so `(p=reject)` and similar tags are not available. `unknown` covers this case, and the policy never changes the outcome.
 - **DMARC alignment modes are assumed relaxed.** The record's `adkim` and `aspf` tags are not visible here.
 - **Receiver-reported results are not re-verified.** The module does not recompute SPF or DKIM. It trusts the topmost header from a trusted server, as RFC 8601 intends. A trusted server that writes a forged header above its own is outside this module's reach, and it depends on the receiving server stripping pre-existing headers with its own `authserv-id`.
 - **Header ordering must be preserved** by the caller: topmost first.
 - **ARC chain validation and `Received`-chain forwarding detection** are not implemented. ARC is only counted as present or absent.
 
-## Migration
+## Migração de auth_dmarc_fail
 
-This is additive. Nothing in the existing detector changed.
+O sinal `auth_dmarc_fail` (em `src/domain/security-signal-detector.ts`) agora é calculado por `assessAuthentication`. A função antiga `trustedDmarcResult`, que só lia o campo `dmarc=` do primeiro cabeçalho de um authserv-id confiável, foi removida. Ela não tinha outros consumidores.
 
-- `parseAuthenticationResults` (MS-05) is unchanged, and all of its public behavior, limits and tests remain as they were.
-- `trustedDmarcResult` in `src/domain/security-signal-detector.ts` is still the path that feeds the `auth_dmarc_fail` signal. It is not modified and not yet replaced. The new module has no callers yet.
-- Behavior differences a future migration will introduce:
-  - The legacy function splits on `;` without the MS-05 parser's comment and quote handling.
-  - The legacy function does not check `header.from`. The new module reports `dmarc_header_from_mismatch` where the legacy path would report the result.
-  - The legacy function returns `undefined` for a missing or untrusted result, which is the same signal absence the detector treats as "no signal". The new module distinguishes `unknown` from `not_detected` in the evidence, so a consumer that needs the difference must use `assessAuthentication`.
-- Code that reads `auth_dmarc_fail` from `DetectedSignal` keeps working. Code that wants the new states should call `assessAuthentication` with the trusted identifier list and the parsed From domain.
+- **(a) Vínculo com o From.** O sinal exige que o resultado DMARC descreva o domínio do From. Se o `header.from` do resultado for divergente, o resultado vira `unknown` (`dmarc_header_from_mismatch`) e o sinal não é emitido. Antes, um `dmarc=fail` de outro domínio podia gerar o sinal.
+- **(b) Mesmo parser e mesma seleção.** O sinal usa o parser MS-05 (`parseAuthenticationResults`) e a mesma seleção de authserv-id do módulo novo. Só o cabeçalho confiável mais alto é lido. Cabeçalhos de outros servidores são ignorados.
+- **(c) Severidade e pontuação inalteradas.** Código `auth_dmarc_fail`, rótulo, severidade `high`, `scoreImpact` 25 e explicação continuam iguais.
+
+Efeitos observáveis, além do vínculo com o From:
+
+- Um resultado DMARC sem `header.from` continua valendo, como antes.
+- Sem authserv-id configurado, ou sem cabeçalho confiável, não há sinal.
+- Comentários e aspas no cabeçalho são tratados pelo parser MS-05, e não pelo `split(';')` simples de antes.
+
+## Fonte de authserv-id e encaminhamento
+
+Decisões tomadas para esta etapa:
+
+- **(i) Authserv-id vem só da configuração do usuário.** Os valores vêm de `trustedAuthServIds`, em `src/infrastructure/settings/auth-verification-settings.ts`. Não há derivação automática. Cabeçalhos observados podem ser forjados, e o hostname do servidor IMAP nem sempre coincide com o authserv-id. Por exemplo, o Gmail usa `mx.google.com`. Lista vazia significa que nenhum resultado é confiável, então todo mecanismo fica `unknown`, e o sinal `auth_dmarc_fail` não é emitido.
+- **(ii) `forwarded` não é inferido nesta etapa.** O detector não passa `forwarded` para `assessAuthentication`. O sinal `auth_dmarc_fail` não depende dele. Encaminhamento só reduz a confiança de phishing na evidência (`LEGACY_EVIDENCE_CALIBRATION`, ver a seção Evidence output), e essa redução não se aplica ao sinal legado.

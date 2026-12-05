@@ -14,9 +14,26 @@
 
 export const REDACTED_URL = '[redacted-url]';
 export const REDACTED_EMAIL = '[redacted-email]';
+export const REDACTED_CREDENTIAL = '[redacted-credential]';
 
-const URL_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`()[\]{}]+/gi;
+/** Upper bound for the `error` text kept in a history record. */
+export const MAX_STORED_ERROR_LENGTH = 300;
+
+/** Upper bound for a model-supplied value echoed inside an error message. */
+export const MAX_MODEL_VALUE_LENGTH = 40;
+
+/**
+ * A URL token runs until whitespace or a delimiter that cannot appear in a
+ * URL. Brackets, parentheses and quotes stay inside the token, so a token
+ * placed after them is still redacted. Scheme-less `www.` hosts are matched
+ * too.
+ */
+const URL_IN_TEXT = /\b(?:https?:\/\/|www\.)[^\s<>"`]+/gi;
+const TRAILING_PUNCTUATION = /[.,;:!?'")\]}]+$/;
 const EMAIL_IN_TEXT = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+const BEARER_IN_TEXT = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const API_KEY_IN_TEXT =
+  /(["']?(?:apiKey|api_key|virusTotalApiKey|x-apikey)["']?\s*[:=]\s*["']?)[^"'\s,;&}]+/gi;
 
 const LEGACY_CONTENT_FIELDS = ['raw', 'prompt', 'response'] as const;
 const FREE_TEXT_FIELDS = ['error', 'summary'] as const;
@@ -47,15 +64,38 @@ export function redactUrl(url: string): string {
   return `${parsed.protocol}//${parsed.host}`;
 }
 
+function redactUrlToken(token: string): string {
+  const trailing = token.match(TRAILING_PUNCTUATION)?.[0] ?? '';
+  const core = token.slice(0, token.length - trailing.length);
+  const target = /^www\./i.test(core) ? `https://${core}` : core;
+  return redactUrl(target) + trailing;
+}
+
 /**
- * Replaces every http(s) URL and every email address found in free text.
- * Non-string input yields an empty string.
+ * Replaces every http(s) URL, scheme-less `www.` host, email address,
+ * `Bearer` token and API key assignment found in free text. Non-string input
+ * yields an empty string.
  */
 export function redactText(text: string): string {
   if (typeof text !== 'string') return '';
   return text
-    .replace(URL_IN_TEXT, (match) => redactUrl(match))
-    .replace(EMAIL_IN_TEXT, REDACTED_EMAIL);
+    .replace(URL_IN_TEXT, redactUrlToken)
+    .replace(EMAIL_IN_TEXT, REDACTED_EMAIL)
+    .replace(BEARER_IN_TEXT, `Bearer ${REDACTED_CREDENTIAL}`)
+    .replace(API_KEY_IN_TEXT, `$1${REDACTED_CREDENTIAL}`);
+}
+
+/** Cuts text to `max` characters, ending with `...` when it is shortened. */
+export function boundText(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
+}
+
+/**
+ * Renders a value returned by the AI so it can be echoed in an error message
+ * without carrying a large part of the response: redacted, then bounded.
+ */
+export function describeModelValue(value: unknown, max: number = MAX_MODEL_VALUE_LENGTH): string {
+  return boundText(redactText(String(value)), max);
 }
 
 /**
@@ -120,6 +160,8 @@ function sanitizeThreatIntel(threatIntel: Record<string, unknown>): Record<strin
  * - Removes `raw`, `prompt` and `response` (prompts and raw AI output).
  * - Redacts URLs and emails in `error`, `summary`, `reasons` and threat-intel
  *   findings, and reduces URL targets to scheme and host.
+ * - Bounds `error` to `MAX_STORED_ERROR_LENGTH`, so an echoed server body
+ *   cannot grow a record without limit.
  *
  * Returns a new object and never mutates the input. Anything that is not a
  * plain object is returned unchanged.
@@ -135,6 +177,9 @@ export function stripLegacyContent<T>(record: T): T {
     if (typeof out[field] === 'string') {
       out[field] = redactText(out[field] as string);
     }
+  }
+  if (typeof out.error === 'string') {
+    out.error = boundText(out.error, MAX_STORED_ERROR_LENGTH);
   }
   if (Array.isArray(out.reasons)) {
     out.reasons = out.reasons.map((reason) =>

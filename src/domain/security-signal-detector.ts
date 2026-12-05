@@ -20,6 +20,7 @@ import {
 } from './sender-profile.js';
 import { normalizeHostname } from './domain/normalize-domain.js';
 import type { PublicSuffixLookup } from './domain/public-suffix.js';
+import { assessAuthentication } from './authentication/index.js';
 
 /**
  * Address-level trust marks for the sender of the analysed message. Resolved
@@ -240,33 +241,6 @@ function checkLink(link: { text: string; href: string }): DetectedSignal | undef
 }
 
 /**
- * Reads the DMARC result from the first `Authentication-Results` header
- * whose `authserv-id` is trusted (RFC 8601). Headers from any other server
- * are ignored, since a sender can forge them. Returns undefined when no
- * trusted server is configured or none of its headers carries a DMARC result.
- */
-export function trustedDmarcResult(
-  headers: readonly string[],
-  trustedAuthServIds: readonly string[]
-): string | undefined {
-  if (trustedAuthServIds.length === 0) return undefined;
-  const trusted = new Set(trustedAuthServIds.map((id) => id.trim().toLowerCase()));
-
-  for (const header of headers) {
-    const [authServSegment = '', ...methods] = header.split(';');
-    const authServId = authServSegment.trim().split(/\s+/)[0]?.toLowerCase();
-    if (!authServId || !trusted.has(authServId)) continue;
-
-    const dmarc = methods
-      .map((method) => method.trim().match(/^dmarc=([a-z]+)/i))
-      .find((match) => match !== null);
-    return dmarc?.[1].toLowerCase();
-  }
-
-  return undefined;
-}
-
-/**
  * Keeps the AI from escalating a verdict the deterministic signals do not
  * support: below `ESCALATION_SCORE_FLOOR`, `suspicious` and
  * `possible_phishing` are downgraded to `probably_safe`.
@@ -407,11 +381,13 @@ export function detectSecuritySignals(
     }
   }
 
-  const dmarcResult = trustedDmarcResult(
-    input.authenticationResults ?? [],
-    input.trustedAuthServIds ?? []
-  );
-  if (dmarcResult === 'fail') {
+  const authentication = assessAuthentication({
+    authenticationResults: input.authenticationResults ?? [],
+    trustedAuthServIds: input.trustedAuthServIds ?? [],
+    fromDomain: input.senderDomain,
+    lookup,
+  });
+  if (authentication.dmarc.outcome === 'fail') {
     signals.push({
       code: 'auth_dmarc_fail',
       label: 'DMARC falhou no servidor confiável',

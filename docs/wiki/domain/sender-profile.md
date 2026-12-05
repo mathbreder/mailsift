@@ -31,4 +31,4 @@ Address-level trust is stored separately under `sender_address_trust`. That map 
 
 The repository retains at most 500 sender profiles and at most 500 address-level trust entries. Profile metadata lists are capped at 10 values each, and the deduplication list is capped at 50 IDs. Repository reads and writes are best-effort; failures are caught so sender memory does not stop message analysis. Storage updates are not documented as atomic or serialized across concurrent analyses.
 
-The code and automated tests cover the update and migration-compatible behavior. A live smoke test with real messages in Thunderbird, including Integrated mode, is still required.
+The code and automated tests cover the update and migration-compatible behavior. A live smoke test with real messages in Thunderbird is still required.

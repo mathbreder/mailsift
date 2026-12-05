@@ -67,8 +67,9 @@ When `MAX_ENTRIES` (200) is exceeded, the oldest entry (by timestamp) is removed
 - All data stays in Thunderbird's `storage.local` (user's local machine)
 - Nothing is transmitted outside the extension
 - Email bodies are not stored — only metadata and classification results
-- Prompts and raw AI responses are not stored. `add()` and `update()` sanitize every entry through `stripLegacyContent` (`src/shared/redaction.ts`): URLs are reduced to scheme and host, and emails in free text are replaced
+- Prompts and raw AI responses are not stored. `add()` and `update()` sanitize every entry through `stripLegacyContent` (`src/shared/redaction.ts`): URLs (including scheme-less `www.` hosts) are reduced to scheme and host, emails in free text are replaced, `Bearer` tokens and API key assignments are replaced, and `error` is bounded to 300 characters
 - Records saved before this rule are migrated on read: raw fields are removed and the cleaned list is written back once
+- Model values echoed in validation errors pass through `describeModelValue` (redacted, at most 40 characters), so a long AI response cannot reach `error`
 - The subject (`emailSubject`) is kept because the history popup displays it. `emailFrom` is kept because sender feedback needs it
 
 ## Relationships

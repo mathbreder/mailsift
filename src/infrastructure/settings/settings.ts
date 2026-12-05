@@ -16,9 +16,6 @@ import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
 /** Supported AI providers. */
 export type AiProvider = 'ollama' | 'openrouter' | 'deepseek';
 
-/** Transport mode (currently only relevant for Ollama). */
-export type TransportMode = 'standard' | 'integrated';
-
 /** Persisted AI settings. */
 export interface AiSettings {
   /** Selected provider. */
@@ -31,8 +28,6 @@ export interface AiSettings {
   apiKey?: string;
   /** Request timeout in seconds. */
   timeout: number;
-  /** Transport mode for Ollama (ignored for other providers). */
-  transportMode: TransportMode;
   /**
    * The user's own email addresses (across accounts/aliases). Used to
    * tell the AI whether a classified email was addressed directly to
@@ -51,24 +46,20 @@ export const DEFAULT_SETTINGS: AiSettings = {
   model: '',
   apiKey: undefined,
   timeout: 300,
-  transportMode: 'standard',
   myEmails: [],
 };
 
 /**
  * Returns default base URL for a given provider.
  */
-export function getProviderDefaults(provider: AiProvider): {
-  baseUrl: string;
-  transportMode: TransportMode;
-} {
+export function getProviderDefaults(provider: AiProvider): { baseUrl: string } {
   switch (provider) {
     case 'ollama':
-      return { baseUrl: 'http://127.0.0.1:11434', transportMode: 'standard' };
+      return { baseUrl: 'http://127.0.0.1:11434' };
     case 'openrouter':
-      return { baseUrl: 'https://openrouter.ai/api/v1', transportMode: 'standard' };
+      return { baseUrl: 'https://openrouter.ai/api/v1' };
     case 'deepseek':
-      return { baseUrl: 'https://api.deepseek.com', transportMode: 'standard' };
+      return { baseUrl: 'https://api.deepseek.com' };
   }
 }
 
@@ -89,13 +80,18 @@ export const settingsRepo = {
       if (!data || typeof data !== 'object') {
         return { ...DEFAULT_SETTINGS };
       }
-      const merged: AiSettings = { ...DEFAULT_SETTINGS, ...data };
+      const merged: AiSettings & { transportMode?: unknown } = { ...DEFAULT_SETTINGS, ...data };
+      const hasLegacyTransportMode = 'transportMode' in merged;
+      delete merged.transportMode;
       const sanitizedUrl = sanitizeStoredBaseUrl(merged.baseUrl);
-      if (sanitizedUrl !== merged.baseUrl) {
+      const urlChanged = sanitizedUrl !== merged.baseUrl;
+      if (urlChanged) {
         merged.baseUrl = sanitizedUrl;
+      }
+      if (urlChanged || hasLegacyTransportMode) {
         try {
           await browser.storage.local.set({ [STORAGE_KEY]: merged });
-          logger.info('AI settings base URL normalized for storage.');
+          logger.info('AI settings normalized for storage.');
         } catch (error) {
           logger.error('Failed to write back normalized AI settings:', error);
         }

@@ -20,7 +20,7 @@ function readManifest(fileName: string): Manifest {
   return JSON.parse(raw) as Manifest;
 }
 
-const MANIFEST_FILES = ['manifest.standard.json', 'manifest.integrated.json'] as const;
+const MANIFEST_FILES = ['manifest.integrated.json'] as const;
 
 describe.each(MANIFEST_FILES)('%s toolbar layout', (fileName) => {
   const manifest = readManifest(fileName);
@@ -39,18 +39,5 @@ describe.each(MANIFEST_FILES)('%s toolbar layout', (fileName) => {
   it('exposes the dashboard button on the main toolbar', () => {
     expect(manifest.action).toBeDefined();
     expect(manifest.action?.default_title).toBe('MailSift: Dashboard');
-  });
-});
-
-describe('manifest toolbar parity', () => {
-  const standard = readManifest('manifest.standard.json');
-  const integrated = readManifest('manifest.integrated.json');
-
-  it('keeps the action block identical in both builds', () => {
-    expect(integrated.action).toEqual(standard.action);
-  });
-
-  it('keeps the message_display_action block identical in both builds', () => {
-    expect(integrated.message_display_action).toEqual(standard.message_display_action);
   });
 });
