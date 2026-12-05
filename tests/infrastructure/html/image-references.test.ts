@@ -337,3 +337,21 @@ describe('image-reference modules invariants', () => {
     });
   }
 });
+
+describe('extractImageReferences: declared img dimensions', () => {
+  it('keeps the raw width and height of an img and omits them when absent', () => {
+    const result = extractImageReferences(
+      '<img src="https://example.com/p.gif" width=" 1 " height="1"><img src="https://example.net/b.png">'
+    );
+
+    expect(result.references[0]).toMatchObject({ declaredWidth: '1', declaredHeight: '1' });
+    expect(result.references[1]).not.toHaveProperty('declaredWidth');
+    expect(result.references[1]).not.toHaveProperty('declaredHeight');
+  });
+
+  it('keeps an empty dimension attribute as an empty string', () => {
+    const [reference] = extractImageReferences('<img src="https://example.com/x.png" width="">').references;
+
+    expect(reference.declaredWidth).toBe('');
+  });
+});
