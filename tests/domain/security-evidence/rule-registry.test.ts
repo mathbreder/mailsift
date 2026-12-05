@@ -26,6 +26,7 @@ const EXPECTED_RULE_IDS = [
   'history.known_trusted_sender',
   'history.unusual_link_domain',
   'history.unusual_attachment_type',
+  'composite.credential_impersonation',
 ];
 
 describe('security rule registry', () => {

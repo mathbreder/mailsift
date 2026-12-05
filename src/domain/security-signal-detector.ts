@@ -21,6 +21,16 @@ import {
 import { normalizeHostname } from './domain/normalize-domain.js';
 import type { PublicSuffixLookup } from './domain/public-suffix.js';
 import { assessAuthentication } from './authentication/index.js';
+import { detectSocialEngineering } from './social-engineering/detector.js';
+import {
+  CREDENTIAL_REQUEST_CODE,
+  composeCredentialImpersonation,
+  correlateSignals,
+  linkCorrelationKey,
+  MESSAGE_CORRELATION_KEY,
+  senderCorrelationKey,
+  type KeyedSignal,
+} from './security-evidence/correlation.js';
 
 /**
  * Address-level trust marks for the sender of the analysed message. Resolved
@@ -275,6 +285,18 @@ export function extractLinkDomains(links: readonly { text: string; href: string 
 }
 
 /**
+ * Registrable domain of a link's href host, used as the link correlation key.
+ * Returns an empty string when the href is not a parseable absolute URL.
+ */
+function linkRegistrableDomain(href: string, lookup: PublicSuffixLookup): string {
+  try {
+    return registrableDomain(new URL(href).hostname.toLowerCase(), lookup);
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Raises `known_blocked_sender` to at least `high` when the sender address
  * is blocked. Adds the signal with the domain-block score impact (100) when
  * no such signal exists yet. An existing `critical` signal is left as is.
@@ -349,37 +371,52 @@ export function detectSecuritySignals(
   signals: DetectedSignal[];
   riskScore: number;
 } {
-  const signals: DetectedSignal[] = [];
+  const keyed: KeyedSignal[] = [];
+  const senderKey = senderCorrelationKey(registrableDomain(input.senderDomain, lookup));
 
   const domainSignal = checkDomainLookalike(input.senderDomain, lookup);
-  if (domainSignal) signals.push(domainSignal);
+  if (domainSignal) {
+    keyed.push({ signal: domainSignal, correlationKey: senderKey, occurrence: { source: 'sender', index: 0 } });
+  }
 
   if (input.replyToDomain && input.replyToDomain !== input.senderDomain) {
-    signals.push({
-      code: 'reply_to_mismatch',
-      label: 'Divergência From × Reply-To',
-      severity: 'medium',
-      scoreImpact: 15,
-      explanation: `O Reply-To (${input.replyToDomain}) é diferente do domínio do remetente (${input.senderDomain}).`,
+    keyed.push({
+      signal: {
+        code: 'reply_to_mismatch',
+        label: 'Divergência From × Reply-To',
+        severity: 'medium',
+        scoreImpact: 15,
+        explanation: `O Reply-To (${input.replyToDomain}) é diferente do domínio do remetente (${input.senderDomain}).`,
+      },
     });
   }
 
-  for (const link of input.links) {
+  input.links.forEach((link, index) => {
     const linkSignal = checkLink(link);
-    if (linkSignal) signals.push(linkSignal);
-  }
-
-  for (const name of input.attachmentNames) {
-    if (hasDoubleExtension(name) || DANGEROUS_EXTENSIONS.includes(lastExtension(name))) {
-      signals.push({
-        code: 'dangerous_attachment',
-        label: 'Anexo com extensão perigosa',
-        severity: 'critical',
-        scoreImpact: 30,
-        explanation: `O anexo "${name}" tem uma extensão associada a risco de malware.`,
+    if (linkSignal) {
+      keyed.push({
+        signal: linkSignal,
+        correlationKey: linkCorrelationKey(linkRegistrableDomain(link.href, lookup)),
+        occurrence: { source: 'link', index },
       });
     }
-  }
+  });
+
+  input.attachmentNames.forEach((name, index) => {
+    if (hasDoubleExtension(name) || DANGEROUS_EXTENSIONS.includes(lastExtension(name))) {
+      keyed.push({
+        signal: {
+          code: 'dangerous_attachment',
+          label: 'Anexo com extensão perigosa',
+          severity: 'critical',
+          scoreImpact: 30,
+          explanation: `O anexo "${name}" tem uma extensão associada a risco de malware.`,
+        },
+        correlationKey: senderKey,
+        occurrence: { source: 'attachment', index },
+      });
+    }
+  });
 
   const authentication = assessAuthentication({
     authenticationResults: input.authenticationResults ?? [],
@@ -388,55 +425,69 @@ export function detectSecuritySignals(
     lookup,
   });
   if (authentication.dmarc.outcome === 'fail') {
-    signals.push({
-      code: 'auth_dmarc_fail',
-      label: 'DMARC falhou no servidor confiável',
-      severity: 'high',
-      scoreImpact: 25,
-      explanation:
-        'O servidor confiável registrou dmarc=fail: nenhum mecanismo autenticou o domínio visível do remetente.',
+    keyed.push({
+      signal: {
+        code: 'auth_dmarc_fail',
+        label: 'DMARC falhou no servidor confiável',
+        severity: 'high',
+        scoreImpact: 25,
+        explanation:
+          'O servidor confiável registrou dmarc=fail: nenhum mecanismo autenticou o domínio visível do remetente.',
+      },
+      correlationKey: senderKey,
+      occurrence: { source: 'sender', index: 0 },
     });
   }
 
   const textToScan = `${input.subject}\n${input.body}`;
   for (const pattern of CONTENT_PATTERNS) {
     if (pattern.regex.test(textToScan)) {
-      signals.push({
-        code: pattern.code,
-        label: pattern.label,
-        severity: pattern.weight >= 25 ? 'high' : pattern.weight >= 15 ? 'medium' : 'low',
-        scoreImpact: pattern.weight,
-        explanation: pattern.label,
+      keyed.push({
+        signal: {
+          code: pattern.code,
+          label: pattern.label,
+          severity: pattern.weight >= 25 ? 'high' : pattern.weight >= 15 ? 'medium' : 'low',
+          scoreImpact: pattern.weight,
+          explanation: pattern.label,
+        },
+        correlationKey: MESSAGE_CORRELATION_KEY,
+        occurrence: { source: 'message', index: 0 },
       });
     }
   }
 
   if (!senderProfile) {
-    signals.push({
-      code: 'first_contact',
-      label: 'Primeiro contato deste remetente',
-      severity: 'info',
-      scoreImpact: 5,
-      explanation: `Este é o primeiro e-mail registrado do domínio "${input.senderDomain}".`,
+    keyed.push({
+      signal: {
+        code: 'first_contact',
+        label: 'Primeiro contato deste remetente',
+        severity: 'info',
+        scoreImpact: 5,
+        explanation: `Este é o primeiro e-mail registrado do domínio "${input.senderDomain}".`,
+      },
     });
   } else {
     if (senderProfile.userMarkedBlocked) {
-      signals.push({
-        code: 'known_blocked_sender',
-        label: 'Remetente bloqueado pelo usuário',
-        severity: 'critical',
-        scoreImpact: 100,
-        explanation: `O domínio "${senderProfile.domain}" foi marcado como bloqueado pelo usuário.`,
+      keyed.push({
+        signal: {
+          code: 'known_blocked_sender',
+          label: 'Remetente bloqueado pelo usuário',
+          severity: 'critical',
+          scoreImpact: 100,
+          explanation: `O domínio "${senderProfile.domain}" foi marcado como bloqueado pelo usuário.`,
+        },
       });
     }
 
     if (senderProfile.userMarkedTrusted) {
-      signals.push({
-        code: 'known_trusted_sender',
-        label: 'Remetente confiável marcado pelo usuário',
-        severity: 'info',
-        scoreImpact: -40,
-        explanation: `O domínio "${senderProfile.domain}" foi marcado como confiável pelo usuário.`,
+      keyed.push({
+        signal: {
+          code: 'known_trusted_sender',
+          label: 'Remetente confiável marcado pelo usuário',
+          severity: 'info',
+          scoreImpact: -40,
+          explanation: `O domínio "${senderProfile.domain}" foi marcado como confiável pelo usuário.`,
+        },
       });
     }
 
@@ -444,12 +495,14 @@ export function detectSecuritySignals(
       const linkDomains = extractLinkDomains(input.links);
       const unusualLinkDomain = linkDomains.find((d) => !senderProfile.usualLinkDomains.includes(d));
       if (unusualLinkDomain) {
-        signals.push({
-          code: 'unusual_link_domain',
-          label: 'Link fora do padrão usual deste remetente',
-          severity: 'medium',
-          scoreImpact: 15,
-          explanation: `O link aponta para "${unusualLinkDomain}", que este remetente nunca usou antes.`,
+        keyed.push({
+          signal: {
+            code: 'unusual_link_domain',
+            label: 'Link fora do padrão usual deste remetente',
+            severity: 'medium',
+            scoreImpact: 15,
+            explanation: `O link aponta para "${unusualLinkDomain}", que este remetente nunca usou antes.`,
+          },
         });
       }
 
@@ -457,16 +510,31 @@ export function detectSecuritySignals(
         .map((name) => lastExtension(name))
         .find((ext) => ext && !senderProfile.usualAttachmentTypes.includes(ext));
       if (unusualAttachmentType) {
-        signals.push({
-          code: 'unusual_attachment_type',
-          label: 'Anexo de tipo incomum para este remetente',
-          severity: 'medium',
-          scoreImpact: 15,
-          explanation: `O anexo tem extensão "${unusualAttachmentType}", que este remetente nunca enviou antes.`,
+        keyed.push({
+          signal: {
+            code: 'unusual_attachment_type',
+            label: 'Anexo de tipo incomum para este remetente',
+            severity: 'medium',
+            scoreImpact: 15,
+            explanation: `O anexo tem extensão "${unusualAttachmentType}", que este remetente nunca enviou antes.`,
+          },
         });
       }
     }
   }
+
+  const correlated = correlateSignals(keyed);
+  const credentialEvidence =
+    correlated.some((item) => item.signal.code === CREDENTIAL_REQUEST_CODE) ||
+    detectSocialEngineering({
+      subject: input.subject,
+      body: input.body,
+      linkCount: input.links.length,
+    }).signals.some((signal) => signal.group === 'credential_request');
+  const composite = composeCredentialImpersonation({ correlated, credentialEvidence });
+  const signals = composite
+    ? [...correlated.map((item) => item.signal), composite.signal]
+    : correlated.map((item) => item.signal);
 
   const finalSignals = input.addressTrust
     ? applyAddressTrust(signals, input.addressTrust)
