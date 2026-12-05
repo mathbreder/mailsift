@@ -20,6 +20,8 @@ import { discoverPendingEmails } from './auto-analysis-discovery.js';
 import { resolveMessageId } from './email-identity-resolver.js';
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('auto-analysis');
+
 /** Refill discovery runs when the queue drops below this size. */
 const QUEUE_REFILL_THRESHOLD = 20;
 
@@ -47,7 +49,7 @@ async function handleConnectionError(
   errorMessage: string
 ): Promise<void> {
   await autoAnalysisQueueRepo.requeueFront(item);
-  logger.warn(`Auto-analysis: connection error, pausing until next tick. ${errorMessage}`);
+  log.warn(`Auto-analysis: connection error, pausing until next tick. ${errorMessage}`);
 }
 
 function isWithinWindow(
@@ -150,7 +152,7 @@ async function processQueuedEmail(
     // reappears later (e.g. moved to another monitored folder under the
     // same Message-ID), a future discovery pass picks it up again instead
     // of it being stuck behind a stale `in_progress` record forever.
-    logger.warn(
+    log.warn(
       `Auto-analysis: message ${item.headerMessageId} could not be resolved, dropping from queue.`
     );
     return;
@@ -177,7 +179,7 @@ async function processQueuedEmail(
       try {
         await securityUseCase.execute(numericId, 'auto');
       } catch (error) {
-        logger.error('Auto-analysis: security analysis step failed (best-effort, not retried):', error);
+        log.error('Auto-analysis: security analysis step failed (best-effort, not retried):', error);
       }
     }
   } finally {

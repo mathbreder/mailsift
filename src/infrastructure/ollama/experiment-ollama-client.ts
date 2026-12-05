@@ -11,6 +11,8 @@ import type {
   OllamaChatResult,
 } from './ollama-client.js';
 
+const log = logger.scoped('ollama');
+
 interface OllamaBridgeSuccess {
   ok: true;
   content: string;
@@ -34,7 +36,7 @@ type OllamaBridgeResponse = OllamaBridgeSuccess | OllamaBridgeFailure;
  */
 export class ExperimentOllamaClient implements OllamaClient {
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
-    logger.info(
+    log.info(
       `[experiment] Sending request to Ollama via bridge (model: ${request.model}, prompt size: ${request.prompt.length} chars)`
     );
 
@@ -47,7 +49,7 @@ export class ExperimentOllamaClient implements OllamaClient {
     const response = await bridge.chat(request);
 
     if (response.ok) {
-      logger.info('[experiment] Response received from Ollama bridge');
+      log.info('[experiment] Response received from Ollama bridge');
       return ok(response.content);
     }
 

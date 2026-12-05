@@ -45,7 +45,24 @@ import {
   type ThreatIntelSettings,
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
-import { readLogBuffer, clearLogBuffer } from '../../shared/logger.js';
+import {
+  readLogBuffer,
+  clearLogBuffer,
+  readLogResolutions,
+  markLogErrorsResolved,
+} from '../../shared/logger.js';
+import { parseLogLine } from '../../shared/log-line.js';
+import {
+  filterLogRows,
+  groupLogRows,
+  listComponents,
+  summarizeDiagnostics,
+  toResolutionMap,
+  type LogFilter,
+  type SeverityFilter,
+  type TimeRange,
+} from '../../shared/log-diagnostics.js';
+import { renderDiagnosticSummary, renderLogGroups } from './logs-render.js';
 import { buildLogExport, redactSettingsForExport } from '../../shared/redaction.js';
 import {
   authVerificationSettingsRepo,
@@ -777,6 +794,10 @@ tabLogs.addEventListener('click', () => switchTab('logs'));
 // ── Logs page ───────────────────────────────────────────────
 
 const logsFilterEl = $('logsFilter') as HTMLInputElement;
+const logsSeverityEl = $('logsSeverity') as HTMLSelectElement;
+const logsComponentEl = $('logsComponent') as HTMLSelectElement;
+const logsRangeEl = $('logsRange') as HTMLSelectElement;
+const logsSummaryEl = $('logsSummary');
 const logsOutputEl = $('logsOutput');
 const logsCountEl = $('logsCount');
 const logsRefreshBtn = $('logsRefreshBtn') as HTMLButtonElement;
@@ -786,11 +807,45 @@ const logsClearBtn = $('logsClearBtn') as HTMLButtonElement;
 const LOGS_AUTO_REFRESH_MS = 3000;
 
 let allLogLines: string[] = [];
+let logResolutions = new Map<string, number>();
+let knownLogComponents = '';
 let logsRefreshTimer: number | undefined;
 
 async function loadLogs(): Promise<void> {
-  allLogLines = await readLogBuffer();
+  const [lines, resolutions] = await Promise.all([readLogBuffer(), readLogResolutions()]);
+  allLogLines = lines;
+  logResolutions = toResolutionMap(resolutions);
   renderLogs();
+}
+
+function currentLogFilter(): LogFilter {
+  return {
+    severity: logsSeverityEl.value as SeverityFilter,
+    component: logsComponentEl.value,
+    range: logsRangeEl.value as TimeRange,
+    text: logsFilterEl.value,
+  };
+}
+
+/** Rebuilds the component options only when the set changes, so an open list is not reset. */
+function syncComponentOptions(components: string[]): void {
+  const signature = components.join('\n');
+  if (signature === knownLogComponents) return;
+  knownLogComponents = signature;
+  const selected = logsComponentEl.value;
+  logsComponentEl.textContent = '';
+  for (const value of ['all', ...components]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = value === 'all' ? 'Todos os componentes' : value;
+    logsComponentEl.appendChild(option);
+  }
+  logsComponentEl.value = selected === 'all' || components.includes(selected) ? selected : 'all';
+}
+
+async function resolveLogErrors(keys: string[]): Promise<void> {
+  await markLogErrorsResolved(keys);
+  await loadLogs();
 }
 
 function startLogsAutoRefresh(): void {
@@ -806,14 +861,21 @@ function stopLogsAutoRefresh(): void {
 }
 
 function renderLogs(): void {
-  const filter = logsFilterEl.value.trim().toLowerCase();
-  const visible = filter
-    ? allLogLines.filter((line) => line.toLowerCase().includes(filter))
-    : allLogLines;
+  const now = Date.now();
+  const rows = allLogLines.map(parseLogLine);
+  const visible = filterLogRows(rows, currentLogFilter(), now);
+  const groups = groupLogRows(visible);
   const wasAtBottom =
     logsOutputEl.scrollHeight - logsOutputEl.scrollTop - logsOutputEl.clientHeight < 24;
-  logsOutputEl.textContent = visible.join('\n');
-  logsCountEl.textContent = `${visible.length} de ${allLogLines.length} linha(s)`;
+  renderLogGroups(logsOutputEl, groups, document);
+  renderDiagnosticSummary(
+    logsSummaryEl,
+    summarizeDiagnostics(rows, now, logResolutions),
+    document,
+    (keys) => void resolveLogErrors(keys)
+  );
+  syncComponentOptions(listComponents(rows));
+  logsCountEl.textContent = `${visible.length} de ${rows.length} linha(s) · ${groups.length} entrada(s)`;
   if (wasAtBottom) {
     logsOutputEl.scrollTop = logsOutputEl.scrollHeight;
   }
@@ -826,6 +888,9 @@ async function clearLogs(): Promise<void> {
 }
 
 logsFilterEl.addEventListener('input', renderLogs);
+logsSeverityEl.addEventListener('change', renderLogs);
+logsComponentEl.addEventListener('change', renderLogs);
+logsRangeEl.addEventListener('change', renderLogs);
 logsRefreshBtn.addEventListener('click', loadLogs);
 logsExportBtn.addEventListener('click', exportLogs);
 logsClearBtn.addEventListener('click', clearLogs);

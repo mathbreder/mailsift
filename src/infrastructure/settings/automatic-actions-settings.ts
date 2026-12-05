@@ -7,6 +7,8 @@
 import { logger } from '../../shared/logger.js';
 import type { AutomaticActionsSettings } from '../../domain/automatic-actions.js';
 
+const log = logger.scoped('settings');
+
 const STORAGE_KEY = 'automatic_actions_settings';
 
 export const DEFAULT_AUTOMATIC_ACTIONS_SETTINGS: AutomaticActionsSettings = {
@@ -31,7 +33,7 @@ export const automaticActionsSettingsRepo = {
       }
       return { ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS, ...data };
     } catch (error) {
-      logger.error('Failed to read automatic actions settings:', error);
+      log.error('Failed to read automatic actions settings:', error);
       return { ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS };
     }
   },
@@ -39,9 +41,9 @@ export const automaticActionsSettingsRepo = {
   async save(settings: AutomaticActionsSettings): Promise<void> {
     try {
       await browser.storage.local.set({ [STORAGE_KEY]: settings });
-      logger.info('Automatic actions settings saved.');
+      log.info('Automatic actions settings saved.');
     } catch (error) {
-      logger.error('Failed to save automatic actions settings:', error);
+      log.error('Failed to save automatic actions settings:', error);
       throw error;
     }
   },

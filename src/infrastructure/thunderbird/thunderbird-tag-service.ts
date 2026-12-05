@@ -3,6 +3,8 @@ import { logger } from '../../shared/logger.js';
 import type { EmailClassification } from '../../domain/email-classification.js';
 import type { SecurityVerdict } from '../../domain/security-verdict.js';
 
+const log = logger.scoped('thunderbird');
+
 /**
  * Maps categories to Thunderbird tag keys.
  *
@@ -156,10 +158,10 @@ export class ThunderbirdTagService {
 
       // 6. Verify — read back the tags from the email to confirm they stuck
       const updated = await browser.messages.get(messageId);
-      logger.info(
+      log.info(
         `Tags applied to email #${messageId}: ${tagKeys.join(', ')}`
       );
-      logger.info(
+      log.info(
         `Tags on email #${messageId} after update: ${
           (updated.tags || []).join(', ') || '(none)'
         }`
@@ -202,7 +204,7 @@ export class ThunderbirdTagService {
 
       await browser.messages.update(messageId, { tags: mergedTags });
 
-      logger.info(`Security tags applied to email #${messageId}: ${tagKeys.join(', ')}`);
+      log.info(`Security tags applied to email #${messageId}: ${tagKeys.join(', ')}`);
 
       return ok(undefined);
     } catch (error) {
@@ -269,13 +271,13 @@ export class ThunderbirdTagService {
       // Phase 1: Proactive migration — delete a legacy tag whose title matches
       const legacyTag = titleToTag.get(def.title);
       if (legacyTag && legacyTag.key !== key) {
-        logger.warn(
+        log.warn(
           `Migrating legacy tag: deleting "${legacyTag.key}" (title="${def.title}"), recreating as "${key}"`
         );
         try {
           await browser.messages.tags.delete(legacyTag.key);
         } catch (deleteError) {
-          logger.error(
+          log.error(
             `Failed to delete legacy tag "${legacyTag.key}":`,
             deleteError
           );
@@ -284,7 +286,7 @@ export class ThunderbirdTagService {
 
       try {
         await browser.messages.tags.create(key, def.title, def.color);
-        logger.info(`Tag created: ${key} — "${def.title}"`);
+        log.info(`Tag created: ${key} — "${def.title}"`);
       } catch (createError) {
         // Phase 2: Reactive migration — create failed; maybe the title
         // conflicts with a tag we didn't catch proactively.
@@ -293,29 +295,29 @@ export class ThunderbirdTagService {
           const allTags = await browser.messages.tags.list();
           const conflicting = allTags.find((t) => t.tag === def.title);
           if (conflicting) {
-            logger.warn(
+            log.warn(
               `Reactive migration: deleting "${conflicting.key}" (title="${def.title}"), then retrying create "${key}"`
             );
             await browser.messages.tags.delete(conflicting.key);
             try {
               await browser.messages.tags.create(key, def.title, def.color);
-              logger.info(
+              log.info(
                 `Tag created (after reactive migration): ${key} — "${def.title}"`
               );
               continue; // success, skip the final warn below
             } catch (retryError) {
-              logger.error(
+              log.error(
                 `Reactive migration failed even after deleting "${conflicting.key}":`,
                 retryError
               );
             }
           } else {
-            logger.warn(
+            log.warn(
               `Failed to create tag "${key}" (title="${def.title}"): no conflicting tag found by title.`
             );
           }
         }
-        logger.warn(
+        log.warn(
           `Failed to create tag ${key} (may already exist):`,
           createError
         );

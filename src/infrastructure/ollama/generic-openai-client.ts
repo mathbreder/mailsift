@@ -9,6 +9,8 @@ import type {
 } from './ollama-client.js';
 import { ResponseBodyTooLargeError, readBoundedText } from './bounded-response.js';
 
+const log = logger.scoped('ai');
+
 /** Expected response shape from OpenAI-compatible chat APIs. */
 interface OpenAIChatResponse {
   id: string;
@@ -54,7 +56,7 @@ export class GenericOpenAIClient implements OllamaClient {
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
     const url = `${this.baseUrl}/chat/completions`;
 
-    logger.info(
+    log.info(
       `[openai] Sending request (model: ${request.model}, prompt size: ${request.prompt.length} chars, endpoint: ${redactUrl(this.baseUrl)})`
     );
 
@@ -128,7 +130,7 @@ export class GenericOpenAIClient implements OllamaClient {
       return fail(new AiTransportError('TRANSPORT_INVALID', 'The AI API response contains no message content.'));
     }
 
-    logger.info(
+    log.info(
       `[openai] Response received — ${data.usage?.completion_tokens ?? '?'} tokens generated`
     );
 

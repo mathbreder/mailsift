@@ -88,6 +88,45 @@ The search box (`#historySearch`) keeps rows whose subject, sender or classifica
 - Run history for the email
 - Actions: trust/block sender, reanalyze security, remove
 
+## Logs tab
+
+The Logs tab reads the redacted buffer in `storage.local` (`debug_log_buffer`, at most 1000 lines) and refreshes every 3 seconds while the tab is open.
+
+Stored line format (`src/shared/log-line.ts`): `<ISO time> <LEVEL> [<component>] <message>`. The component is set with `logger.scoped('<name>')` in each module (for example `ai`, `classify`, `trust`, `history`, `settings`, `threat-intel`, `thunderbird`, `auto-analysis`, `background`). Lines written before components existed are still read, with component `unknown`. A line that matches neither shape is shown as an `UNKNOWN` row and does not hide the others.
+
+Filters (all combine with AND):
+
+| Control | Element id | Behavior |
+|---------|------------|----------|
+| Text | `logsFilter` | Case-insensitive match against severity, component and message |
+| Severity | `logsSeverity` | All, `ERROR`, `WARN` or `INFO` |
+| Component | `logsComponent` | All, or one component present in the buffer. The list refreshes with the buffer; a selected component that disappears resets to All |
+| Time range | `logsRange` | All period, last hour, or last 24 hours. Rows with an unreadable timestamp are hidden by a time range and shown under All period |
+
+Grouping: repeated `ERROR` rows with the same component and the same message become one row showing the count (`×N`), the first occurrence, and the last occurrence as the row time. `WARN` and `INFO` rows are never grouped.
+
+Diagnostic summary (above the table): total lines, counts by severity (INFO, WARN, ERROR, and rows without a readable format), counts by component, the active errors, and the historical errors (collapsed under a `<details>` element). The summary always covers the whole buffer; the table follows the filters.
+
+Active error rule (`ACTIVE_ERROR_WINDOW_MS` and `isActiveError` in `src/shared/log-diagnostics.ts`): an error group is active when either
+- its last occurrence is at most 15 minutes old, or
+- it has not been resolved.
+
+Otherwise it is historical. A resolution is a user action ("Marcar como resolvido" on an active error). It covers occurrences up to the time of the action, so an error that happens again afterwards is active again. Resolutions are stored under `debug_log_resolutions` (at most 200 marks) and are removed by "Limpar". No other setting is touched.
+
+Export ("Exportar" in the Logs tab, and "Exportar logs" in Settings): the whole buffer, not only the filtered rows, passes through `buildLogExport` (`src/shared/redaction.ts`) before the file is written. The file is `mailsift-logs-<timestamp>.txt`, one line per entry in the stored format above, newline-terminated. Redaction reduces every URL to scheme and host, replaces email addresses, replaces Bearer tokens and API key assignments. No email body, prompt, raw AI response, or full URL is written. The export does not contain a summary header; counts are only in the UI.
+
+Rendering: log text is untrusted (it can echo a server body). Every value is written with `textContent` through `createElement` (`src/ui/popup/logs-render.ts`). Markup such as `<script>` or `<img onerror>` is shown as text. Do not add `innerHTML` with log data.
+
+Limitations:
+
+- The buffer is capped at 1000 lines, so older entries disappear without notice. The summary reflects only what remains.
+- Only ERROR groups are merged. Repeated WARN or INFO lines are listed one by one.
+- Resolution is manual. Nothing resolves an error automatically, so an error that stops happening stays active for 15 minutes and then remains active until someone marks it resolved.
+- Component names come from the call sites, so they are only as complete as the `logger.scoped` calls.
+- The Bearer check in the export is about tokens: the word `Bearer` followed by the replacement marker remains in the file.
+- A message is single-line in storage: control characters, newlines included, become spaces.
+- Time ranges and "active" use the popup clock and the stored ISO timestamps, so a machine with a wrong clock sees different results.
+
 ## Design
 
 The visual system lives in two stylesheets, loaded in this order by `popup.html`:

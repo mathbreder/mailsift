@@ -3,6 +3,8 @@ import type { InjectionSuspicion } from '../../domain/prompt-injection-detector.
 import type { SecurityVerdict } from '../../domain/security-verdict.js';
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('thunderbird');
+
 /**
  * Thunderbird notification service.
  *
@@ -35,7 +37,7 @@ export class ThunderbirdNotificationService {
     ];
 
     // Also log to console
-    logger.info(`Classification result: ${messageParts.slice(0, 4).join(' | ')}`);
+    log.info(`Classification result: ${messageParts.slice(0, 4).join(' | ')}`);
 
     // If there's a low-severity injection warning, add an alert
     if (injectionWarning && injectionWarning.patterns.length > 0) {
@@ -84,7 +86,7 @@ export class ThunderbirdNotificationService {
       messageParts.push('', 'Motivos:', reasonsList);
     }
 
-    logger.info(
+    log.info(
       `Security verdict: classification=${verdict.classification} riskScore=${verdict.riskScore} confidence=${verdict.confidence}`
     );
 
@@ -106,7 +108,7 @@ export class ThunderbirdNotificationService {
    * findings across all checked domains/URLs and providers.
    */
   async showThreatIntelResult(summary: string): Promise<void> {
-    logger.info(`Threat intel check completed: ${summary}`);
+    log.info(`Threat intel check completed: ${summary}`);
     await browser.notifications.create(undefined, {
       type: 'basic',
       title: '🔎 Verificação de inteligência externa concluída',
@@ -122,7 +124,7 @@ export class ThunderbirdNotificationService {
   async showSenderMarked(domain: string, marked: 'trusted' | 'blocked'): Promise<void> {
     const title =
       marked === 'trusted' ? '✅ Remetente marcado como confiável' : '🚫 Remetente bloqueado';
-    logger.info(`Sender domain "${domain}" marked as ${marked}.`);
+    log.info(`Sender domain "${domain}" marked as ${marked}.`);
 
     await browser.notifications.create(undefined, {
       type: 'basic',
@@ -139,7 +141,7 @@ export class ThunderbirdNotificationService {
   async showAddressMarked(address: string, marked: 'trusted' | 'blocked'): Promise<void> {
     const title =
       marked === 'trusted' ? '✅ Endereço marcado como confiável' : '🚫 Endereço bloqueado';
-    logger.info(`Address trust mark applied: ${marked}.`);
+    log.info(`Address trust mark applied: ${marked}.`);
 
     await browser.notifications.create(undefined, {
       type: 'basic',
@@ -155,7 +157,7 @@ export class ThunderbirdNotificationService {
    */
   async showAddressUndone(address: string, restored: 'trusted' | 'blocked' | null): Promise<void> {
     const state = restored === 'trusted' ? 'confiável' : restored === 'blocked' ? 'bloqueado' : 'sem marca';
-    logger.info(`Address trust undo applied: restored ${restored ?? 'none'}.`);
+    log.info(`Address trust undo applied: restored ${restored ?? 'none'}.`);
 
     await browser.notifications.create(undefined, {
       type: 'basic',
@@ -169,7 +171,7 @@ export class ThunderbirdNotificationService {
    * Shows a notification when an address trust action or undo cannot be applied.
    */
   async showAddressTrustFailure(message: string): Promise<void> {
-    logger.warn('Address trust action not applied.');
+    log.warn('Address trust action not applied.');
     await browser.notifications.create(undefined, {
       type: 'basic',
       title: '⚠️ Marca de endereço não aplicada',
@@ -182,7 +184,7 @@ export class ThunderbirdNotificationService {
    * Shows a friendly error notification and logs to console.
    */
   async showError(error: Error, options?: { silent?: boolean }): Promise<void> {
-    logger.error(`Classification error: ${error.message}`);
+    log.error(`Classification error: ${error.message}`);
     if (options?.silent) {
       return;
     }

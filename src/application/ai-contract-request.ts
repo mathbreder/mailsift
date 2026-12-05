@@ -3,6 +3,8 @@ import { AiParseError, AiSchemaError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
 import { parseAiContract, type AiContract, type AiContractFailure } from '../domain/ai-contracts/index.js';
 
+const log = logger.scoped('ai');
+
 /**
  * Total transport calls allowed for one classification: the initial request
  * plus one retry, and only when the response fails its contract. Transport
@@ -46,7 +48,7 @@ export async function requestContractResponse<T>(
       return sent;
     }
 
-    logger.info(`AI response received (${sent.value.length} chars).`);
+    log.info(`AI response received (${sent.value.length} chars).`);
 
     const parsed = parseAiContract(contract, sent.value);
     if (parsed.success) {
@@ -57,7 +59,7 @@ export async function requestContractResponse<T>(
       return fail(toContractError(parsed.failure));
     }
 
-    logger.info(
+    log.info(
       `AI contract failure (attempt ${attempt}/${maxAttempts}): ${describeFailure(parsed.failure)}. Retrying…`
     );
     attempt++;

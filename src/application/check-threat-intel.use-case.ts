@@ -17,6 +17,8 @@ import {
   type ExternalChannelRequest,
 } from './external-channel-boundary.js';
 
+const log = logger.scoped('threat-intel');
+
 /** A deduplicated domain or URL queued for lookup. */
 interface ThreatIntelTarget {
   value: string;
@@ -123,11 +125,11 @@ export class CheckThreatIntelUseCase {
       const summary = summarizeFindings(findings);
       await this.notificationService.showThreatIntelResult(summary);
 
-      logger.info(`Threat intel check completed for email #${email.id}: ${summary}`);
+      log.info(`Threat intel check completed for email #${email.id}: ${summary}`);
     } catch (error) {
       const err =
         error instanceof Error ? error : new Error('Unexpected error during threat intel check.');
-      logger.error('Unexpected error in threat intel use case:', error);
+      log.error('Unexpected error in threat intel use case:', error);
       await this.notificationService.showError(err);
     }
   }

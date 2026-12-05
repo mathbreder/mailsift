@@ -194,12 +194,27 @@
     <div id="logsSection" class="tab-content logs" role="tabpanel" aria-labelledby="tabLogs" hidden>
       <div class="logs__toolbar">
         <input id="logsFilter" class="logs__filter" type="search" placeholder="Filtrar (ex.: ERROR, discovery)" aria-label="Filtrar logs" />
+        <select id="logsSeverity" class="logs__select" aria-label="Filtrar por severidade">
+          <option value="all">Todas as severidades</option>
+          <option value="ERROR">ERROR</option>
+          <option value="WARN">WARN</option>
+          <option value="INFO">INFO</option>
+        </select>
+        <select id="logsComponent" class="logs__select" aria-label="Filtrar por componente">
+          <option value="all">Todos os componentes</option>
+        </select>
+        <select id="logsRange" class="logs__select" aria-label="Filtrar por intervalo de tempo">
+          <option value="all">Todo o período</option>
+          <option value="last-hour">Última hora</option>
+          <option value="last-day">Últimas 24 h</option>
+        </select>
         <button id="logsRefreshBtn" class="btn btn--small">Atualizar</button>
         <button id="logsExportBtn" class="btn btn--small">Exportar</button>
         <button id="logsClearBtn" class="btn btn--small btn--danger">Limpar</button>
       </div>
+      <div id="logsSummary" class="logs__summary"></div>
       <div id="logsCount" class="logs__count"></div>
-      <pre id="logsOutput" class="logs__output" tabindex="0" aria-label="Saída dos logs"></pre>
+      <div id="logsOutput" class="logs__output" tabindex="0" role="log" aria-label="Saída dos logs"></div>
     </div>
 
     <div id="settingsSection" class="tab-content settings" role="tabpanel" aria-labelledby="tabSettings" hidden>

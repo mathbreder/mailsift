@@ -8,6 +8,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('settings');
+
 export interface AuthVerificationSettings {
   trustedAuthServIds: string[];
 }
@@ -29,7 +31,7 @@ export const authVerificationSettingsRepo = {
       const ids: unknown[] = Array.isArray(data.trustedAuthServIds) ? data.trustedAuthServIds : [];
       return { trustedAuthServIds: ids.filter((id: unknown): id is string => typeof id === 'string') };
     } catch (error) {
-      logger.error('Failed to read auth verification settings:', error);
+      log.error('Failed to read auth verification settings:', error);
       return { ...DEFAULT_AUTH_VERIFICATION_SETTINGS, trustedAuthServIds: [] };
     }
   },
@@ -37,9 +39,9 @@ export const authVerificationSettingsRepo = {
   async save(settings: AuthVerificationSettings): Promise<void> {
     try {
       await browser.storage.local.set({ [STORAGE_KEY]: settings });
-      logger.info('Auth verification settings saved.');
+      log.info('Auth verification settings saved.');
     } catch (error) {
-      logger.error('Failed to save auth verification settings:', error);
+      log.error('Failed to save auth verification settings:', error);
       throw error;
     }
   },

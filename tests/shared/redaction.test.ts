@@ -374,7 +374,7 @@ describe('logger and log buffer', () => {
     await flush();
 
     const buffer = await readLogBuffer();
-    expect(buffer[0]).toMatch(/ INFO Classification completed successfully\.$/);
+    expect(buffer[0]).toMatch(/ INFO \[core\] Classification completed successfully\.$/);
   });
 
   it('sanitizes legacy lines once on read and writes them back', async () => {

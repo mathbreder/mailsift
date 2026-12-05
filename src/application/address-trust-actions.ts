@@ -24,6 +24,8 @@ import {
   type LastAddressTrustAction,
 } from '../infrastructure/memory/address-trust-undo-store.js';
 
+const log = logger.scoped('trust');
+
 /** Actions that change the mark on one address. */
 export type AddressTrustAction = 'trust' | 'block' | 'clear';
 
@@ -164,7 +166,7 @@ export async function runAddressTrustAction(
 ): Promise<Result<AddressTrustOutcome, AddressTrustActionError>> {
   const planned = applyAddressTrustAction(action, rawAddress);
   if (!planned.success) {
-    logger.warn(`Address trust action "${action}" rejected: invalid input.`);
+    log.warn(`Address trust action "${action}" rejected: invalid input.`);
     return planned;
   }
 
@@ -177,7 +179,7 @@ export async function runAddressTrustAction(
   });
   await writeMark(address, target);
 
-  logger.info(`Address trust action "${action}" applied.`);
+  log.info(`Address trust action "${action}" applied.`);
   return ok({ kind: 'applied', action, address });
 }
 
@@ -197,7 +199,7 @@ export async function runAddressTrustUndo(
     if (planned.error.code === 'undo_expired') {
       await addressTrustUndoStore.clear();
     }
-    logger.info(`Address trust undo not applied: ${planned.error.code}.`);
+    log.info(`Address trust undo not applied: ${planned.error.code}.`);
     return planned;
   }
 
@@ -205,6 +207,6 @@ export async function runAddressTrustUndo(
   await writeMark(address, target);
   await addressTrustUndoStore.clear();
 
-  logger.info('Address trust undo applied.');
+  log.info('Address trust undo applied.');
   return ok({ kind: 'undone', address, restored: target });
 }

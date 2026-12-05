@@ -9,6 +9,8 @@
 
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('auto-analysis');
+
 export interface QueuedEmail {
   headerMessageId: string;
   accountId: string;
@@ -32,7 +34,7 @@ export const autoAnalysisQueueRepo = {
     try {
       return await readAll();
     } catch (error) {
-      logger.error('Failed to read auto-analysis queue:', error);
+      log.error('Failed to read auto-analysis queue:', error);
       return [];
     }
   },
@@ -42,7 +44,7 @@ export const autoAnalysisQueueRepo = {
       const queue = await readAll();
       return queue.length;
     } catch (error) {
-      logger.error('Failed to read auto-analysis queue size:', error);
+      log.error('Failed to read auto-analysis queue size:', error);
       return 0;
     }
   },
@@ -52,7 +54,7 @@ export const autoAnalysisQueueRepo = {
       const queue = await readAll();
       return queue.some((item) => item.headerMessageId === headerMessageId);
     } catch (error) {
-      logger.error('Failed to check auto-analysis queue for message:', error);
+      log.error('Failed to check auto-analysis queue for message:', error);
       return false;
     }
   },
@@ -67,7 +69,7 @@ export const autoAnalysisQueueRepo = {
       queue.push(item);
       await writeAll(queue);
     } catch (error) {
-      logger.error('Failed to enqueue email for auto-analysis:', error);
+      log.error('Failed to enqueue email for auto-analysis:', error);
     }
   },
 
@@ -81,7 +83,7 @@ export const autoAnalysisQueueRepo = {
       }
       return item;
     } catch (error) {
-      logger.error('Failed to dequeue email for auto-analysis:', error);
+      log.error('Failed to dequeue email for auto-analysis:', error);
       return undefined;
     }
   },
@@ -93,7 +95,7 @@ export const autoAnalysisQueueRepo = {
       queue.unshift(item);
       await writeAll(queue);
     } catch (error) {
-      logger.error('Failed to requeue email at front:', error);
+      log.error('Failed to requeue email at front:', error);
     }
   },
 
@@ -104,7 +106,7 @@ export const autoAnalysisQueueRepo = {
       queue.push(item);
       await writeAll(queue);
     } catch (error) {
-      logger.error('Failed to requeue email at back:', error);
+      log.error('Failed to requeue email at back:', error);
     }
   },
 };

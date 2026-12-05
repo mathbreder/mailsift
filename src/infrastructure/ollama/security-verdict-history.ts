@@ -16,6 +16,8 @@ import { logger } from '../../shared/logger.js';
 import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction.js';
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 
+const log = logger.scoped('history');
+
 /** Maximum number of entries retained in storage. */
 const MAX_ENTRIES = 200;
 
@@ -72,9 +74,9 @@ async function readAllEntries(): Promise<SecurityHistoryEntry[]> {
   if (migration.changed) {
     try {
       await writeAllEntries(migration.entries as SecurityHistoryEntry[]);
-      logger.info('Security verdict history migrated to the redacted format.');
+      log.info('Security verdict history migrated to the redacted format.');
     } catch (error) {
-      logger.error('Failed to write back migrated security verdict history:', error);
+      log.error('Failed to write back migrated security verdict history:', error);
     }
   }
   return migration.entries as SecurityHistoryEntry[];
@@ -97,7 +99,7 @@ export const securityVerdictHistoryRepo = {
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
     } catch (error) {
-      logger.error('Failed to read security verdict history:', error);
+      log.error('Failed to read security verdict history:', error);
       return [];
     }
   },
@@ -130,10 +132,10 @@ export const securityVerdictHistoryRepo = {
       }
 
       await writeAllEntries(entries);
-      logger.info(`Security verdict history entry saved (#${fullEntry.id})`);
+      log.info(`Security verdict history entry saved (#${fullEntry.id})`);
       return fullEntry.id;
     } catch (error) {
-      logger.error('Failed to save security verdict history:', error);
+      log.error('Failed to save security verdict history:', error);
       return '';
     }
   },
@@ -149,7 +151,7 @@ export const securityVerdictHistoryRepo = {
         await writeAllEntries(filtered);
       }
     } catch (error) {
-      logger.error('Failed to delete security verdict history entry:', error);
+      log.error('Failed to delete security verdict history entry:', error);
     }
   },
 
@@ -159,9 +161,9 @@ export const securityVerdictHistoryRepo = {
   async clear(): Promise<void> {
     try {
       await browser.storage.local.remove(STORAGE_KEY);
-      logger.info('Security verdict history cleared.');
+      log.info('Security verdict history cleared.');
     } catch (error) {
-      logger.error('Failed to clear security verdict history:', error);
+      log.error('Failed to clear security verdict history:', error);
     }
   },
 
@@ -180,13 +182,13 @@ export const securityVerdictHistoryRepo = {
       const entries = await readAllEntries();
       const idx = entries.findIndex((e) => e.id === id);
       if (idx === -1) {
-        logger.warn(`Security verdict history entry not found for update (#${id}).`);
+        log.warn(`Security verdict history entry not found for update (#${id}).`);
         return;
       }
       entries[idx] = stripLegacyContent({ ...entries[idx], ...fields });
       await writeAllEntries(entries);
     } catch (error) {
-      logger.error('Failed to update security verdict history entry:', error);
+      log.error('Failed to update security verdict history entry:', error);
     }
   },
 };

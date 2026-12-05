@@ -13,6 +13,8 @@
 import { logger } from '../../shared/logger.js';
 import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
 
+const log = logger.scoped('settings');
+
 /** Supported AI providers. */
 export type AiProvider = 'ollama' | 'openrouter' | 'deepseek';
 
@@ -91,14 +93,14 @@ export const settingsRepo = {
       if (urlChanged || hasLegacyTransportMode) {
         try {
           await browser.storage.local.set({ [STORAGE_KEY]: merged });
-          logger.info('AI settings normalized for storage.');
+          log.info('AI settings normalized for storage.');
         } catch (error) {
-          logger.error('Failed to write back normalized AI settings:', error);
+          log.error('Failed to write back normalized AI settings:', error);
         }
       }
       return merged;
     } catch (error) {
-      logger.error('Failed to read AI settings:', error);
+      log.error('Failed to read AI settings:', error);
       return { ...DEFAULT_SETTINGS };
     }
   },
@@ -110,9 +112,9 @@ export const settingsRepo = {
     try {
       const toStore = { ...settings, baseUrl: sanitizeStoredBaseUrl(settings.baseUrl) };
       await browser.storage.local.set({ [STORAGE_KEY]: toStore });
-      logger.info('AI settings saved.');
+      log.info('AI settings saved.');
     } catch (error) {
-      logger.error('Failed to save AI settings:', error);
+      log.error('Failed to save AI settings:', error);
       throw error;
     }
   },
@@ -123,9 +125,9 @@ export const settingsRepo = {
   async reset(): Promise<void> {
     try {
       await browser.storage.local.remove(STORAGE_KEY);
-      logger.info('AI settings reset to defaults.');
+      log.info('AI settings reset to defaults.');
     } catch (error) {
-      logger.error('Failed to reset AI settings:', error);
+      log.error('Failed to reset AI settings:', error);
       throw error;
     }
   },

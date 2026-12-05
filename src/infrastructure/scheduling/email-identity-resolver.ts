@@ -1,5 +1,7 @@
 import { logger } from '../../shared/logger.js';
 
+const log = logger.scoped('auto-analysis');
+
 /**
  * Resolves a `headerMessageId` (the RFC 822 Message-ID header, stable
  * across sessions) back to Thunderbird's current numeric message id,
@@ -12,7 +14,7 @@ export async function resolveMessageId(headerMessageId: string): Promise<number 
     const result = await browser.messages.query({ headerMessageId });
     return result.messages[0]?.id;
   } catch (error) {
-    logger.error(`Failed to resolve message id for ${headerMessageId}:`, error);
+    log.error(`Failed to resolve message id for ${headerMessageId}:`, error);
     return undefined;
   }
 }

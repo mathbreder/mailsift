@@ -20,6 +20,8 @@ import { isAddressedToAny } from '../domain/email-address.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import { requestContractResponse } from './ai-contract-request.js';
 
+const log = logger.scoped('classify');
+
 // ── Internal helpers ────────────────────────────────────────────
 
 /** Shape passed to saveHistory from execute(). */
@@ -92,7 +94,7 @@ export class ClassifySelectedEmailUseCase {
       const ollamaClient = createOllamaClient(settings);
       const model = resolveModel(settings);
 
-      logger.info(`Starting classification with provider=${settings.provider}, model=${model}...`);
+      log.info(`Starting classification with provider=${settings.provider}, model=${model}...`);
       const emailResult = await this.emailReader.getSelectedEmail(messageId);
 
       if (!emailResult.success) {
@@ -115,7 +117,7 @@ export class ClassifySelectedEmailUseCase {
 
       if (injectionCheck.detected) {
         // Medium/high severity — block completely
-        logger.warn(
+        log.warn(
           `Prompt injection detected in email #${email.id}. Patterns: ${injectionCheck.patterns.join(', ')}`
         );
         const injectionError = new PromptInjectionDetectedError(
@@ -220,7 +222,7 @@ export class ClassifySelectedEmailUseCase {
         { silent: silentSuccess }
       );
 
-      logger.info('Classification completed successfully.');
+      log.info('Classification completed successfully.');
       return { outcome: 'success', messageId: email.id };
     } catch (error) {
       // Unexpected error (bug)
@@ -228,7 +230,7 @@ export class ClassifySelectedEmailUseCase {
         error instanceof Error
           ? error
           : new Error('Unexpected error while classifying email.');
-      logger.error('Unexpected error in use case:', error);
+      log.error('Unexpected error in use case:', error);
       await this.notificationService.showError(err, { silent: silentErrors });
       return { outcome: 'error', errorKind: this.classifyErrorKind(err), error: err };
     }
