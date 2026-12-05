@@ -1,0 +1,338 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  HISTORY_TABLE_COLUMN_COUNT,
+  NOT_RECORDED_ACCOUNT_TEXT,
+  renderHistoryRow,
+  type RenderDocument,
+} from '../../../src/ui/popup/history-table-render';
+import { buildHistoryRecord, type HistoryRecord } from '../../../src/ui/popup/history-table-view';
+import type { HistoryTableGroup } from '../../../src/ui/popup/history-table';
+import type { HistoryEntry } from '../../../src/infrastructure/ollama/ollama-history';
+import type { SecurityHistoryEntry } from '../../../src/infrastructure/ollama/security-verdict-history';
+
+interface FakeEvent {
+  key?: string;
+  target: unknown;
+  stopPropagation(): void;
+  preventDefault(): void;
+  stopped: boolean;
+}
+
+/** Records what the renderer does, so the tests can check for markup sinks. */
+class FakeElement {
+  className = '';
+  hidden = false;
+  tabIndex = -1;
+  colSpan = 1;
+  title = '';
+  type = '';
+  checked = false;
+  indeterminate = false;
+  disabled = false;
+  value = '';
+  children: FakeElement[] = [];
+  attributes = new Map<string, string>();
+  listeners = new Map<string, Array<(event: FakeEvent) => void>>();
+  innerHtmlWrites = 0;
+  private text = '';
+  private readonly classes = new Set<string>();
+
+  readonly classList = {
+    toggle: (name: string, force?: boolean): boolean => {
+      const on = force ?? !this.classes.has(name);
+      if (on) this.classes.add(name);
+      else this.classes.delete(name);
+      return on;
+    },
+    contains: (name: string): boolean => this.classes.has(name),
+  };
+
+  constructor(readonly tagName: string, private readonly created: string[]) {
+    created.push(tagName);
+  }
+
+  get textContent(): string {
+    return this.text + this.children.map((child) => child.textContent).join('');
+  }
+
+  set textContent(value: string) {
+    this.text = value;
+  }
+
+  set innerHTML(_value: string) {
+    this.innerHtmlWrites += 1;
+  }
+
+  get childNodes(): FakeElement[] {
+    return this.children;
+  }
+
+  appendChild(child: FakeElement): FakeElement {
+    this.children.push(child);
+    return child;
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+
+  addEventListener(type: string, listener: (event: FakeEvent) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  fire(type: string, init: Partial<FakeEvent> = {}, target: FakeElement = this): FakeEvent {
+    const event: FakeEvent = {
+      target,
+      stopped: false,
+      stopPropagation() {
+        event.stopped = true;
+      },
+      preventDefault() {},
+      ...init,
+    };
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+    return event;
+  }
+
+  /** Every element in this subtree, including this one. */
+  walk(): FakeElement[] {
+    return [this, ...this.children.flatMap((child) => child.walk())];
+  }
+}
+
+class FakeDocument implements RenderDocument {
+  readonly created: string[] = [];
+
+  createElement(tagName: string): HTMLElement {
+    return new FakeElement(tagName, this.created) as unknown as HTMLElement;
+  }
+}
+
+function as(node: unknown): FakeElement {
+  return node as FakeElement;
+}
+
+function orgEntry(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
+  return {
+    id: 'o-1',
+    timestamp: '2026-01-01T08:00:00.000Z',
+    messageId: 7,
+    model: 'llama3.1:8b',
+    emailSubject: 'Fatura',
+    emailFrom: 'billing@example.com',
+    success: true,
+    categories: ['billing'],
+    summary: 'Resumo da fatura',
+    suggestedAction: 'review',
+    risk: 'low',
+    priority: 'medium',
+    ...overrides,
+  };
+}
+
+function securityEntry(overrides: Partial<SecurityHistoryEntry> = {}): SecurityHistoryEntry {
+  return {
+    id: 's-1',
+    timestamp: '2026-01-02T09:00:00.000Z',
+    messageId: 7,
+    model: 'llama3.1:8b',
+    emailSubject: 'Conta suspensa',
+    emailFrom: 'alerta@bank.test',
+    success: true,
+    classification: 'possible_phishing',
+    riskScore: 80,
+    confidence: 'high',
+    summary: 'Pedido de credenciais',
+    reasons: ['Link para domínio divergente'],
+    ...overrides,
+  };
+}
+
+const XSS_SUBJECT = '<img src=x onerror="alert(1)">';
+const XSS_SENDER = '<script>alert(2)</script>';
+
+function setup(group: HistoryTableGroup, overrides: { selected?: boolean; onSelectChange?: (key: string, checked: boolean) => void } = {}) {
+  const doc = new FakeDocument();
+  const record: HistoryRecord = buildHistoryRecord(group);
+  const actions = as(doc.createElement('div'));
+  const onSelectChange = overrides.onSelectChange ?? vi.fn();
+  const rendered = renderHistoryRow(doc, record, group, {
+    selected: overrides.selected ?? false,
+    actions: actions as unknown as HTMLElement,
+    onSelectChange,
+  });
+  return { doc, record, rendered, summary: as(rendered.summary), details: as(rendered.details), checkbox: as(rendered.checkbox), onSelectChange };
+}
+
+function cellsOf(summary: FakeElement): FakeElement[] {
+  return summary.children;
+}
+
+describe('renderHistoryRow: untrusted content', () => {
+  const group: HistoryTableGroup = {
+    key: 'm:7',
+    orgEntries: [orgEntry({ emailSubject: XSS_SUBJECT, emailFrom: XSS_SENDER })],
+    securityEntries: [securityEntry({ emailSubject: XSS_SUBJECT, emailFrom: XSS_SENDER, reasons: [XSS_SUBJECT] })],
+  };
+
+  it('writes the subject with textContent, so an <img onerror> stays plain text', () => {
+    const { summary } = setup(group);
+    const subjectCell = cellsOf(summary).find((cell) => cell.className.includes('history-table__subject'));
+
+    expect(subjectCell?.textContent).toBe(XSS_SUBJECT);
+  });
+
+  it('never calls innerHTML and never creates an img or script element', () => {
+    const { doc, summary, details } = setup(group);
+    const everything = [...summary.walk(), ...details.walk()];
+
+    expect(everything.reduce((total, node) => total + node.innerHtmlWrites, 0)).toBe(0);
+    expect(doc.created).not.toContain('img');
+    expect(doc.created).not.toContain('script');
+  });
+
+  it('shows the sender as text in the secondary column and in the details', () => {
+    const { summary, details } = setup(group);
+    const senderCell = cellsOf(summary).find((cell) => cell.className.includes('history-table__sender'));
+
+    expect(senderCell?.textContent).toBe(XSS_SENDER);
+    expect(details.textContent).toContain(XSS_SENDER);
+    expect(details.walk().some((node) => node.tagName === 'img')).toBe(false);
+  });
+
+  it('keeps the injected reason inside the details as text', () => {
+    const { details } = setup(group);
+
+    expect(details.textContent).toContain(XSS_SUBJECT);
+    expect(details.walk().filter((node) => node.tagName === 'img')).toHaveLength(0);
+  });
+});
+
+describe('renderHistoryRow: columns', () => {
+  const group: HistoryTableGroup = {
+    key: 'm:7',
+    orgEntries: [orgEntry()],
+    securityEntries: [securityEntry()],
+  };
+
+  it('renders one cell per column with the selection cell first', () => {
+    const { summary } = setup(group);
+
+    expect(cellsOf(summary)).toHaveLength(HISTORY_TABLE_COLUMN_COUNT);
+    expect(cellsOf(summary)[0].className).toBe('history-table__select');
+  });
+
+  it('marks sender, account and organizational status as secondary columns', () => {
+    const { summary } = setup(group);
+    const secondary = cellsOf(summary).filter((cell) => cell.className.includes('history-table__col--secondary'));
+
+    expect(secondary.map((cell) => cell.className)).toEqual([
+      'history-table__col--secondary history-table__sender',
+      'history-table__col--secondary history-table__account',
+      'history-table__col--secondary history-table__organizational',
+    ]);
+  });
+
+  it('shows the security label with its score in the security column', () => {
+    const { summary } = setup(group);
+    const security = cellsOf(summary).find((cell) => cell.className === 'history-table__security');
+
+    expect(security?.textContent).toBe('Possível phishing · 80');
+  });
+
+  it('shows the account as not recorded, never as an invented value', () => {
+    const { summary, details } = setup(group);
+    const account = cellsOf(summary).find((cell) => cell.className.includes('history-table__account'));
+
+    expect(account?.textContent).toBe('—');
+    expect(details.textContent).toContain(NOT_RECORDED_ACCOUNT_TEXT);
+  });
+
+  it('shows the full sender and organizational status in the expanded details', () => {
+    const { details } = setup(group);
+
+    expect(details.textContent).toContain('alerta@bank.test');
+    expect(details.textContent).toContain('billing');
+  });
+
+  it('starts collapsed and toggles on click, with aria-expanded updated', () => {
+    const { summary, details } = setup(group);
+
+    expect(details.hidden).toBe(true);
+    expect(summary.getAttribute('aria-expanded')).toBe('false');
+    summary.fire('click');
+    expect(details.hidden).toBe(false);
+    expect(summary.getAttribute('aria-expanded')).toBe('true');
+    expect(summary.classList.contains('history-table__row--open')).toBe(true);
+    summary.fire('click');
+    expect(details.hidden).toBe(true);
+  });
+
+  it('toggles with Enter and Space on the row itself', () => {
+    const { summary, details } = setup(group);
+
+    summary.fire('keydown', { key: 'Enter' });
+    expect(details.hidden).toBe(false);
+    summary.fire('keydown', { key: ' ' });
+    expect(details.hidden).toBe(true);
+  });
+
+  it('does not toggle the row when Space is pressed on the checkbox inside it', () => {
+    const { summary, details, checkbox } = setup(group);
+
+    summary.fire('keydown', { key: ' ', target: checkbox });
+
+    expect(details.hidden).toBe(true);
+  });
+});
+
+describe('renderHistoryRow: selection', () => {
+  const group: HistoryTableGroup = { key: 'm:7', orgEntries: [orgEntry()], securityEntries: [] };
+
+  it('reflects the selected state in the checkbox', () => {
+    expect(setup(group, { selected: true }).checkbox.checked).toBe(true);
+    expect(setup(group).checkbox.checked).toBe(false);
+  });
+
+  it('reports the key and the new state when the checkbox changes', () => {
+    const onSelectChange = vi.fn();
+    const { checkbox } = setup(group, { onSelectChange });
+
+    checkbox.checked = true;
+    checkbox.fire('change');
+
+    expect(onSelectChange).toHaveBeenCalledWith('m:7', true);
+  });
+
+  it('does not expand the row when the checkbox is clicked', () => {
+    const { checkbox, details } = setup(group);
+
+    const event = checkbox.fire('click');
+
+    expect(event.stopped).toBe(true);
+    expect(details.hidden).toBe(true);
+  });
+});
+
+describe('renderHistoryRow: security status without a successful analysis', () => {
+  it('shows Falhou for a failed security analysis and Sem análise when none exists', () => {
+    const failed = setup({
+      key: 'm:1',
+      orgEntries: [],
+      securityEntries: [securityEntry({ success: false, error: 'timeout', classification: undefined })],
+    });
+    const none = setup({ key: 'm:2', orgEntries: [orgEntry()], securityEntries: [] });
+
+    const failedCell = cellsOf(failed.summary).find((cell) => cell.className === 'history-table__security');
+    const noneCell = cellsOf(none.summary).find((cell) => cell.className === 'history-table__security');
+
+    expect(failedCell?.textContent).toBe('Falhou');
+    expect(noneCell?.textContent).toBe('Sem análise');
+  });
+});
