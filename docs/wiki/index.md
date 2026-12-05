@@ -21,6 +21,7 @@
 - [AddressTrust](domain/address-trust.md) — address-level trust precedence in security verdicts
 - [AuthenticationEvidence](domain/authentication-evidence.md) — trusted SPF/DKIM/DMARC evidence, unknown vs. not detected, alignment and forwarding
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
+- [URL Risk](domain/url-risk.md) — static URL signals (visible vs. destination, IP, shorteners, embedded and rewritten targets); no redirect resolution
 
 ### Application Layer
 
