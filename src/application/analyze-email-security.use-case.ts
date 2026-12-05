@@ -1,6 +1,7 @@
 import { Result, ok, fail } from '../shared/result.js';
 import { OllamaInvalidResponseError, PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
+import { describeModelValue } from '../shared/redaction.js';
 import {
   constrainClassification,
   extractLinkDomains,
@@ -318,14 +319,14 @@ export class AnalyzeEmailSecurityUseCase {
     ) {
       return fail(
         new OllamaInvalidResponseError(
-          `invalid security classification: "${String(classification)}".`
+          `invalid security classification: "${describeModelValue(classification)}".`
         )
       );
     }
 
     const confidence = parsed['confidence'];
     if (typeof confidence !== 'string' || !['low', 'medium', 'high'].includes(confidence)) {
-      return fail(new OllamaInvalidResponseError(`invalid confidence: "${String(confidence)}".`));
+      return fail(new OllamaInvalidResponseError(`invalid confidence: "${describeModelValue(confidence)}".`));
     }
 
     const summary = parsed['summary'];

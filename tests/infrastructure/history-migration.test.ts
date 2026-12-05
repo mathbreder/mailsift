@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../support/browser-stub';
 import { historyRepo } from '../../src/infrastructure/ollama/ollama-history';
 import { securityVerdictHistoryRepo } from '../../src/infrastructure/ollama/security-verdict-history';
-import { REDACTED_EMAIL } from '../../src/shared/redaction';
+import { MAX_STORED_ERROR_LENGTH, REDACTED_EMAIL } from '../../src/shared/redaction';
 import {
   SYNTHETIC_SECRET_MARKERS,
   legacyClassificationRecord,
@@ -215,6 +215,67 @@ describe('classification history writes', () => {
         success: false,
       })
     ).resolves.toBe('');
+  });
+});
+
+describe('error bounds and credentials in history records', () => {
+  it('bounds a legacy error that echoed a server body, and redacts it, on read', async () => {
+    const legacy = {
+      ...legacyClassificationRecord,
+      error: `Ollama returned HTTP 500: ${SYNTHETIC_TOKEN_URL} ${'w'.repeat(500)}`,
+    };
+    await browser.storage.local.set({ [HISTORY_KEY]: [legacy] });
+
+    const [entry] = await historyRepo.getAll();
+    expect(entry.error).toBeDefined();
+    expect(entry.error!.length).toBeLessThanOrEqual(MAX_STORED_ERROR_LENGTH);
+    expect(entry.error).not.toContain('SYNTHETIC-TOKEN');
+
+    const stored = JSON.stringify(await storedValue(HISTORY_KEY));
+    expect(stored).not.toContain('SYNTHETIC-TOKEN');
+  });
+
+  it('redacts an API key echoed in an error passed to add', async () => {
+    await historyRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      success: false,
+      error: 'HTTP 401 with apiKey=SYNTHETIC-TOKEN-KEY',
+    });
+
+    const stored = JSON.stringify(await storedValue(HISTORY_KEY));
+    expect(stored).not.toContain('SYNTHETIC-TOKEN-KEY');
+    expect(stored).toContain('apiKey=[redacted-credential]');
+  });
+
+  it('bounds an over-long error passed to the security verdict history', async () => {
+    await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      messageId: 1,
+      success: false,
+      error: 'z'.repeat(600),
+    });
+
+    const [entry] = await securityVerdictHistoryRepo.getAll();
+    expect(entry.error!.length).toBeLessThanOrEqual(MAX_STORED_ERROR_LENGTH);
+    expect(entry.error!.endsWith('...')).toBe(true);
+  });
+
+  it('keeps a short clean error unchanged in the security verdict history', async () => {
+    await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: syntheticEmail.subject,
+      emailFrom: syntheticEmail.from,
+      messageId: 1,
+      success: false,
+      error: 'Ollama offline',
+    });
+
+    const [entry] = await securityVerdictHistoryRepo.getAll();
+    expect(entry.error).toBe('Ollama offline');
   });
 });
 
