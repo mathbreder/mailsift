@@ -1,0 +1,123 @@
+/**
+ * Coverage and confidence of one security analysis (MS-16).
+ *
+ * Coverage answers "how much of the message could be checked": whether the
+ * sender's authentication was verifiable, how many links were analyzed, and
+ * how many attachment names were inspected. Confidence is the deterministic
+ * reading of that coverage. Neither one is a risk score: the 0-100 score and
+ * the classification keep their own meaning.
+ *
+ * A coverage gap is never evidence of safety. `unknown` coverage blocks the
+ * `trusted` and `probably_safe` classifications unless the user marked the
+ * sender as trusted (see `constrainClassification`).
+ *
+ * Attachments are inspected by name only. Attachment bytes are never read, so
+ * `attachments.inspected` counts names checked, not content analyzed.
+ *
+ * SECURITY: holds counts and enums only. It never stores header, address,
+ * link or attachment text.
+ */
+
+export type CoverageLevel = 'complete' | 'partial' | 'unknown';
+
+export type AnalysisConfidence = 'high' | 'medium' | 'low';
+
+export type AuthenticationCoverage = 'verified' | 'unverified';
+
+export interface AnalysisCoverage {
+  level: CoverageLevel;
+  authentication: AuthenticationCoverage;
+  links: { total: number; analyzed: number };
+  attachments: { total: number; inspected: number };
+}
+
+export interface CoverageFacts {
+  authenticationVerified: boolean;
+  linkTotal: number;
+  linkAnalyzed: number;
+  attachmentTotal: number;
+  attachmentInspected: number;
+}
+
+const COVERAGE_LEVELS: readonly string[] = ['complete', 'partial', 'unknown'];
+const CONFIDENCE_LEVELS: readonly string[] = ['high', 'medium', 'low'];
+const AUTHENTICATION_STATES: readonly string[] = ['verified', 'unverified'];
+
+/**
+ * Builds the coverage record from the facts the detector gathered.
+ *
+ * - `unknown`: authentication could not be verified. Identity is the core
+ *   check, so its absence is a coverage gap, not a clean result.
+ * - `partial`: authentication was verified, but some links or attachments
+ *   were not analyzed (for example, links without a parseable absolute URL).
+ * - `complete`: authentication was verified and every item was analyzed.
+ */
+export function buildAnalysisCoverage(facts: CoverageFacts): AnalysisCoverage {
+  const authentication: AuthenticationCoverage = facts.authenticationVerified ? 'verified' : 'unverified';
+  const links = { total: facts.linkTotal, analyzed: facts.linkAnalyzed };
+  const attachments = { total: facts.attachmentTotal, inspected: facts.attachmentInspected };
+
+  let level: CoverageLevel = 'complete';
+  if (!facts.authenticationVerified) {
+    level = 'unknown';
+  } else if (links.analyzed < links.total || attachments.inspected < attachments.total) {
+    level = 'partial';
+  }
+
+  return { level, authentication, links, attachments };
+}
+
+/** Deterministic confidence that follows the coverage level. */
+export function analysisConfidenceOf(coverage: Pick<AnalysisCoverage, 'level'>): AnalysisConfidence {
+  if (coverage.level === 'complete') return 'high';
+  if (coverage.level === 'partial') return 'medium';
+  return 'low';
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+/**
+ * Validates a coverage record read from storage or from another module.
+ * Returns `undefined` for any malformed value, so the caller decides how to
+ * treat it. Never throws.
+ */
+export function parseAnalysisCoverage(raw: unknown): AnalysisCoverage | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const record = raw as Record<string, unknown>;
+  const links = record.links as Record<string, unknown> | undefined;
+  const attachments = record.attachments as Record<string, unknown> | undefined;
+
+  if (typeof record.level !== 'string' || !COVERAGE_LEVELS.includes(record.level)) return undefined;
+  if (typeof record.authentication !== 'string' || !AUTHENTICATION_STATES.includes(record.authentication)) {
+    return undefined;
+  }
+  if (!links || typeof links !== 'object' || !isCount(links.total) || !isCount(links.analyzed)) {
+    return undefined;
+  }
+  if (!attachments || typeof attachments !== 'object' || !isCount(attachments.total) || !isCount(attachments.inspected)) {
+    return undefined;
+  }
+  if (links.analyzed > links.total || attachments.inspected > attachments.total) return undefined;
+
+  return {
+    level: record.level as CoverageLevel,
+    authentication: record.authentication as AuthenticationCoverage,
+    links: { total: links.total, analyzed: links.analyzed },
+    attachments: { total: attachments.total, inspected: attachments.inspected },
+  };
+}
+
+/** Validates a confidence reading. Returns `undefined` when it is not one of the three levels. */
+export function parseAnalysisConfidence(raw: unknown): AnalysisConfidence | undefined {
+  return typeof raw === 'string' && CONFIDENCE_LEVELS.includes(raw) ? (raw as AnalysisConfidence) : undefined;
+}
+
+/**
+ * Coverage level used for policy decisions. A missing or malformed record
+ * counts as `unknown`, so the policy fails closed.
+ */
+export function readCoverageLevel(raw: unknown): CoverageLevel {
+  return parseAnalysisCoverage(raw)?.level ?? 'unknown';
+}

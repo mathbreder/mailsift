@@ -15,6 +15,7 @@
 import { logger } from '../../shared/logger.js';
 import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction.js';
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
+import type { AnalysisConfidence, AnalysisCoverage } from '../../domain/analysis-coverage.js';
 
 /** Maximum number of entries retained in storage. */
 const MAX_ENTRIES = 200;
@@ -43,6 +44,10 @@ export interface SecurityHistoryEntry {
   classification?: string;
   riskScore?: number;
   confidence?: string;
+  /** Deterministic confidence read from `coverage` (MS-16). Absent on older entries. */
+  analysisConfidence?: AnalysisConfidence;
+  /** Coverage of the analysis (MS-16). Absent on older entries. */
+  coverage?: AnalysisCoverage;
   summary?: string;
   reasons?: readonly string[];
 

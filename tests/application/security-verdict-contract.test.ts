@@ -180,10 +180,12 @@ describe('security verdict flow: security-v1 contract', () => {
     const history = await securityHistory();
     expect(history).toHaveLength(1);
     expect(history[0].success).toBe(true);
-    expect(history[0].classification).toBe('probably_safe');
+    expect(history[0].classification).toBe('needs_manual_review');
+    expect(history[0].analysisConfidence).toBe('low');
+    expect(history[0].coverage).toMatchObject({ level: 'unknown', authentication: 'unverified' });
   });
 
-  it('downgrades an unmarked trusted verdict to probably_safe with the user-mark reason', async () => {
+  it('downgrades an unmarked trusted verdict and never leaves it as a safety claim without coverage', async () => {
     const fetchMock = scriptedOllama([
       () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'trusted', confidence: 'high' })),
     ]);
@@ -194,8 +196,10 @@ describe('security verdict flow: security-v1 contract', () => {
     expect(messages.update).toHaveBeenCalledTimes(1);
     const history = await securityHistory();
     expect(history).toHaveLength(1);
-    expect(history[0].classification).toBe('probably_safe');
-    expect(history[0].reasons).toContain('Classificação ajustada: confiança exige marca do usuário.');
+    expect(history[0].classification).toBe('needs_manual_review');
+    expect(history[0].reasons).toContain(
+      'Classificação ajustada: autenticação não verificável; sem marca do usuário, não há base para considerar a mensagem segura.'
+    );
   });
 
   it('recovers with one retry after an invalid classification', async () => {
@@ -302,7 +306,7 @@ describe('organizational suggested action reconciliation (MS-16 C)', () => {
     }
   );
 
-  it('keeps ignore when the verdict is probably_safe', async () => {
+  it('keeps ignore when the verdict does not escalate', async () => {
     await seedOrganizationalEntry({ messageId: MESSAGE_ID, suggestedAction: 'ignore' });
     const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
     installSimulatedThunderbird(fetchMock);
@@ -321,7 +325,7 @@ describe('organizational suggested action reconciliation (MS-16 C)', () => {
 
     await runSecurityAnalysis();
 
-    expect((await securityHistory())[0].classification).toBe('probably_safe');
+    expect((await securityHistory())[0].classification).toBe('needs_manual_review');
     expect((await organizationalHistory())[0].suggestedAction).toBe('ignore');
   });
 

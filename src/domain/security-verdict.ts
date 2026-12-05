@@ -4,6 +4,8 @@
  * categories/priority (`src/domain/email-classification.ts`).
  */
 
+import type { AnalysisConfidence, AnalysisCoverage } from './analysis-coverage.js';
+
 export type SecurityClassification =
   | 'trusted'
   | 'probably_safe'
@@ -61,7 +63,15 @@ export interface SecurityVerdict {
   classification: SecurityClassification;
   /** 0-100, summed from detectedSignals' scoreImpact, capped. */
   riskScore: number;
+  /** AI self-report, as before MS-16. Not used by the deterministic policy. */
   confidence: 'low' | 'medium' | 'high';
+  /**
+   * Deterministic reading of `coverage` (MS-16). Optional: verdicts and history
+   * records saved before MS-16 do not carry it.
+   */
+  analysisConfidence?: AnalysisConfidence;
+  /** How much of the analysis was possible (MS-16). Optional for older records. */
+  coverage?: AnalysisCoverage;
   summary: string;
   reasons: readonly string[];
   detectedSignals: readonly DetectedSignal[];

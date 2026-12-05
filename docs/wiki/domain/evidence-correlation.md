@@ -74,11 +74,12 @@ A message that reaches the composite rule can change classification through `con
 
 ## Classification constraints (`constrainClassification`)
 
-The AI verdict is passed through `constrainClassification` (`src/domain/security-signal-detector.ts`) before it is stored. Two rules apply:
+The AI verdict is passed through `constrainClassification` (`src/domain/security-signal-detector.ts`) before it is stored. The full rule order, including the MS-16 rules for blocked senders, critical evidence and unknown coverage, is in [verdict-policy.md](verdict-policy.md). The rules that concern the evidence correlation are:
 
 | AI classification | Condition | Result | `reason` |
 |---|---|---|---|
-| `trusted` | `known_trusted_sender` is in the signals (explicit user mark) | kept | none |
+| `trusted` | `known_trusted_sender` is in the signals and no `known_blocked_sender` or `critical` signal is present | kept | none |
+| `trusted` | `known_blocked_sender` or any `critical` signal present | `needs_manual_review`, `adjusted: true` | `blocked_overrides_trust` or `critical_evidence_overrides_trust` |
 | `trusted` | no `known_trusted_sender` (including score 0 and no signals) | `probably_safe`, `adjusted: true` | `trust_requires_user_mark` |
 | `suspicious` or `possible_phishing` | score below `ESCALATION_SCORE_FLOOR` (20) | `probably_safe`, `adjusted: true` | `escalation_unsupported` |
 | `suspicious` or `possible_phishing` | score at or above 20 | kept | none |
@@ -89,9 +90,9 @@ The AI verdict is passed through `constrainClassification` (`src/domain/security
 - Authentication results (SPF, DKIM, DMARC) are **not** trust evidence. `assessAuthentication` exposes `alignedPass`, but an aligned pass only shows that the sender domain controls the signing keys. An attacker can register a domain and pass aligned DKIM for it, so that pass does not establish that the sender is safe. Only the user's explicit mark grants `trusted`.
 - The only way to get `trusted` is the user's mark, which is stored by the sender profile (`known_trusted_sender`, domain level, `-40` score impact). Address-level trust does not add `known_trusted_sender`, so it does not grant `trusted` by itself.
 
-## Phishing action reconciliation (not wired yet)
+## Phishing action reconciliation
 
-`reconcileSuggestedAction` (`src/domain/suggested-action.ts`) returns `review` when the security classification is `possible_phishing` or `suspicious` and the organizational `suggested_action` is `ignore`. Otherwise it returns the original action. `review` is used instead of a new `junk` or `delete` action because `ALLOWED_ACTIONS` is the validation whitelist of the organizational contract. The function has no caller yet, so it does not change any screen, history entry or tag.
+`reconcileSuggestedAction` (`src/domain/suggested-action.ts`) returns `review` when the security classification is `possible_phishing` or `suspicious` and the organizational `suggested_action` is `ignore`. Otherwise it returns the original action. `review` is used instead of a new `junk` or `delete` action because `ALLOWED_ACTIONS` is the validation whitelist of the organizational contract. It is applied by `AnalyzeEmailSecurityUseCase` to the organizational history entry of the same message, after the security verdict is recorded. See [verdict-policy.md](verdict-policy.md) for the wiring point and its reason.
 
 ## Contract
 

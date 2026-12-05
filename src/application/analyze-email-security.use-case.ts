@@ -30,6 +30,7 @@ import { decideAutomaticActions } from '../domain/automatic-actions.js';
 import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
 import type { SenderObservation } from '../domain/sender-profile.js';
 import { reconcileSuggestedAction } from '../domain/suggested-action.js';
+import { analysisConfidenceOf, type AnalysisCoverage } from '../domain/analysis-coverage.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
 /** Auto-trigger notifications only fire at this risk score or above. */
@@ -39,6 +40,15 @@ const NOTIFICATION_RISK_THRESHOLD = 61;
 function adjustmentMessage(reason: ClassificationAdjustmentReason, riskScore: number): string {
   if (reason === 'trust_requires_user_mark') {
     return 'Classificação ajustada: confiança exige marca do usuário.';
+  }
+  if (reason === 'blocked_overrides_trust') {
+    return 'Classificação ajustada: remetente bloqueado não pode ser tratado como confiável.';
+  }
+  if (reason === 'critical_evidence_overrides_trust') {
+    return 'Classificação ajustada: sinal crítico impede o veredito de confiança.';
+  }
+  if (reason === 'coverage_unknown') {
+    return 'Classificação ajustada: autenticação não verificável; sem marca do usuário, não há base para considerar a mensagem segura.';
   }
   return `Classificação ajustada: os sinais determinísticos não sustentam o veredito (score ${riskScore}).`;
 }
@@ -184,7 +194,7 @@ export class AnalyzeEmailSecurityUseCase {
         return;
       }
 
-      const { signals, riskScore } = passive;
+      const { signals, riskScore, coverage } = passive;
 
       const prompt = buildSecurityVerdictPrompt({
         subject: email.subject,
@@ -211,7 +221,7 @@ export class AnalyzeEmailSecurityUseCase {
         return;
       }
 
-      const verdict = this.buildVerdict(verdictResult.value, riskScore, signals);
+      const verdict = this.buildVerdict(verdictResult.value, riskScore, signals, coverage);
 
       const tagResult = await this.tagService.applySecurityVerdictTags(email.id, verdict);
 
@@ -255,6 +265,8 @@ export class AnalyzeEmailSecurityUseCase {
         classification: verdict.classification,
         riskScore: verdict.riskScore,
         confidence: verdict.confidence,
+        analysisConfidence: verdict.analysisConfidence,
+        coverage: verdict.coverage,
         summary: verdict.summary,
         reasons: verdict.reasons,
       });
@@ -319,9 +331,10 @@ export class AnalyzeEmailSecurityUseCase {
   private buildVerdict(
     content: SecurityVerdictContent,
     riskScore: number,
-    signals: readonly DetectedSignal[]
+    signals: readonly DetectedSignal[],
+    coverage: AnalysisCoverage
   ): SecurityVerdict {
-    const constrained = constrainClassification(content.classification, riskScore, signals);
+    const constrained = constrainClassification(content.classification, riskScore, signals, coverage);
     const finalReasons =
       constrained.adjusted && constrained.reason
         ? [...content.reasons, adjustmentMessage(constrained.reason, riskScore)]
@@ -331,6 +344,8 @@ export class AnalyzeEmailSecurityUseCase {
       classification: constrained.classification as SecurityClassification,
       riskScore,
       confidence: content.confidence,
+      analysisConfidence: analysisConfidenceOf(coverage),
+      coverage,
       summary: content.summary,
       reasons: finalReasons,
       detectedSignals: signals,
