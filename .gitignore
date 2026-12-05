@@ -1,12 +1,17 @@
+# Dependências e saída de build
 node_modules/
 dist/
+
+# Arquivos locais de configuração e temporários
 *.local.*
-docs/superpowers/
 temp/
-.codex-driven-development/
+
+# Ferramentas de IA e de planejamento local
+.ai/worktrees/
 .claude/
-harness.toml
 .claude-plugin/
+.codex-driven-development/
+docs/superpowers/
+harness.toml
 hooks/
 Plans.md
-.ai/worktrees/
