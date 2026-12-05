@@ -14,7 +14,7 @@ Sends prompts to the local Ollama API and returns the response text. Contains no
 
 | Constant | Value | Description |
 |----------|-------|-------------|
-| `DEFAULT_MODEL` | `qwen3.5:9b` | Default AI model |
+| `FALLBACK_MODEL` | `gemma4:e4b` | Default AI model, used when settings have no model |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama API base URL |
 | `REQUEST_TIMEOUT` | `30,000` ms | Request timeout |
 
@@ -35,7 +35,7 @@ Sends a complete prompt to the Ollama `/api/chat` endpoint.
 
 ```json
 {
-  "model": "qwen3.5:9b",
+  "model": "gemma4:e4b",
   "messages": [{ "role": "user", "content": "<prompt>" }],
   "stream": false,
   "options": { "temperature": 0.1 }

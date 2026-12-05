@@ -3,7 +3,7 @@ import { Result } from '../../shared/result.js';
 /**
  * Fallback model used when no model is configured in settings.
  */
-export const FALLBACK_MODEL = 'qwen3.5:9b';
+export const FALLBACK_MODEL = 'gemma4:e4b';
 
 /**
  * Request payload sent to the Ollama transport.

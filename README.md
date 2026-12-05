@@ -9,7 +9,7 @@ Classify your emails with local AI via **Ollama**, without sending data to exter
 ## Features
 
 - 🔘 **"Classify with Ollama"** button in the Thunderbird toolbar
-- 🤖 Local classification via Ollama (default model: `qwen3.5:9b`)
+- 🤖 Local classification via Ollama (default model: `gemma4:e4b`)
 - 🏷️ Automatic tag application with `AI/` prefix (e.g., `AI/Work`, `AI/Urgent`)
 - 🔒 Emails treated as data — the AI **never** follows commands in the email body
 - 📋 Notification with summary: categories, priority, risk, and suggested action
@@ -25,7 +25,7 @@ Installs that used the previous development builds keep the same extension ID, s
 
 - **Thunderbird** 115 or higher
 - **Ollama** installed and running at `http://localhost:11434`
-- **AI model** downloaded in Ollama (default: `qwen3.5:9b`)
+- **AI model** downloaded in Ollama (default: `gemma4:e4b`)
 - **pnpm** (package manager)
 
 ## Installation

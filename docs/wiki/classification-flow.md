@@ -120,7 +120,7 @@ The [prompt](infrastructure/classification-prompt.md) is constructed with:
 
 The [OllamaClient](infrastructure/ollama-client.md) sends the prompt to `http://localhost:11434/api/chat` with:
 
-- Model: `qwen3.5:9b` (configurable via constructor)
+- Model: `gemma4:e4b` (configurable in settings; `FALLBACK_MODEL` when empty)
 - Temperature: `0.1` (low for consistency)
 - Timeout: 30 seconds
 - Streaming disabled (`stream: false`)

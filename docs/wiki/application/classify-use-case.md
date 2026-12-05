@@ -42,7 +42,7 @@ execute()
 ### Model
 
 ```typescript
-private readonly model: string = 'qwen3.5:9b';
+private readonly model: string = 'gemma4:e4b';
 ```
 
 Currently hardcoded. Must be kept in sync with the `DEFAULT_MODEL` constant in [OllamaClient](../infrastructure/ollama-client.md).
