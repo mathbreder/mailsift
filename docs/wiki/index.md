@@ -21,6 +21,7 @@
 - [AddressTrust](domain/address-trust.md) — address-level trust precedence in security verdicts
 - [AuthenticationEvidence](domain/authentication-evidence.md) — trusted SPF/DKIM/DMARC evidence, unknown vs. not detected, alignment and forwarding
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
+- [SocialEngineeringSignals](domain/social-engineering.md) — bilingual lexical signals for credential requests, threats, urgency, secrecy, authority and risky actions
 
 ### Application Layer
 
