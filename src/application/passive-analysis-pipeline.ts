@@ -1,5 +1,6 @@
 import { detectPromptInjection, type InjectionSuspicion } from '../domain/prompt-injection-detector.js';
 import { detectSecuritySignals, type SecuritySignalInput } from '../domain/security-signal-detector.js';
+import type { AnalysisCoverage } from '../domain/analysis-coverage.js';
 import type { DetectedSignal } from '../domain/security-verdict.js';
 import type { SenderProfile } from '../domain/sender-profile.js';
 import { lookupPublicSuffix } from '../infrastructure/domain/psl-source.js';
@@ -16,7 +17,7 @@ export interface PassiveAnalysisInput {
 
 export type PassiveAnalysisResult =
   | { status: 'injection-detected'; injection: InjectionSuspicion }
-  | { status: 'analyzed'; signals: DetectedSignal[]; riskScore: number };
+  | { status: 'analyzed'; signals: DetectedSignal[]; riskScore: number; coverage: AnalysisCoverage };
 
 /**
  * Deterministic security analysis: prompt-injection screening followed by
@@ -34,8 +35,8 @@ export function runPassiveAnalysis(input: PassiveAnalysisInput): PassiveAnalysis
     return { status: 'injection-detected', injection };
   }
 
-  const { signals, riskScore } = runPassiveStep('detect-security-signals', () =>
+  const { signals, riskScore, coverage } = runPassiveStep('detect-security-signals', () =>
     detectSecuritySignals(input.signalInput, input.senderProfile, lookupPublicSuffix)
   );
-  return { status: 'analyzed', signals, riskScore };
+  return { status: 'analyzed', signals, riskScore, coverage };
 }

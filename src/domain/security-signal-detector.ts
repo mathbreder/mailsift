@@ -13,6 +13,11 @@
 
 import type { DetectedSignal } from './security-verdict.js';
 import {
+  buildAnalysisCoverage,
+  readCoverageLevel,
+  type AnalysisCoverage,
+} from './analysis-coverage.js';
+import {
   applyTrustFlags,
   resolveTrustScope,
   type SenderProfile,
@@ -251,45 +256,87 @@ function checkLink(link: { text: string; href: string }): DetectedSignal | undef
 }
 
 /** Why `constrainClassification` changed the AI's classification. */
-export type ClassificationAdjustmentReason = 'escalation_unsupported' | 'trust_requires_user_mark';
+export type ClassificationAdjustmentReason =
+  | 'escalation_unsupported'
+  | 'trust_requires_user_mark'
+  | 'blocked_overrides_trust'
+  | 'critical_evidence_overrides_trust'
+  | 'coverage_unknown';
 
 /**
  * Keeps the AI from escalating or trusting a verdict the deterministic signals
- * do not support.
+ * do not support. Rules run in this order:
  *
- * - `trusted` is kept only when `signals` contains `known_trusted_sender`, the
- *   explicit mark of the user. Without it the verdict becomes `probably_safe`
- *   (`trust_requires_user_mark`), whatever the score is. Authentication results
- *   are not used as trust evidence: an attacker-controlled domain can pass
- *   SPF/DKIM aligned with its own From, so a pass proves control of the domain,
- *   not that the sender is safe.
- * - Below `ESCALATION_SCORE_FLOOR`, `suspicious` and `possible_phishing` are
- *   downgraded to `probably_safe` (`escalation_unsupported`).
+ * 1. `trusted` needs the user's explicit mark (`known_trusted_sender`).
+ *    - A `known_blocked_sender` signal outranks the mark: `needs_manual_review`
+ *      (`blocked_overrides_trust`).
+ *    - A `critical` signal of any origin outranks the mark:
+ *      `needs_manual_review` (`critical_evidence_overrides_trust`).
+ *    - Otherwise, without the mark, it becomes `probably_safe`
+ *      (`trust_requires_user_mark`). Authentication results are not trust
+ *      evidence: an attacker-controlled domain can pass SPF/DKIM aligned with
+ *      its own From.
+ * 2. Below `ESCALATION_SCORE_FLOOR`, `suspicious` and `possible_phishing` become
+ *    `probably_safe` (`escalation_unsupported`).
+ * 3. Unknown coverage (see `analysis-coverage.ts`) cannot produce `trusted` or
+ *    `probably_safe` on its own. Such a verdict becomes `needs_manual_review`
+ *    (`coverage_unknown`), unless the user's mark is present.
  *
  * `signals` defaults to none, so a caller that does not pass it gets the
- * fail-closed behavior: `trusted` is always downgraded.
+ * fail-closed behavior: `trusted` is always downgraded. `coverage` is optional:
+ * when omitted, rule 3 is not evaluated. When given but malformed, it counts as
+ * unknown.
  */
 export function constrainClassification<T extends string>(
   classification: T,
   riskScore: number,
-  signals: readonly DetectedSignal[] = []
+  signals: readonly DetectedSignal[] = [],
+  coverage?: AnalysisCoverage | null
 ): {
-  classification: T | 'probably_safe';
+  classification: T | 'probably_safe' | 'needs_manual_review';
   adjusted: boolean;
   reason?: ClassificationAdjustmentReason;
 } {
-  if (classification === 'trusted') {
-    const userTrusted = signals.some((signal) => signal.code === 'known_trusted_sender');
-    if (!userTrusted) {
-      return { classification: 'probably_safe', adjusted: true, reason: 'trust_requires_user_mark' };
+  const userTrusted = signals.some((signal) => signal.code === 'known_trusted_sender');
+  const blocked = signals.some((signal) => signal.code === 'known_blocked_sender');
+  const critical = signals.some((signal) => signal.severity === 'critical');
+
+  let current: string = classification;
+  let reason: ClassificationAdjustmentReason | undefined;
+
+  if (current === 'trusted') {
+    if (blocked) {
+      current = 'needs_manual_review';
+      reason = 'blocked_overrides_trust';
+    } else if (critical) {
+      current = 'needs_manual_review';
+      reason = 'critical_evidence_overrides_trust';
+    } else if (!userTrusted) {
+      current = 'probably_safe';
+      reason = 'trust_requires_user_mark';
     }
+  }
+
+  const escalating = current === 'suspicious' || current === 'possible_phishing';
+  if (escalating && riskScore < ESCALATION_SCORE_FLOOR) {
+    current = 'probably_safe';
+    reason = 'escalation_unsupported';
+  }
+
+  const safetyClaim = current === 'trusted' || current === 'probably_safe';
+  if (coverage !== undefined && safetyClaim && !userTrusted && readCoverageLevel(coverage) === 'unknown') {
+    current = 'needs_manual_review';
+    reason = 'coverage_unknown';
+  }
+
+  if (current === classification) {
     return { classification, adjusted: false };
   }
-  const escalating = classification === 'suspicious' || classification === 'possible_phishing';
-  if (escalating && riskScore < ESCALATION_SCORE_FLOOR) {
-    return { classification: 'probably_safe', adjusted: true, reason: 'escalation_unsupported' };
-  }
-  return { classification, adjusted: false };
+  return {
+    classification: current as T | 'probably_safe' | 'needs_manual_review',
+    adjusted: true,
+    reason,
+  };
 }
 
 /**
@@ -396,6 +443,7 @@ export function detectSecuritySignals(
 ): {
   signals: DetectedSignal[];
   riskScore: number;
+  coverage: AnalysisCoverage;
 } {
   const keyed: KeyedSignal[] = [];
   const senderKey = senderCorrelationKey(registrableDomain(input.senderDomain, lookup));
@@ -562,9 +610,10 @@ export function detectSecuritySignals(
     ? [...correlated.map((item) => item.signal), composite.signal]
     : correlated.map((item) => item.signal);
 
-  const finalSignals = input.addressTrust
+  const addressAdjusted = input.addressTrust
     ? applyAddressTrust(signals, input.addressTrust)
     : signals;
+  const finalSignals = neutralizeTrustUnderCriticalEvidence(addressAdjusted);
 
   const riskScore = Math.max(
     0,
@@ -574,5 +623,48 @@ export function detectSecuritySignals(
     )
   );
 
-  return { signals: finalSignals, riskScore };
+  const coverage = buildAnalysisCoverage({
+    authenticationVerified: isAuthenticationVerified(authentication),
+    linkTotal: input.links.length,
+    linkAnalyzed: extractLinkDomains(input.links).length,
+    attachmentTotal: input.attachmentNames.length,
+    attachmentInspected: input.attachmentNames.length,
+  });
+
+  return { signals: finalSignals, riskScore, coverage };
+}
+
+/**
+ * Whether the trusted `Authentication-Results` header gave at least one
+ * evaluable SPF, DKIM or DMARC result. Absent or untrusted headers do not
+ * count, so they leave the coverage `unknown`.
+ */
+function isAuthenticationVerified(authentication: ReturnType<typeof assessAuthentication>): boolean {
+  if (!authentication.trust.trustedHeaderFound) return false;
+  return (
+    authentication.spf.outcome !== 'unknown' ||
+    authentication.dmarc.outcome !== 'unknown' ||
+    authentication.dkim.some((signature) => signature.outcome !== 'unknown')
+  );
+}
+
+/**
+ * The trust bonus cannot reduce critical evidence. When any signal is
+ * `critical`, the `known_trusted_sender` impact is set to 0 and kept in the
+ * list for transparency. Critical impacts and the total score then stay
+ * intact. Trust without critical evidence is unchanged.
+ */
+function neutralizeTrustUnderCriticalEvidence(signals: readonly DetectedSignal[]): DetectedSignal[] {
+  if (!signals.some((signal) => signal.severity === 'critical')) {
+    return [...signals];
+  }
+  return signals.map((signal) =>
+    signal.code === 'known_trusted_sender' && signal.scoreImpact !== 0
+      ? {
+          ...signal,
+          scoreImpact: 0,
+          explanation: 'Marca de confiança sem efeito no score: a mensagem contém sinal crítico.',
+        }
+      : signal
+  );
 }
