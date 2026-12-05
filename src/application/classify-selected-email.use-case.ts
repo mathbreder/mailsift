@@ -1,7 +1,6 @@
 import { Result, ok, fail } from '../shared/result.js';
 import {
   OllamaConnectionError,
-  OllamaCorsOrOfflineError,
   OllamaInvalidResponseError,
   PromptInjectionDetectedError,
 } from '../shared/errors.js';
@@ -253,7 +252,7 @@ export class ClassifySelectedEmailUseCase {
    * content error (bad AI response, injection, empty email, tag failure).
    */
   private classifyErrorKind(error: Error): 'connection' | 'content' {
-    if (error instanceof OllamaConnectionError || error instanceof OllamaCorsOrOfflineError) {
+    if (error instanceof OllamaConnectionError) {
       return 'connection';
     }
     return 'content';

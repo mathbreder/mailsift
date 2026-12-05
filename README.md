@@ -15,36 +15,11 @@ Classify your emails with local AI via **Ollama**, without sending data to exter
 - 📋 Notification with summary: categories, priority, risk, and suggested action
 - 🛡️ No data leaves your computer
 
-## Choose your mode
+## Build
 
-This add-on is distributed in two separate builds from the same codebase. Choose one:
+MailSift is distributed as a single **Integrated** build. It talks to Ollama through a Thunderbird Experiment API (`ollamaBridge`), which runs in the privileged process. No `OLLAMA_ORIGINS` configuration is required. Simply install the add-on and run Ollama locally (`ollama serve`). In exchange, Thunderbird displays a **full, unrestricted access to Thunderbird and your computer** warning during installation — this is expected and indicates the use of an Experiment API.
 
-| | **Standard** | **Integrated** |
-|---|---|---|
-| Permission displayed during installation | Standard permissions (email reading/tagging, notifications, storage) | **Full, unrestricted access to Thunderbird and your computer** |
-| Additional configuration required | Yes — `OLLAMA_ORIGINS` (once) | No |
-| How it communicates with Ollama | Direct `fetch` from the WebExtension | Thunderbird Experiment API (`ollamaBridge`), running in the privileged process |
-| Recommended for | Users who prefer fewer permissions and are willing to configure Ollama once | Users who accept broader permissions in exchange for easier installation |
-| Package | `mailsift-standard.xpi` | `mailsift-integrated.xpi` |
-
-### Configure Standard Mode on Windows
-
-By default, Ollama rejects requests originating from `moz-extension://`. Configure the environment variable once:
-
-```powershell
-setx OLLAMA_ORIGINS "moz-extension://*,chrome-extension://*,safari-web-extension://*"
-```
-
-Then:
-
-1. Quit Ollama using its system tray icon.
-2. Restart Ollama so it reloads the environment variable.
-3. Reload the add-on in Thunderbird (`Tools → Debug Add-ons` → remove and load it again).
-4. Test email classification.
-
-### Integrated Mode
-
-No `OLLAMA_ORIGINS` configuration is required. Simply install the add-on and run Ollama locally (`ollama serve`). In exchange, Thunderbird displays a **full, unrestricted access to Thunderbird and your computer** warning during installation — this is expected and indicates the use of an Experiment API.
+Installs that used the previous development builds keep the same extension ID, so settings, history and queue data are preserved. Settings saved with the removed transport selector are normalized automatically on the next read; no manual migration is needed. If a removed Standard build is still loaded as a temporary add-on, remove it in `Tools → Debug Add-ons`.
 
 ## Prerequisites
 
@@ -63,23 +38,17 @@ pnpm install
 
 ### 2. Build
 
-Choose a mode (see "Choose your mode" above):
-
 ```bash
-pnpm build:standard
-# or
 pnpm build:integrated
 ```
 
 The `dist/` directory will contain the files ready for Thunderbird. To produce an installable `.xpi` instead of loading a temporary add-on:
 
 ```bash
-pnpm package:standard
-# or
 pnpm package:integrated
 ```
 
-This creates `dist/packages/mailsift-standard.xpi` or `dist/packages/mailsift-integrated.xpi`.
+This creates `dist/packages/mailsift-integrated.xpi`.
 
 ### 3. Load in Thunderbird
 
@@ -334,7 +303,7 @@ Some smaller models may struggle with the exact JSON format. Try:
 - ✅ **Preserve existing tags** — tags are added without removing or altering existing ones; no email moving or deleting
 - ✅ **Replace stale tags on reclassification** — a superseded tag (e.g. `AI/Priority High` after a re-analysis says `medium`) is removed instead of piling up alongside the new one
 - ✅ **Multi-provider support** — Ollama, OpenRouter, and DeepSeek behind a common client interface (`ollama-client-factory.ts`)
-- ✅ **Settings UI** — preferences page (popup) to choose provider, model, endpoint, API key, timeout, and transport mode
+- ✅ **Settings UI** — preferences page (popup) to choose provider, model, endpoint, API key, and timeout
 - ✅ **Attachment metadata only** — attachment file names are given to the AI as context; content is never opened, read, or analyzed
 - ✅ **Sender/recipient awareness** — the AI is told the recipients and whether one of the user's own configured addresses is a direct recipient (vs. e.g. a mailing list)
 - ✅ **Context-menu targets the right email** — classifying via right-click uses the message actually clicked, not whatever happens to be selected/open elsewhere

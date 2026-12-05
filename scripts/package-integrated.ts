@@ -9,8 +9,8 @@ import { createWriteStream, mkdirSync, existsSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 
-// See scripts/build-standard.ts for why __dirname must be derived from
-// import.meta.url here.
+// tsx does not shim __dirname under this repo's ESM setup, so it is derived
+// from import.meta.url.
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(__dirname, '..');
 const distDir = resolve(root, 'dist');

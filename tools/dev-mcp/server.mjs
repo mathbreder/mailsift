@@ -131,7 +131,7 @@ server.registerTool(
     return json({
       name: manifest.name,
       version: manifest.version,
-      mode: manifest.experiment_apis ? 'integrated' : 'standard',
+      mode: manifest.experiment_apis ? 'integrated' : 'unknown',
       permissions: manifest.permissions,
     });
   }

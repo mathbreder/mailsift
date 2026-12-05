@@ -3,8 +3,7 @@
 Versioned JSON data files used as reference lists by the security analysis
 (brand domains, link shorteners, dangerous attachment extensions and
 bilingual social-engineering phrases). They live at the repository root, not
-under `src/`, so the Standard and Integrated builds never embed them by
-accident.
+under `src/`, so the build never embeds them by accident.
 
 ## Automatic network updates are not implemented
 

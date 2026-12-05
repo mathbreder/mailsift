@@ -294,7 +294,7 @@ declare namespace BrowserNS {
     list(includeSubFolders?: boolean): Promise<MailAccount[]>;
   }
 
-  // ── ollamaBridge Experiment API (Integrated mode only) ────
+  // ── ollamaBridge Experiment API ────
   interface OllamaBridgeChatRequest {
     model: string;
     prompt: string;

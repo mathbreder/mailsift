@@ -816,8 +816,6 @@ const apiKeyField = $('apiKeyField');
 const apiKeyEl = $('settingsApiKey') as HTMLInputElement;
 const toggleApiKeyBtn = $('toggleApiKey') as HTMLButtonElement;
 const timeoutEl = $('settingsTimeout') as HTMLInputElement;
-const transportField = $('transportField');
-const transportEl = $('settingsTransport') as HTMLSelectElement;
 const saveStatusEl = $('saveStatus');
 const saveBtn = $('saveBtn') as HTMLButtonElement;
 const exportBtn = $('exportBtn') as HTMLButtonElement;
@@ -933,46 +931,18 @@ myEmailInputEl.addEventListener('keydown', (e) => {
 function updateFieldVisibility(provider: AiProvider): void {
   const needsApiKey = provider === 'openrouter' || provider === 'deepseek';
   apiKeyField.hidden = !needsApiKey;
-  transportField.hidden = provider !== 'ollama';
 }
 
-/**
- * Checks whether the ollamaBridge Experiment API is available.
- * When true, API calls go through the privileged parent process
- * (no CORS). When false, direct fetch is used (Standard mode,
- * requires OLLAMA_ORIGINS).
- */
-function hasBridge(): boolean {
-  return typeof (browser as unknown as { ollamaBridge?: unknown }).ollamaBridge !== 'undefined';
-}
-
-async function fetchOllamaModels(baseUrl: string): Promise<void> {
+async function fetchOllamaModels(): Promise<void> {
   modelStatusEl.textContent = 'Buscando modelos…';
   modelListEl.innerHTML = '';
   try {
-    let models: Array<{ name: string; size?: number }> = [];
-
-    if (hasBridge()) {
-      const result = await (browser as any).ollamaBridge.listModels();
-      if (!result.ok) {
-        modelStatusEl.textContent = `Erro: ${result.error}`;
-        return;
-      }
-      models = result.models ?? [];
-    } else {
-      const normalizedUrl = baseUrl.replace(/\/+$/, '');
-      const url = `${normalizedUrl}/api/tags`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
-      if (!response.ok) {
-        modelStatusEl.textContent = 'Erro ao conectar ao Ollama';
-        return;
-      }
-      const data = await response.json() as { models?: Array<{ name: string; size?: number }> };
-      models = data.models ?? [];
+    const result = await (browser as any).ollamaBridge.listModels();
+    if (!result.ok) {
+      modelStatusEl.textContent = `Erro: ${result.error}`;
+      return;
     }
+    const models: Array<{ name: string; size?: number }> = result.models ?? [];
     if (models.length === 0) {
       modelStatusEl.textContent = 'Nenhum modelo encontrado';
       return;
@@ -1012,7 +982,6 @@ function getFormValues(): AiSettings {
     model: modelEl.value.trim(),
     apiKey: apiKeyEl.value.trim() || undefined,
     timeout: parseInt(timeoutEl.value, 10) || 300,
-    transportMode: transportEl.value as 'standard' | 'integrated',
     myEmails: [...myEmails],
   };
 }
@@ -1023,13 +992,12 @@ function applySettings(settings: AiSettings): void {
   modelEl.value = settings.model;
   apiKeyEl.value = settings.apiKey ?? '';
   timeoutEl.value = String(settings.timeout);
-  transportEl.value = settings.transportMode;
   myEmails = [...(settings.myEmails ?? [])];
   renderMyEmails();
   updateFieldVisibility(settings.provider);
   currentSettings = settings;
   if (settings.provider === 'ollama') {
-    fetchOllamaModels(settings.baseUrl);
+    fetchOllamaModels();
   }
 }
 
@@ -1061,7 +1029,7 @@ providerEl.addEventListener('change', () => {
   updateFieldVisibility(provider);
   triggerAutoSave();
   if (provider === 'ollama') {
-    fetchOllamaModels(baseUrlEl.value);
+    fetchOllamaModels();
   }
 });
 
@@ -1072,7 +1040,6 @@ baseUrlEl.addEventListener('input', () => {
 modelEl.addEventListener('input', triggerAutoSave);
 apiKeyEl.addEventListener('input', triggerAutoSave);
 timeoutEl.addEventListener('input', triggerAutoSave);
-transportEl.addEventListener('change', triggerAutoSave);
 
 toggleApiKeyBtn.addEventListener('click', () => {
   if (apiKeyEl.type === 'password') {
@@ -1234,23 +1201,10 @@ testBtn.addEventListener('click', async () => {
   try {
     let reachable = false;
     let detail = '';
-    if (settings.provider === 'ollama' && hasBridge()) {
+    if (settings.provider === 'ollama') {
       const result = await (browser as any).ollamaBridge.healthCheck();
       reachable = result.reachable;
       detail = reachable ? 'conectado' : 'sem resposta';
-    } else if (settings.provider === 'ollama') {
-      const url = `${settings.baseUrl.replace(/\/+$/, '')}/api/tags`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), (settings.timeout || 300) * 1000);
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
-      reachable = response.ok;
-      if (response.ok) {
-        const data = await response.json() as { models?: unknown[] };
-        detail = `modelos: ${(data.models ?? []).length}`;
-      } else {
-        detail = `HTTP ${response.status}`;
-      }
     } else {
       const url = `${settings.baseUrl.replace(/\/+$/, '')}/models`;
       const controller = new AbortController();
