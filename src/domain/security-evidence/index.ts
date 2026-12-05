@@ -31,3 +31,18 @@ export {
   type LegacyAdaptationResult,
   type LegacySignalLike,
 } from './legacy-adapter.js';
+export {
+  CORRELATION_SAMPLE_LIMIT,
+  CREDENTIAL_IMPERSONATION_CODE,
+  CREDENTIAL_IMPERSONATION_WEIGHT,
+  CREDENTIAL_REQUEST_CODE,
+  IMPERSONATION_SIGNAL_CODES,
+  MESSAGE_CORRELATION_KEY,
+  composeCredentialImpersonation,
+  correlateSignals,
+  linkCorrelationKey,
+  senderCorrelationKey,
+  type CorrelatedSignal,
+  type CredentialImpersonationInput,
+  type KeyedSignal,
+} from './correlation.js';

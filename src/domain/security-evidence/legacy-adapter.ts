@@ -46,6 +46,7 @@ export const LEGACY_EVIDENCE_CALIBRATION: Readonly<Record<SecurityRuleId, Eviden
   'history.known_trusted_sender': { detectionConfidence: 'high', phishingConfidence: 'low', falsePositiveRisk: 'medium' },
   'history.unusual_link_domain': { detectionConfidence: 'high', phishingConfidence: 'medium', falsePositiveRisk: 'high' },
   'history.unusual_attachment_type': { detectionConfidence: 'high', phishingConfidence: 'medium', falsePositiveRisk: 'high' },
+  'composite.credential_impersonation': { detectionConfidence: 'medium', phishingConfidence: 'high', falsePositiveRisk: 'low' },
 });
 
 export interface LegacyAdaptationResult {

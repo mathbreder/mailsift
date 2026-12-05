@@ -33,6 +33,7 @@ const LEGACY_SIGNAL_CODES = [
   'known_trusted_sender',
   'unusual_link_domain',
   'unusual_attachment_type',
+  'credential_impersonation',
 ];
 
 const ENRICHED_INPUT: SecuritySignalInput = {

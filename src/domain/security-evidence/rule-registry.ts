@@ -15,7 +15,8 @@ export type SecurityRuleCategory =
   | 'link'
   | 'attachment'
   | 'content'
-  | 'history';
+  | 'history'
+  | 'composite';
 
 export interface RuleDefinition<Id extends string = string> {
   readonly id: Id;
@@ -165,6 +166,15 @@ const RULE_DEFINITIONS = [
     description: 'An attachment type this sender has never sent before.',
     references: ['src/domain/sender-profile.ts'],
     legacySignalCode: 'unusual_attachment_type',
+  },
+  {
+    id: 'composite.credential_impersonation',
+    version: 1,
+    category: 'composite',
+    description:
+      'A credential request falls in the same correlation group as an impersonation signal (brand, Unicode or link text).',
+    references: ['docs/wiki/domain/evidence-correlation.md'],
+    legacySignalCode: 'credential_impersonation',
   },
 ] as const satisfies readonly RuleDefinition[];
 
