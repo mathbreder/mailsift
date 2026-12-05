@@ -322,6 +322,9 @@ export const MAX_REFERENCE_URL_LENGTH = 2048;
 /** Maximum length of the redacted URL shown for schemes other than http(s) and relative paths. */
 const MAX_DISPLAY_URL_LENGTH = 200;
 
+/** Maximum length of a declared `width`/`height` attribute value kept as text. */
+export const MAX_DECLARED_DIMENSION_LENGTH = 32;
+
 export type ImageReferenceKind = 'img' | 'srcset' | 'background' | 'css-url';
 
 /**
@@ -329,6 +332,8 @@ export type ImageReferenceKind = 'img' | 'srcset' | 'background' | 'css-url';
  * not resolved and not fetched; it is meant for in-memory matching only and
  * must not be persisted or logged. `displayUrl` is the redacted form for
  * display (scheme and host for http(s), query and fragment removed otherwise).
+ * `declaredWidth` and `declaredHeight` are the raw, trimmed `width` and
+ * `height` attributes of an `img`, present only when the attribute exists.
  */
 export interface ImageReference {
   readonly kind: ImageReferenceKind;
@@ -338,6 +343,13 @@ export interface ImageReference {
   /** Position in document order, starting at 0. */
   readonly ordinal: number;
   readonly urlTruncated: boolean;
+  readonly declaredWidth?: string;
+  readonly declaredHeight?: string;
+}
+
+interface DeclaredDimensions {
+  readonly declaredWidth?: string;
+  readonly declaredHeight?: string;
 }
 
 export interface ImageReferenceExtraction {
@@ -375,7 +387,11 @@ export function extractImageReferences(html: string): ImageReferenceExtraction {
   let urlCut = false;
   let partial = false;
 
-  const addReference = (kind: ImageReferenceKind, raw: string): void => {
+  const addReference = (
+    kind: ImageReferenceKind,
+    raw: string,
+    dimensions: DeclaredDimensions = {}
+  ): void => {
     const cleaned = raw.replace(/[\t\n\r]/g, '').trim();
     if (cleaned === '') {
       return;
@@ -399,6 +415,7 @@ export function extractImageReferences(html: string): ImageReferenceExtraction {
       displayUrl: displayUrlFor(scheme, cleaned),
       ordinal: references.length,
       urlTruncated,
+      ...dimensions,
     });
   };
 
@@ -409,7 +426,7 @@ export function extractImageReferences(html: string): ImageReferenceExtraction {
 
     if (node.tagName === 'img') {
       const src = attributeValue(node, 'src');
-      if (src !== undefined) addReference('img', src);
+      if (src !== undefined) addReference('img', src, declaredDimensions(node));
       addSrcset(attributeValue(node, 'srcset'));
     } else if (node.tagName === 'source') {
       addSrcset(attributeValue(node, 'srcset'));
@@ -440,6 +457,24 @@ export function extractImageReferences(html: string): ImageReferenceExtraction {
     truncated: truncated || capped || urlCut,
     partial,
   };
+}
+
+/**
+ * Raw `width` and `height` attributes of an `img`, trimmed and cut to
+ * MAX_DECLARED_DIMENSION_LENGTH. An attribute that is present but empty is
+ * kept as `''`, so callers can tell it apart from an absent one.
+ */
+function declaredDimensions(element: Element): DeclaredDimensions {
+  const width = attributeValue(element, 'width');
+  const height = attributeValue(element, 'height');
+  return {
+    ...(width !== undefined ? { declaredWidth: boundDimension(width) } : {}),
+    ...(height !== undefined ? { declaredHeight: boundDimension(height) } : {}),
+  };
+}
+
+function boundDimension(value: string): string {
+  return value.trim().slice(0, MAX_DECLARED_DIMENSION_LENGTH);
 }
 
 function displayUrlFor(scheme: ImageReferenceScheme, url: string): string {
