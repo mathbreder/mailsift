@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Histórico — Mailsift</title>
+  <link rel="stylesheet" href="./design-system.css" />
   <link rel="stylesheet" href="./popup.css" />
 </head>
 <body>
@@ -22,7 +23,7 @@
         <span id="autoAnalysisDot" class="auto-bar__dot"></span>
         <span id="autoAnalysisStatusText">Análise automática</span>
       </div>
-      <button id="autoAnalysisToggleBtn" class="btn btn--small btn--auto-toggle"></button>
+      <button id="autoAnalysisToggleBtn" class="btn btn--small btn--auto-toggle">Carregando…</button>
     </div>
 
     <!-- History section -->
@@ -33,7 +34,7 @@
         <div class="header__actions">
           <span id="entryCount" class="header__count"></span>
           <button id="clearBtn" class="btn btn--danger" title="Apagar todo o histórico">Apagar</button>
-          <button id="refreshBtn" class="btn btn--secondary" title="Atualizar">⟳</button>
+          <button id="refreshBtn" class="btn btn--secondary" title="Atualizar" aria-label="Atualizar histórico"><span aria-hidden="true">⟳</span></button>
         </div>
       </header>
 
@@ -44,7 +45,7 @@
 
       <!-- Empty state -->
       <div id="emptyState" class="state state--empty" hidden>
-        <div class="state__icon">📭</div>
+        <div class="state__icon" aria-hidden="true">📭</div>
         <p class="state__title">Nenhuma classificação encontrada</p>
         <p class="state__desc">
           Abra um e-mail no Thunderbird e clique no botão
@@ -56,7 +57,7 @@
 
       <!-- Error state -->
       <div id="errorState" class="state state--error" hidden>
-        <div class="state__icon">⚠️</div>
+        <div class="state__icon" aria-hidden="true">⚠️</div>
         <p class="state__title">Erro ao carregar histórico</p>
         <p id="errorMessage" class="state__desc"></p>
         <button id="retryBtn" class="btn btn--primary">Tentar novamente</button>
@@ -88,7 +89,7 @@
       <header class="header">
         <h1 class="header__title">Fila de Análise Automática</h1>
         <div class="header__actions">
-          <button id="queueRefreshBtn" class="btn btn--secondary" title="Atualizar fila">⟳</button>
+          <button id="queueRefreshBtn" class="btn btn--secondary" title="Atualizar fila" aria-label="Atualizar fila"><span aria-hidden="true">⟳</span></button>
         </div>
       </header>
 
@@ -97,29 +98,29 @@
       </div>
 
       <div id="queueErrorState" class="state state--error" hidden>
-        <div class="state__icon">⚠️</div>
+        <div class="state__icon" aria-hidden="true">⚠️</div>
         <p class="state__title">Erro ao carregar fila</p>
         <p id="queueErrorMessage" class="state__desc"></p>
         <button id="queueRetryBtn" class="btn btn--primary">Tentar novamente</button>
       </div>
 
       <div id="queueCards" class="queue-cards" hidden>
-        <article class="queue-card">
+        <article class="queue-card card">
           <div class="queue-card__label">Próximos 5 itens</div>
           <div id="queueNextItems" class="queue-list"></div>
         </article>
 
-        <article class="queue-card">
+        <article class="queue-card card">
           <div class="queue-card__label">Em andamento</div>
           <div id="queueInProgress" class="queue-card__body"></div>
         </article>
 
-        <article class="queue-card">
+        <article class="queue-card card">
           <div class="queue-card__label">Último processado</div>
           <div id="queueLastProcessed" class="queue-card__body"></div>
         </article>
 
-        <article class="queue-card">
+        <article class="queue-card card">
           <div class="queue-card__label">Progresso da sessão</div>
           <div id="queueProgress" class="queue-card__body"></div>
         </article>
@@ -129,13 +130,13 @@
     <!-- Settings section -->
     <div id="logsSection" class="tab-content logs" role="tabpanel" aria-labelledby="tabLogs" hidden>
       <div class="logs__toolbar">
-        <input id="logsFilter" class="logs__filter" type="search" placeholder="Filtrar (ex.: ERROR, discovery)" />
+        <input id="logsFilter" class="logs__filter" type="search" placeholder="Filtrar (ex.: ERROR, discovery)" aria-label="Filtrar logs" />
         <button id="logsRefreshBtn" class="btn btn--small">Atualizar</button>
         <button id="logsExportBtn" class="btn btn--small">Exportar</button>
         <button id="logsClearBtn" class="btn btn--small btn--danger">Limpar</button>
       </div>
       <div id="logsCount" class="logs__count"></div>
-      <pre id="logsOutput" class="logs__output"></pre>
+      <pre id="logsOutput" class="logs__output" tabindex="0" aria-label="Saída dos logs"></pre>
     </div>
 
     <div id="settingsSection" class="tab-content settings" role="tabpanel" aria-labelledby="tabSettings" hidden>
@@ -164,14 +165,14 @@
           <option value="deepseek-r1:8b"></option>
           <option value="qwen2.5:7b"></option>
         </datalist>
-        <div id="modelStatus" class="settings__model-status"></div>
+        <div id="modelStatus" class="settings__model-status" role="status"></div>
       </div>
 
       <div id="apiKeyField" class="field" hidden>
         <label class="field__label" for="settingsApiKey">Chave API</label>
         <div class="field__password">
           <input type="password" id="settingsApiKey" class="field__input" placeholder="sk-…" />
-          <button type="button" id="toggleApiKey" class="field__toggle" title="Mostrar/ocultar chave">👁</button>
+          <button type="button" id="toggleApiKey" class="field__toggle" title="Mostrar/ocultar chave" aria-label="Mostrar ou ocultar chave"><span aria-hidden="true">👁</span></button>
         </div>
       </div>
 
@@ -311,16 +312,16 @@
       </div>
 
       <div class="settings__actions">
-        <button id="saveBtn" class="btn btn--small settings__action-btn settings__action-btn--save">💾 Salvar tudo</button>
-        <button id="exportBtn" class="btn btn--small settings__action-btn">📤 Exportar</button>
-        <button id="importBtn" class="btn btn--small settings__action-btn">📥 Importar</button>
-        <button id="exportLogsBtn" class="btn btn--small settings__action-btn">🧾 Exportar logs</button>
+        <button id="saveBtn" class="btn btn--small settings__action-btn settings__action-btn--save"><span aria-hidden="true">💾</span> Salvar tudo</button>
+        <button id="exportBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">📤</span> Exportar</button>
+        <button id="importBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">📥</span> Importar</button>
+        <button id="exportLogsBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">🧾</span> Exportar logs</button>
       </div>
 
-      <div id="saveStatus" class="settings__status"></div>
+      <div id="saveStatus" class="settings__status" role="status"></div>
 
       <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
-      <div id="testResult" class="settings__test-result"></div>
+      <div id="testResult" class="settings__test-result" role="status"></div>
     </div>
   </div>
 

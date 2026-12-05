@@ -21,6 +21,7 @@
 - [AddressTrust](domain/address-trust.md) — address-level trust precedence in security verdicts
 - [AuthenticationEvidence](domain/authentication-evidence.md) — trusted SPF/DKIM/DMARC evidence, unknown vs. not detected, alignment and forwarding
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
+- [SocialEngineeringSignals](domain/social-engineering.md) — bilingual lexical signals for credential requests, threats, urgency, secrecy, authority and risky actions
 - [AttachmentMetadata](domain/attachment-metadata.md) — metadata-only attachment rules: dangerous and double extensions, type mismatch, macro-capable formats, bidi controls
 - [BrandImpersonation](domain/brand-impersonation.md) — typosquat, homoglyph, and TLD-swap similarity signals against protected brands (advisory, offline)
 - [URL Risk](domain/url-risk.md) — static URL signals (visible vs. destination, IP, shorteners, embedded and rewritten targets); no redirect resolution

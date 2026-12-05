@@ -897,6 +897,7 @@ function renderMyEmails(): void {
     removeBtn.type = 'button';
     removeBtn.className = 'settings__email-remove';
     removeBtn.title = 'Remover';
+    removeBtn.setAttribute('aria-label', 'Remover ' + email);
     removeBtn.textContent = '×';
     removeBtn.addEventListener('click', () => {
       myEmails = myEmails.filter((e) => e !== email);
