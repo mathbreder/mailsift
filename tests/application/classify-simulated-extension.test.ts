@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ClassifySelectedEmailUseCase,
@@ -13,9 +15,12 @@ import { createBrowserStub, type BrowserStub } from '../support/browser-stub.js'
 
 /**
  * End-to-end simulation of the classification flow for JSON-mode responses
- * (#38). No real Thunderbird, no real Ollama: `fetch` is replaced by a fake
- * Ollama that honors `format: 'json'`, and the `browser` global is replaced by
- * an in-memory Thunderbird. Every address and URL is synthetic (RFC 2606).
+ * (#38). No real Thunderbird and no real Ollama. The real
+ * `experiment/implementation.js` bridge is loaded with `runInNewContext`, its
+ * `fetch` is a fake Ollama that honors `format: 'json'`, and it is exposed as
+ * `browser.ollamaBridge` of an in-memory Thunderbird, so
+ * `createOllamaClient` selects `ExperimentOllamaClient`. Every address and URL
+ * is synthetic (RFC 2606).
  */
 
 const OLLAMA_CHAT_URL = 'http://127.0.0.1:11434/api/chat';
@@ -48,6 +53,12 @@ const VALID_CLASSIFICATION = {
   risk: 'normal',
 };
 
+/**
+ * Mirrors the private `ClassifySelectedEmailUseCase.MAX_CLASSIFY_ATTEMPTS`:
+ * one initial call plus one retry when the AI response fails validation.
+ */
+const CALLS_WHEN_RESPONSE_IS_INVALID = 2;
+
 const ALLOWED_TAG_KEYS = new Set<string>([
   ...Object.values(CATEGORY_TO_TAG_KEY),
   ...Object.values(PRIORITY_TO_TAG_KEY),
@@ -77,9 +88,10 @@ const SYNTHETIC_SETTINGS = {
   baseUrl: 'http://127.0.0.1:11434',
   model: 'synthetic-model',
   timeout: 30,
-  transportMode: 'standard',
   myEmails: ['owner@example.net'],
 };
+
+type FakeOllamaFetch = (input: string | URL | Request, init?: RequestInit) => Promise<unknown>;
 
 let base: BrowserStub;
 let consoleLines: string[];
@@ -101,12 +113,12 @@ afterEach(() => {
 });
 
 /**
- * Fake Ollama behind `fetch`. When `honorFormat` is true it answers with
- * `jsonContent` only if the request carries `format: 'json'`, and with prose
- * otherwise. When false it always answers with prose.
+ * Fake Ollama behind the bridge's `fetch`. When `honorFormat` is true it
+ * answers with `jsonContent` only if the request carries `format: 'json'`, and
+ * with prose otherwise. When false it always answers with prose.
  */
-function installFakeOllama(options: { honorFormat: boolean; jsonContent: string }) {
-  const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+function createFakeOllama(options: { honorFormat: boolean; jsonContent: string }) {
+  return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url !== OLLAMA_CHAT_URL) {
       throw new Error(`Unexpected network request in test: ${url}`);
@@ -124,16 +136,40 @@ function installFakeOllama(options: { honorFormat: boolean; jsonContent: string 
       }),
     };
   });
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
+}
+
+/**
+ * Loads the real Experiment API implementation in a fresh VM context with
+ * privileged globals stubbed and `fetch` replaced by `fakeFetch`, then returns
+ * the `ollamaBridge` object that Thunderbird would expose as `browser.ollamaBridge`.
+ */
+function loadOllamaBridge(fakeFetch: FakeOllamaFetch) {
+  const context: Record<string, any> = {
+    Components: { utils: { importGlobalProperties: () => undefined } },
+    ChromeUtils: { importESModule: () => ({ setTimeout, clearTimeout }) },
+    ExtensionCommon: { ExtensionAPI: class {} },
+    AbortController,
+    fetch: fakeFetch,
+  };
+  const implementation = readFileSync(
+    new URL('../../experiment/implementation.js', import.meta.url),
+    'utf8'
+  );
+  runInNewContext(implementation, context);
+
+  const api = new context.ollamaBridge().getAPI({ callOnClose: () => undefined });
+  return api.ollamaBridge as {
+    chat(request: { model: string; prompt: string }): Promise<unknown>;
+  };
 }
 
 /**
  * In-memory Thunderbird: the message lookup, full-body read, tag CRUD on the
- * message and the tag list, and notifications. `update` is kept as a spy so
- * tests can assert exactly what (if anything) was applied.
+ * message and the tag list, notifications, and the Experiment API bridge
+ * backed by `fakeFetch`. `update` is kept as a spy so tests can assert exactly
+ * what (if anything) was applied.
  */
-function installSimulatedThunderbird() {
+function installSimulatedThunderbird(fakeFetch: FakeOllamaFetch) {
   const mailbox = {
     messageTags: [] as string[],
     tagList: [] as BrowserNS.MailTag[],
@@ -176,7 +212,8 @@ function installSimulatedThunderbird() {
     }),
   };
 
-  vi.stubGlobal('browser', { ...base, messages, notifications });
+  const ollamaBridge = loadOllamaBridge(fakeFetch);
+  vi.stubGlobal('browser', { ...base, messages, notifications, ollamaBridge });
   return { messages, notifications, mailbox };
 }
 
@@ -213,11 +250,11 @@ async function observableOutput(mailbox: { notifications: BrowserNS.Notification
 
 describe('classification flow with a simulated Ollama and Thunderbird', () => {
   it('applies only allowed tags and stores only metadata when Ollama honors format=json', async () => {
-    const fetchMock = installFakeOllama({
+    const fetchMock = createFakeOllama({
       honorFormat: true,
       jsonContent: JSON.stringify(VALID_CLASSIFICATION),
     });
-    const { messages, notifications, mailbox } = installSimulatedThunderbird();
+    const { messages, notifications, mailbox } = installSimulatedThunderbird(fetchMock);
 
     const outcome = await runClassification();
 
@@ -257,14 +294,15 @@ describe('classification flow with a simulated Ollama and Thunderbird', () => {
   });
 
   it('rejects a prose reply, applies no tags and persists no classification', async () => {
-    installFakeOllama({
+    const fetchMock = createFakeOllama({
       honorFormat: false,
       jsonContent: JSON.stringify(VALID_CLASSIFICATION),
     });
-    const { messages, notifications, mailbox } = installSimulatedThunderbird();
+    const { messages, notifications, mailbox } = installSimulatedThunderbird(fetchMock);
 
     const outcome = await runClassification();
 
+    expect(fetchMock).toHaveBeenCalledTimes(CALLS_WHEN_RESPONSE_IS_INVALID);
     expect(outcome.outcome).toBe('error');
     expect(messages.update).not.toHaveBeenCalled();
     expect(messages.tags.create).not.toHaveBeenCalled();
@@ -289,17 +327,18 @@ describe('classification flow with a simulated Ollama and Thunderbird', () => {
   });
 
   it('applies no partial tags when the JSON contains a category outside the allowed list', async () => {
-    installFakeOllama({
+    const fetchMock = createFakeOllama({
       honorFormat: true,
       jsonContent: JSON.stringify({
         ...VALID_CLASSIFICATION,
         categories: ['work', 'marketing_blast'],
       }),
     });
-    const { messages, notifications, mailbox } = installSimulatedThunderbird();
+    const { messages, notifications, mailbox } = installSimulatedThunderbird(fetchMock);
 
     const outcome = await runClassification();
 
+    expect(fetchMock).toHaveBeenCalledTimes(CALLS_WHEN_RESPONSE_IS_INVALID);
     expect(outcome.outcome).toBe('error');
     expect(messages.update).not.toHaveBeenCalled();
     expect(messages.tags.create).not.toHaveBeenCalled();
@@ -316,14 +355,15 @@ describe('classification flow with a simulated Ollama and Thunderbird', () => {
   });
 
   it('applies no partial tags when only a non-category field is invalid', async () => {
-    installFakeOllama({
+    const fetchMock = createFakeOllama({
       honorFormat: true,
       jsonContent: JSON.stringify({ ...VALID_CLASSIFICATION, risk: 'definitely_safe' }),
     });
-    const { messages, mailbox } = installSimulatedThunderbird();
+    const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
 
     const outcome = await runClassification();
 
+    expect(fetchMock).toHaveBeenCalledTimes(CALLS_WHEN_RESPONSE_IS_INVALID);
     expect(outcome.outcome).toBe('error');
     expect(messages.update).not.toHaveBeenCalled();
     expect(messages.tags.create).not.toHaveBeenCalled();
