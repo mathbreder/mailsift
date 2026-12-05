@@ -13,6 +13,7 @@ import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
 import { latestEntry, type HistoryTableGroup } from './history-table.js';
+import { buildEvidenceView, EVIDENCE_NOT_RECORDED_TEXT } from './security-evidence-view.js';
 import {
   organizationalStatusText,
   securityStatusText,
@@ -129,6 +130,24 @@ function appendSecurityDetails(doc: RenderDocument, container: HTMLElement, entr
     }
     container.appendChild(detailRow(doc, 'Motivos', list));
   }
+  appendEvidenceDetails(doc, container, entry);
+}
+
+/**
+ * Structured evidence, one row per kind. Every value comes from the stored
+ * `coverage` and `analysisConfidence`; a missing or malformed value is shown as
+ * "Não registrado no histórico". Signals are not stored in the history yet, so
+ * that row always shows the same text.
+ */
+function appendEvidenceDetails(doc: RenderDocument, container: HTMLElement, entry: SecurityHistoryEntry): void {
+  const view = buildEvidenceView(entry);
+  container.appendChild(el(doc, 'div', 'detail__block-label', 'Evidências de segurança'));
+  container.appendChild(detailRow(doc, 'Autenticação', view.authentication));
+  container.appendChild(detailRow(doc, 'Links', view.links));
+  container.appendChild(detailRow(doc, 'Anexos', view.attachments));
+  container.appendChild(detailRow(doc, 'Sinais detectados', EVIDENCE_NOT_RECORDED_TEXT));
+  container.appendChild(detailRow(doc, 'Cobertura da análise', view.coverageLevel));
+  container.appendChild(detailRow(doc, 'Confiança da análise', view.analysisConfidence));
 }
 
 function appendRunHistory(doc: RenderDocument, container: HTMLElement, group: HistoryTableGroup): void {

@@ -93,6 +93,30 @@ Dates are the time of the analysis. The history does not store when the email wa
 
 **Expanded row** (click the row, or press Enter/Space while it has focus): full sender, account, both statuses, the latest organizational and security analyses, the run history, and the actions (trust or block sender, reanalyze security, remove). Expanded rows collapse when the page, sort or filter changes.
 
+**Structured security evidence** (MS-19, #20): inside the expanded row, under "Evidências de segurança", the latest successful security analysis shows one row per evidence kind:
+
+| Linha | Origem no histórico | Valores |
+|-------|---------------------|---------|
+| Autenticação | `coverage.authentication` | `Verificada` / `Não verificada` |
+| Links | `coverage.links` (`total`, `analyzed`) | "N links no total · M analisados" |
+| Anexos | `coverage.attachments` (`total`, `inspected`) | "N anexos · M inspecionados só pelo nome" |
+| Sinais detectados | — (not stored) | `Não registrado no histórico` |
+| Cobertura da análise | `coverage.level` | `Completa` / `Parcial` / `Desconhecida` |
+| Confiança da análise | `analysisConfidence` | `Alta` / `Média` / `Baixa` |
+
+Rules:
+- The values are read from the stored record only. The verdict is not recalculated when the row is shown.
+- A missing or malformed field shows `Não registrado no histórico`. Each field falls back on its own, so a valid authentication value is still shown when the link counts are malformed. Counts must be non-negative integers and `analyzed`/`inspected` may not exceed `total`.
+- Entries saved before MS-16 have no `coverage` or `analysisConfidence`, so every row shows `Não registrado no histórico`. The row does not break.
+- A failed security analysis has no coverage, so the evidence block is not shown for it (only its error).
+- Every value is written with `textContent`. Malformed values are never echoed: an enum value outside the known list is replaced by the not-recorded text.
+
+Limitations:
+- **Signals by category** (remetente, conteúdo, link, anexo, imagem, engenharia social) are not in the history record. The history stores only `reasons` and `summary` from the AI. Showing the deterministic signals needs the history writer in `src/application/analyze-email-security.use-case.ts` to persist redacted signal codes, categories and severities. That change is out of scope for MS-19 and is pending.
+- **Authentication "falhou"** is not stored. The coverage has only `verified` and `unverified`, so a failed check appears as `Não verificada`.
+- Attachment names are not stored in the history, so only counts are shown.
+- The `Confiança` row in the security block is the AI self-report (`high`/`medium`/`low`, shown as stored). It is separate from `Confiança da análise`.
+
 **Search** (`#historySearch`): keeps rows whose subject, sender or classification contains the typed text (case-insensitive, literal match). Reasons and timestamps are not searched.
 
 **Filters**:

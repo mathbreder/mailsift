@@ -336,3 +336,98 @@ describe('renderHistoryRow: security status without a successful analysis', () =
     expect(noneCell?.textContent).toBe('Sem análise');
   });
 });
+
+describe('renderHistoryRow: structured security evidence', () => {
+  const COVERAGE = {
+    level: 'partial',
+    authentication: 'unverified',
+    links: { total: 4, analyzed: 2 },
+    attachments: { total: 1, inspected: 1 },
+  };
+
+  function detailText(details: FakeElement): string {
+    return details.textContent;
+  }
+
+  it('shows each evidence kind as a labelled row in the expanded details', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({ coverage: COVERAGE, analysisConfidence: 'medium' })],
+    };
+    const { details } = setup(group);
+    const text = detailText(details);
+
+    expect(text).toContain('Evidências de segurança');
+    expect(text).toContain('Autenticação');
+    expect(text).toContain('Não verificada');
+    expect(text).toContain('4 links no total · 2 analisados');
+    expect(text).toContain('1 anexo · 1 inspecionado só pelo nome');
+    expect(text).toContain('Cobertura da análise');
+    expect(text).toContain('Parcial');
+    expect(text).toContain('Confiança da análise');
+    expect(text).toContain('Média');
+  });
+
+  it('states that signals are not recorded, instead of inventing them', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({ coverage: COVERAGE, analysisConfidence: 'medium' })],
+    };
+    const { details } = setup(group);
+
+    expect(detailText(details)).toContain('Sinais detectados');
+    expect(detailText(details)).toContain('Não registrado no histórico');
+  });
+
+  it('shows not-recorded values for an entry saved before the evidence fields existed', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry()],
+    };
+    const { details } = setup(group);
+
+    expect(detailText(details)).toContain('Evidências de segurança');
+    expect(detailText(details).split('Não registrado no histórico').length - 1).toBeGreaterThanOrEqual(5);
+  });
+
+  it('does not show evidence for a failed analysis, which has no coverage', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({ success: false, error: 'Falha de rede' })],
+    };
+    const { details } = setup(group);
+
+    expect(detailText(details)).not.toContain('Evidências de segurança');
+  });
+
+  it('never renders injected markup from malformed evidence fields', () => {
+    const payload = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [
+        securityEntry({
+          coverage: {
+            level: payload,
+            authentication: payload,
+            links: { total: payload, analyzed: 0 },
+            attachments: { total: 1, inspected: payload },
+          } as unknown as SecurityHistoryEntry['coverage'],
+          analysisConfidence: payload as unknown as SecurityHistoryEntry['analysisConfidence'],
+        }),
+      ],
+    };
+    const { doc, details, summary } = setup(group);
+    const everything = [...summary.walk(), ...details.walk()];
+
+    expect(everything.reduce((total, node) => total + node.innerHtmlWrites, 0)).toBe(0);
+    expect(doc.created).not.toContain('img');
+    expect(doc.created).not.toContain('script');
+    expect(detailText(details)).not.toContain('onerror');
+    expect(detailText(details)).toContain('Evidências de segurança');
+  });
+});
