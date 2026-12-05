@@ -54,8 +54,8 @@ const VALID_CLASSIFICATION = {
 };
 
 /**
- * Mirrors the private `ClassifySelectedEmailUseCase.MAX_CLASSIFY_ATTEMPTS`:
- * one initial call plus one retry when the AI response fails validation.
+ * Mirrors `AI_CONTRACT_MAX_ATTEMPTS`: one initial call plus one retry when
+ * the AI response fails its contract.
  */
 const CALLS_WHEN_RESPONSE_IS_INVALID = 2;
 
@@ -126,16 +126,36 @@ function createFakeOllama(options: { honorFormat: boolean; jsonContent: string }
     const body = JSON.parse(String(init?.body ?? '{}')) as { model: string; format?: unknown };
     const jsonMode = options.honorFormat && body.format === 'json';
     const content = jsonMode ? options.jsonContent : PROSE_REPLY;
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({
-        model: body.model,
-        message: { role: 'assistant', content },
-        done: true,
-      }),
-    };
+    return new Response(
+      JSON.stringify({ model: body.model, message: { role: 'assistant', content }, done: true }),
+      { status: 200 }
+    );
   });
+}
+
+/**
+ * Fake Ollama that answers each call with the next scripted response. Used
+ * to exercise the retry budget and transport failures with exact sequences.
+ */
+function createScriptedOllama(responses: Array<() => Response>) {
+  const queue = [...responses];
+  return vi.fn(async (input: string | URL | Request) => {
+    if (String(input) !== OLLAMA_CHAT_URL) {
+      throw new Error(`Unexpected network request in test: ${String(input)}`);
+    }
+    const next = queue.shift();
+    if (!next) {
+      throw new Error('No scripted Ollama response left.');
+    }
+    return next();
+  });
+}
+
+function chatEnvelope(content: string, status = 200): Response {
+  return new Response(
+    JSON.stringify({ model: 'synthetic-model', message: { role: 'assistant', content }, done: true }),
+    { status }
+  );
 }
 
 /**
@@ -149,6 +169,7 @@ function loadOllamaBridge(fakeFetch: FakeOllamaFetch) {
     ChromeUtils: { importESModule: () => ({ setTimeout, clearTimeout }) },
     ExtensionCommon: { ExtensionAPI: class {} },
     AbortController,
+    TextDecoder,
     fetch: fakeFetch,
   };
   const implementation = readFileSync(
@@ -343,7 +364,8 @@ describe('classification flow with a simulated Ollama and Thunderbird', () => {
     expect(messages.update).not.toHaveBeenCalled();
     expect(messages.tags.create).not.toHaveBeenCalled();
     expect(notifications.create).toHaveBeenCalledTimes(1);
-    expect(mailbox.notifications[0].message).toContain('invalid categories');
+    expect(mailbox.notifications[0].message).toContain('field "categories"');
+    expect(mailbox.notifications[0].message).not.toContain('marketing_blast');
 
     const history = await persistedHistory();
     expect(history.some((entry) => entry.success === true)).toBe(false);
@@ -374,5 +396,148 @@ describe('classification flow with a simulated Ollama and Thunderbird', () => {
     const output = await observableOutput(mailbox);
     expect(output.storageDump).not.toContain(BODY_MARKER);
     expect(output.logs).not.toContain(BODY_MARKER);
+  });
+});
+
+describe('classification flow: versioned contract, bounded retries and sanitized failures', () => {
+  const ENUM_CANARY = 'SYNTHETIC-CANARY-E2E-RISK-61';
+  const SUMMARY_CANARY = 'SYNTHETIC-CANARY-E2E-SUMMARY-62';
+  const ERROR_BODY_CANARY = 'SYNTHETIC-CANARY-E2E-BODY-63';
+  const KEY_CANARY = 'SYNTHETIC-CANARY-E2E-KEY-64';
+
+  function expectNoCanaryAnywhere(output: Awaited<ReturnType<typeof observableOutput>>, canaries: string[]) {
+    for (const canary of canaries) {
+      expect(output.storageDump).not.toContain(canary);
+      expect(output.logs).not.toContain(canary);
+      expect(output.notifications).not.toContain(canary);
+    }
+  }
+
+  it('recovers with one retry after a prose reply and applies tags once', async () => {
+    const fetchMock = createScriptedOllama([
+      () => chatEnvelope(PROSE_REPLY),
+      () => chatEnvelope(JSON.stringify(VALID_CLASSIFICATION)),
+    ]);
+    const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome).toEqual({ outcome: 'success', messageId: MESSAGE_ID });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(messages.update).toHaveBeenCalledTimes(1);
+    const output = await observableOutput(mailbox);
+    expect(output.storageDump).not.toContain(BODY_MARKER);
+  });
+
+  it('applies the low priority tag when the model echoes low_priority (regression)', async () => {
+    const fetchMock = createScriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_CLASSIFICATION, priority: 'low_priority' })),
+    ]);
+    const { messages } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome.outcome).toBe('success');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const appliedTags = messages.update.mock.calls[0][1].tags ?? [];
+    expect(appliedTags).toContain('ai_priority_low');
+    expect(appliedTags.filter((key) => key.startsWith('ai_priority_'))).toEqual(['ai_priority_low']);
+  });
+
+  it('never retries an HTTP transport failure and keeps the error body out of every output', async () => {
+    const fetchMock = createScriptedOllama([
+      () => new Response(`upstream rejected ${ERROR_BODY_CANARY}`, { status: 500 }),
+      () => chatEnvelope(JSON.stringify(VALID_CLASSIFICATION)),
+    ]);
+    const { messages, notifications, mailbox } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome.outcome).toBe('error');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(messages.update).not.toHaveBeenCalled();
+    expect(messages.tags.create).not.toHaveBeenCalled();
+    expect(notifications.create).toHaveBeenCalledTimes(1);
+    expect(mailbox.notifications[0].message).toContain('HTTP 500');
+
+    const output = await observableOutput(mailbox);
+    expectNoCanaryAnywhere(output, [ERROR_BODY_CANARY]);
+    expect(String(JSON.stringify(await persistedHistory()))).not.toContain(ERROR_BODY_CANARY);
+  });
+
+  it('applies no tags and leaks no canary when an invalid enum and summary are returned on both attempts', async () => {
+    const invalid = JSON.stringify({
+      ...VALID_CLASSIFICATION,
+      summary: SUMMARY_CANARY,
+      risk: ENUM_CANARY,
+    });
+    const fetchMock = createScriptedOllama([() => chatEnvelope(invalid), () => chatEnvelope(invalid)]);
+    const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome.outcome).toBe('error');
+    expect(fetchMock).toHaveBeenCalledTimes(CALLS_WHEN_RESPONSE_IS_INVALID);
+    expect(messages.update).not.toHaveBeenCalled();
+    expect(messages.tags.create).not.toHaveBeenCalled();
+    expect(mailbox.notifications[0].message).toContain('field "risk"');
+
+    const history = await persistedHistory();
+    expect(history.every((entry) => entry.success !== true)).toBe(true);
+    expect(history.every((entry) => entry.summary === undefined)).toBe(true);
+
+    const output = await observableOutput(mailbox);
+    expectNoCanaryAnywhere(output, [ENUM_CANARY, SUMMARY_CANARY]);
+  });
+
+  it('rejects an extra property carrying a canary key and applies no tags', async () => {
+    const withExtra = JSON.stringify({ ...VALID_CLASSIFICATION, [KEY_CANARY]: 'x' });
+    const fetchMock = createScriptedOllama([() => chatEnvelope(withExtra), () => chatEnvelope(withExtra)]);
+    const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome.outcome).toBe('error');
+    expect(messages.update).not.toHaveBeenCalled();
+    expect(mailbox.notifications[0].message).toContain('not allowed');
+    const output = await observableOutput(mailbox);
+    expectNoCanaryAnywhere(output, [KEY_CANARY]);
+  });
+
+  it('rejects oversized model text on both attempts without applying tags', async () => {
+    const oversized = JSON.stringify({
+      ...VALID_CLASSIFICATION,
+      summary: `${SUMMARY_CANARY}${'a'.repeat(17_000)}`,
+    });
+    const fetchMock = createScriptedOllama([() => chatEnvelope(oversized), () => chatEnvelope(oversized)]);
+    const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome.outcome).toBe('error');
+    expect(fetchMock).toHaveBeenCalledTimes(CALLS_WHEN_RESPONSE_IS_INVALID);
+    expect(messages.update).not.toHaveBeenCalled();
+    expect(mailbox.notifications[0].message).toContain('size limit');
+    const output = await observableOutput(mailbox);
+    expectNoCanaryAnywhere(output, [SUMMARY_CANARY]);
+  });
+
+  it('does not retry an envelope declared above the transport size limit', async () => {
+    const fetchMock = createScriptedOllama([
+      () =>
+        new Response(chatEnvelope(JSON.stringify(VALID_CLASSIFICATION)).body, {
+          status: 200,
+          headers: { 'content-length': String(262_144 + 1) },
+        }),
+      () => chatEnvelope(JSON.stringify(VALID_CLASSIFICATION)),
+    ]);
+    const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
+
+    const outcome = await runClassification();
+
+    expect(outcome.outcome).toBe('error');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(messages.update).not.toHaveBeenCalled();
+    expect(mailbox.notifications[0].message).toContain('size limit');
   });
 });

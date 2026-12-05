@@ -1,7 +1,5 @@
-import { Result, ok, fail } from '../shared/result.js';
-import { OllamaInvalidResponseError, PromptInjectionDetectedError } from '../shared/errors.js';
+import { PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
-import { describeModelValue } from '../shared/redaction.js';
 import {
   constrainClassification,
   extractLinkDomains,
@@ -15,8 +13,9 @@ import {
   SecurityVerdict,
   SecurityClassification,
   DetectedSignal,
-  ALLOWED_SECURITY_CLASSIFICATIONS,
 } from '../domain/security-verdict.js';
+import { SECURITY_CONTRACT_V1, type SecurityVerdictContent } from '../domain/ai-contracts/index.js';
+import { requestContractResponse } from './ai-contract-request.js';
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
 import { ThunderbirdMessageActionService } from '../infrastructure/thunderbird/thunderbird-message-action-service.js';
@@ -184,40 +183,24 @@ export class AnalyzeEmailSecurityUseCase {
         signals,
       });
 
-      const ollamaResult = await ollamaClient.chat({ model, prompt });
+      const verdictResult = await requestContractResponse(SECURITY_CONTRACT_V1, () =>
+        ollamaClient.chat({ model, prompt })
+      );
 
-      if (!ollamaResult.success) {
+      if (!verdictResult.success) {
         await securityVerdictHistoryRepo.add({
           model,
           emailSubject: email.subject,
           emailFrom: email.sender,
           messageId: email.id,
           success: false,
-          error: ollamaResult.error.message,
+          error: verdictResult.error.message,
         });
-        await this.notificationService.showError(ollamaResult.error, { silent: silentErrors });
+        await this.notificationService.showError(verdictResult.error, { silent: silentErrors });
         return;
       }
 
-      const rawResponse = ollamaResult.value;
-      logger.info(`Security verdict response received (${rawResponse.length} chars).`);
-
-      const parseResult = this.parseVerdict(rawResponse, riskScore, signals);
-
-      if (!parseResult.success) {
-        await securityVerdictHistoryRepo.add({
-          model,
-          emailSubject: email.subject,
-          emailFrom: email.sender,
-          messageId: email.id,
-          success: false,
-          error: parseResult.error.message,
-        });
-        await this.notificationService.showError(parseResult.error, { silent: silentErrors });
-        return;
-      }
-
-      const verdict = parseResult.value;
+      const verdict = this.buildVerdict(verdictResult.value, riskScore, signals);
 
       const tagResult = await this.tagService.applySecurityVerdictTags(email.id, verdict);
 
@@ -289,74 +272,30 @@ export class AnalyzeEmailSecurityUseCase {
   }
 
   /**
-   * Parses and validates the AI JSON response. `riskScore` and
-   * `detectedSignals` come from the deterministic detector, not the AI
-   * — they're threaded through here, not read from `raw`.
+   * Combines the validated model content with the deterministic `riskScore`
+   * and `detectedSignals`, which the AI never provides. The classification is
+   * then constrained by the deterministic score.
    */
-  private parseVerdict(
-    raw: string,
+  private buildVerdict(
+    content: SecurityVerdictContent,
     riskScore: number,
     signals: readonly DetectedSignal[]
-  ): Result<SecurityVerdict> {
-    let parsed: Record<string, unknown>;
-
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return fail(
-        new OllamaInvalidResponseError('the AI returned text that is not valid JSON.')
-      );
-    }
-
-    if (typeof parsed !== 'object' || parsed === null) {
-      return fail(new OllamaInvalidResponseError('the response is not a JSON object.'));
-    }
-
-    const classification = parsed['classification'];
-    if (
-      typeof classification !== 'string' ||
-      !ALLOWED_SECURITY_CLASSIFICATIONS.includes(classification as SecurityClassification)
-    ) {
-      return fail(
-        new OllamaInvalidResponseError(
-          `invalid security classification: "${describeModelValue(classification)}".`
-        )
-      );
-    }
-
-    const confidence = parsed['confidence'];
-    if (typeof confidence !== 'string' || !['low', 'medium', 'high'].includes(confidence)) {
-      return fail(new OllamaInvalidResponseError(`invalid confidence: "${describeModelValue(confidence)}".`));
-    }
-
-    const summary = parsed['summary'];
-    if (typeof summary !== 'string' || summary.trim().length === 0) {
-      return fail(new OllamaInvalidResponseError('the "summary" field is empty or not text.'));
-    }
-
-    const reasons = parsed['reasons'];
-    if (!Array.isArray(reasons) || reasons.some((r) => typeof r !== 'string')) {
-      return fail(new OllamaInvalidResponseError('the "reasons" field is not a list of strings.'));
-    }
-
-    const constrained = constrainClassification(
-      classification as SecurityClassification,
-      riskScore
-    );
+  ): SecurityVerdict {
+    const constrained = constrainClassification(content.classification, riskScore);
     const finalReasons = constrained.adjusted
       ? [
-          ...(reasons as string[]),
+          ...content.reasons,
           `Classificação ajustada: os sinais determinísticos não sustentam o veredito (score ${riskScore}).`,
         ]
-      : (reasons as string[]);
+      : content.reasons;
 
-    return ok({
+    return {
       classification: constrained.classification as SecurityClassification,
       riskScore,
-      confidence: confidence as 'low' | 'medium' | 'high',
-      summary,
+      confidence: content.confidence,
+      summary: content.summary,
       reasons: finalReasons,
       detectedSignals: signals,
-    });
+    };
   }
 }

@@ -19,8 +19,8 @@ execute()
   │     └─ if detected → block + saveHistory + notify → return
   ├─ 3. classifyWithOllama(email)
   │     ├─ buildClassificationPrompt(...)
-  │     ├─ ollamaClient.chat(prompt)
-  │     └─ parseClassification(rawResponse)
+  │     ├─ ollamaClient.chat(prompt)  (via requestContractResponse)
+  │     └─ parseAiContract(ORGANIZATIONAL_CONTRACT_V1, rawResponse)
   │           └─ if invalid → fail + saveHistory + notify → return
   ├─ 4. tagService.applyClassificationTags(id, classification)
   │     └─ if fails → saveHistory + notify → return
@@ -59,17 +59,11 @@ Internal method that:
 
 1. Builds the safe prompt via [buildClassificationPrompt](../infrastructure/classification-prompt.md)
 2. Sends it via [OllamaClient.chat()](../infrastructure/ollama-client.md)
-3. Parses and validates the response via `parseClassification()`
+3. Validates the response through `requestContractResponse()` (`src/application/ai-contract-request.ts`) against `ORGANIZATIONAL_CONTRACT_V1` (see [AI contracts](../domain/ai-contracts.md))
 
-### `parseClassification(raw: string): Result<EmailClassification>`
+The request is retried once only when the response fails its contract (`AiParseError` or `AiSchemaError`). Transport failures (`AiTransportError`) are never retried. The total budget is `AI_CONTRACT_MAX_ATTEMPTS = 2`.
 
-Validates the AI response against:
-
-- JSON validity
-- Field presence and types
-- [AllowedCategories](../domain/allowed-categories.md) whitelists
-
-Returns a `Result` — if invalid, returns a failure with a user-friendly message in `OllamaInvalidResponseError`.
+Validation covers JSON validity, the exact set of fields (no unknown keys), field types, [AllowedCategories](../domain/allowed-categories.md) enums, and length bounds. A failure carries a user-friendly message with no model values in it.
 
 ### `saveHistory(input)`
 

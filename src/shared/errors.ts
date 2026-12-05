@@ -1,11 +1,43 @@
 /**
  * Application-specific errors.
  * Each carries a user-friendly message.
+ *
+ * AI failures are split by where they happen, so callers can decide on
+ * retries without inspecting messages:
+ * - `AiTransportError`: the request failed at runtime (connection, timeout,
+ *   HTTP status, cancellation, malformed envelope). Never retried.
+ * - `AiParseError`: the model text is not JSON or exceeds the size limit.
+ * - `AiSchemaError`: the JSON does not match the versioned contract.
+ *
+ * Messages and properties hold only fixed text, schema field names and
+ * numeric status codes, never HTTP bodies, model values or exception text.
  */
 
-export class OllamaConnectionError extends Error {
+export type AiTransportCode =
+  | 'CONNECTION'
+  | 'TIMEOUT'
+  | 'HTTP_ERROR'
+  | 'MODEL_NOT_FOUND'
+  | 'RESPONSE_TOO_LARGE'
+  | 'CANCELLED'
+  | 'TRANSPORT_INVALID';
+
+export class AiTransportError extends Error {
+  readonly code: AiTransportCode;
+  readonly status: number | undefined;
+
+  constructor(code: AiTransportCode, message: string, status?: number) {
+    super(message);
+    this.name = 'AiTransportError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export class OllamaConnectionError extends AiTransportError {
   constructor() {
     super(
+      'CONNECTION',
       'Could not connect to Ollama.\n\n' +
         'Make sure Ollama is running:\n' +
         '  ollama serve\n\n' +
@@ -15,9 +47,10 @@ export class OllamaConnectionError extends Error {
   }
 }
 
-export class OllamaModelNotFoundError extends Error {
+export class OllamaModelNotFoundError extends AiTransportError {
   constructor(model: string) {
     super(
+      'MODEL_NOT_FOUND',
       `Model "${model}" was not found in Ollama.\n\n` +
         `Install it with:\n` +
         `  ollama pull ${model}`
@@ -26,13 +59,57 @@ export class OllamaModelNotFoundError extends Error {
   }
 }
 
-export class OllamaInvalidResponseError extends Error {
-  constructor(detail: string) {
+export type AiParseCode = 'JSON_INVALID' | 'RESPONSE_TOO_LARGE';
+
+const AI_PARSE_DETAILS: Record<AiParseCode, string> = {
+  JSON_INVALID: 'the AI returned text that is not valid JSON.',
+  RESPONSE_TOO_LARGE: 'the AI response exceeds the size limit.',
+};
+
+export class AiParseError extends Error {
+  readonly code: AiParseCode;
+  readonly schemaId: string;
+
+  constructor(code: AiParseCode, schemaId: string) {
     super(
-      `The AI returned an invalid response: ${detail}\n\n` +
+      `The AI returned an invalid response: ${AI_PARSE_DETAILS[code]}\n\n` +
         'No tags were applied to the email.'
     );
-    this.name = 'OllamaInvalidResponseError';
+    this.name = 'AiParseError';
+    this.code = code;
+    this.schemaId = schemaId;
+  }
+}
+
+const AI_SCHEMA_REASONS: Record<string, string> = {
+  not_object: 'the response is not a JSON object',
+  missing: 'a required field is missing',
+  unknown_key: 'the response contains a field that is not allowed',
+  wrong_type: 'a field has the wrong type',
+  not_allowed: 'a field has a value outside the allowed list',
+  empty: 'a field is empty',
+  too_long: 'a field is too long',
+  too_many_items: 'a list has too many items',
+  duplicate_item: 'a list repeats an item',
+};
+
+export class AiSchemaError extends Error {
+  readonly code = 'SCHEMA_INVALID' as const;
+  readonly schemaId: string;
+  readonly field: string | null;
+  readonly reason: string;
+
+  constructor(schemaId: string, field: string | null, reason: string) {
+    const subject = field === null ? '' : ` (field "${field}")`;
+    const detail = AI_SCHEMA_REASONS[reason] ?? 'the response does not match the contract';
+    super(
+      `The AI returned an invalid response: ${detail}${subject}.\n\n` +
+        'No tags were applied to the email.'
+    );
+    this.name = 'AiSchemaError';
+    this.schemaId = schemaId;
+    this.field = field;
+    this.reason = reason;
   }
 }
 

@@ -16,7 +16,7 @@
 // globals like `fetch`/`AbortController`/`setTimeout`/`clearTimeout`
 // by default — they must be imported explicitly, unlike a normal
 // window/worker global scope.
-Components.utils.importGlobalProperties(['fetch', 'AbortController']);
+Components.utils.importGlobalProperties(['fetch', 'AbortController', 'TextDecoder']);
 
 // Timer globals need the system ES module import rather than
 // importGlobalProperties, which does not support setTimeout/clearTimeout.
@@ -33,7 +33,69 @@ function structuredError(code, message) {
 }
 
 /**
+ * Upper bound, in bytes, for the HTTP body of one chat response. Larger
+ * bodies are rejected while streaming, before they are buffered or parsed.
+ */
+const MAX_RESPONSE_BYTES = 262144;
+
+function responseTooLargeError() {
+  const error = new Error('Ollama response body exceeds the size limit.');
+  error.name = 'ResponseBodyTooLargeError';
+  return error;
+}
+
+/**
+ * Reads the response body as text, stopping at `maxBytes`. A declared
+ * Content-Length above the limit is rejected before any byte is read.
+ */
+async function readBoundedText(response, maxBytes) {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw responseTooLargeError();
+  }
+  if (!response.body) {
+    throw new Error('Ollama response has no body.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let received = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel();
+      throw responseTooLargeError();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+function abortedResult(contextSignal) {
+  if (contextSignal && contextSignal.aborted) {
+    return structuredError(
+      'context_closed',
+      'The extension context was closed during the request (Conduits IPC channel destroyed).'
+    );
+  }
+  return structuredError(
+    'timeout',
+    `Ollama did not respond within ${REQUEST_TIMEOUT_MS / 1000} seconds. The model might be loading for the first time.`
+  );
+}
+
+/**
  * Calls the Ollama chat API with dual-signal cancellation.
+ *
+ * The timeout covers the whole exchange, including reading the body, so a
+ * slow or stalled body cannot hold the request open past REQUEST_TIMEOUT_MS.
+ * Error results carry fixed messages and numeric status only: the HTTP body
+ * is never read into an error and never interpolated.
  *
  * @param {string} model
  * @param {string} prompt
@@ -55,66 +117,66 @@ async function callOllamaChat(model, prompt, contextSignal) {
     contextSignal.addEventListener('abort', onContextAbort, { once: true });
   }
 
-  let response;
   try {
-    response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'user', content: prompt }],
-        format: 'json',
-        stream: false,
-        options: { temperature: 0.1 },
-      }),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error && error.name === 'AbortError') {
-      if (contextSignal && contextSignal.aborted) {
-        return structuredError(
-          'context_closed',
-          'The extension context was closed during the request (Conduits IPC channel destroyed).'
-        );
+    let response;
+    try {
+      response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: prompt }],
+          format: 'json',
+          stream: false,
+          options: { temperature: 0.1 },
+        }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        return abortedResult(contextSignal);
       }
       return structuredError(
-        'timeout',
-        `Ollama did not respond within ${REQUEST_TIMEOUT_MS / 1000} seconds. The model might be loading for the first time.`
+        'connection_error',
+        'Could not connect to Ollama at 127.0.0.1:11434. Make sure Ollama is running: ollama serve'
       );
     }
-    return structuredError(
-      'connection_error',
-      'Could not connect to Ollama at 127.0.0.1:11434. Make sure Ollama is running: ollama serve'
-    );
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return structuredError('model_not_found', `Model "${model}" was not found in Ollama.`);
+      }
+      return { ok: false, error: { code: 'http_error', message: 'Ollama returned an HTTP error.', status: response.status } };
+    }
+
+    let text;
+    try {
+      text = await readBoundedText(response, MAX_RESPONSE_BYTES);
+    } catch (error) {
+      if (error && error.name === 'ResponseBodyTooLargeError') {
+        return structuredError('response_too_large', 'Ollama response exceeds the size limit.');
+      }
+      if (error && error.name === 'AbortError') {
+        return abortedResult(contextSignal);
+      }
+      return structuredError('invalid_response', 'Ollama response body could not be read.');
+    }
+
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_e) {
+      return structuredError('invalid_response', 'Ollama response was not valid JSON.');
+    }
+
+    if (!data || !data.message || typeof data.message.content !== 'string') {
+      return structuredError('invalid_response', 'Ollama response contains no message content.');
+    }
+
+    return { ok: true, content: data.message.content };
   } finally {
     clearTimeout(timeoutId);
   }
-
-  if (!response.ok) {
-    if (response.status === 404) {
-      return structuredError('model_not_found', `Model "${model}" was not found in Ollama.`);
-    }
-    let detail = 'no details';
-    try {
-      detail = await response.text();
-    } catch (_e) {
-      // ignore — keep default detail text
-    }
-    return structuredError('http_error', `Ollama returned HTTP ${response.status}: ${detail}`);
-  }
-
-  let data;
-  try {
-    data = await response.json();
-  } catch (_e) {
-    return structuredError('invalid_response', 'Ollama response was not valid JSON.');
-  }
-
-  if (!data || !data.message || typeof data.message.content !== 'string') {
-    return structuredError('invalid_response', 'Ollama response contains no message content.');
-  }
-
-  return { ok: true, content: data.message.content };
 }
 
 var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {

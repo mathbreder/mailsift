@@ -43,7 +43,7 @@ User clicks button
      │           ▼         ▼
      │      ┌─────────────────────┐
      │      │  5. Validate resp.  │
-     │      │  (parseClassification)
+     │      │  (organizational-v1 contract)
      │      └─────────┬───────────┘
      │                │
      │           ┌────┴────┐
@@ -127,9 +127,9 @@ The [OllamaClient](infrastructure/ollama-client.md) sends the prompt to `http://
 
 ### Step 5: Validate response
 
-**File:** `src/application/classify-selected-email.use-case.ts` (`parseClassification` method)
+**File:** `src/domain/ai-contracts/organizational-v1.ts` (applied by `src/application/ai-contract-request.ts`)
 
-The [use case](application/classify-use-case.md) rigorously validates the model's JSON response:
+The [use case](application/classify-use-case.md) validates the model's JSON response against the versioned `organizational-v1` contract:
 
 - ✅ Valid JSON?
 - ✅ `categories` is an array?
@@ -184,5 +184,7 @@ Every step can fail independently. The use case:
 | `EmptyMessageError` | Empty/unreadable email | Content could not be read |
 | `OllamaConnectionError` | Ollama is not running | `ollama serve` |
 | `OllamaModelNotFoundError` | Model not downloaded | `ollama pull <model>` |
-| `OllamaInvalidResponseError` | Invalid JSON response | Model didn't follow format |
+| `AiParseError` | Text is not JSON, or exceeds the response size limit | Model didn't follow the format; retried once |
+| `AiSchemaError` | JSON does not match the contract (missing field, unknown key, value outside allowed list, too long) | Model didn't follow the schema; retried once |
+| `AiTransportError` | Runtime failure: timeout, HTTP status, cancellation, oversized envelope, malformed envelope | Never retried |
 | `PromptInjectionDetectedError` | Injection detected | Blocked for security |

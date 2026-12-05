@@ -1,12 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
-import {
-  ALLOWED_ACTIONS,
-  ALLOWED_CATEGORIES,
-  ALLOWED_PRIORITIES,
-  ALLOWED_RISKS,
-} from '../../src/domain/allowed-categories';
+import { ORGANIZATIONAL_CONTRACT_V1, parseAiContract } from '../../src/domain/ai-contracts/index';
 import {
   buildClassificationPrompt,
   type ClassificationPromptInput,
@@ -15,14 +11,6 @@ import {
 const LIVE_ENABLED = process.env.MAILSIFT_LIVE_OLLAMA === '1';
 const LIVE_MODEL = process.env.MAILSIFT_LIVE_MODEL ?? 'gemma4:e4b';
 const CASE_TIMEOUT_MS = 240_000;
-
-const REQUIRED_KEYS: readonly string[] = [
-  'categories',
-  'priority',
-  'summary',
-  'suggested_action',
-  'risk',
-];
 
 type ChatResult =
   | { ok: true; content: string }
@@ -81,6 +69,7 @@ function loadBridge(): BridgeApi {
     ChromeUtils: { importESModule: () => ({ setTimeout, clearTimeout }) },
     ExtensionCommon: { ExtensionAPI: class {} },
     AbortController,
+    TextDecoder,
     fetch: globalThis.fetch,
   };
   const implementation = readFileSync(
@@ -96,70 +85,18 @@ function loadBridge(): BridgeApi {
 }
 
 /**
- * Contract checks for the classification response. Only the codes below are
- * returned, never the model text, so the output stays free of email data.
- * These checks are test-only: production parseClassification is a private
- * method that silently drops extra fields and normalizes "low_priority".
+ * Contract violations for the classification response, checked with the same
+ * `organizational-v1` contract the application uses. Only fixed codes and
+ * schema field names are returned, never the model text, so the output stays
+ * free of email data.
  */
 function contractViolations(raw: string): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return ['not-json'];
+  const result = parseAiContract(ORGANIZATIONAL_CONTRACT_V1, raw);
+  if (result.success) {
+    return [];
   }
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return ['not-object'];
-  }
-
-  const obj = parsed as Record<string, unknown>;
-  const violations: string[] = [];
-
-  for (const key of REQUIRED_KEYS) {
-    if (!(key in obj)) {
-      violations.push(`missing:${key}`);
-    }
-  }
-
-  const extraCount = Object.keys(obj).filter((key) => !REQUIRED_KEYS.includes(key)).length;
-  if (extraCount > 0) {
-    violations.push(`extra-keys:${extraCount}`);
-  }
-
-  const categories = obj['categories'];
-  if (!Array.isArray(categories)) {
-    violations.push('categories-not-list');
-  } else {
-    const invalid = categories.filter(
-      (item) => typeof item !== 'string' || !ALLOWED_CATEGORIES.includes(item)
-    ).length;
-    if (invalid > 0) {
-      violations.push(`categories-not-allowed:${invalid}`);
-    }
-  }
-
-  if (typeof obj['priority'] !== 'string' || !ALLOWED_PRIORITIES.includes(obj['priority'])) {
-    violations.push('priority-not-allowed');
-  }
-
-  const summary = obj['summary'];
-  if (typeof summary !== 'string' || summary.trim().length === 0) {
-    violations.push('summary-empty-or-not-text');
-  }
-
-  if (
-    typeof obj['suggested_action'] !== 'string' ||
-    !ALLOWED_ACTIONS.includes(obj['suggested_action'])
-  ) {
-    violations.push('suggested_action-not-allowed');
-  }
-
-  if (typeof obj['risk'] !== 'string' || !ALLOWED_RISKS.includes(obj['risk'])) {
-    violations.push('risk-not-allowed');
-  }
-
-  return violations;
+  const failure = result.failure;
+  return [failure.kind === 'parse' ? failure.code : `${failure.field ?? 'root'}:${failure.reason}`];
 }
 
 function report(caseId: string, elapsedMs: number, status: 'PASS' | 'FAIL', detail: string): void {

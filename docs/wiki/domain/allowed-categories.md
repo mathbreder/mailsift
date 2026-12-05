@@ -61,21 +61,14 @@ const ALLOWED_RISKS = ['normal', 'suspicious', 'possible_phishing'];
 
 ## How validation works
 
-In the `parseClassification` method of the [use case](../application/classify-use-case.md):
+The `organizational-v1` contract ([AI contracts](ai-contracts.md)) takes its enum values from these lists:
 
 1. The AI's JSON is parsed
 2. Each field is checked against its allowed list
-3. If **any** value is outside the list, the entire classification is rejected
+3. If **any** value is outside the list, the entire classification is rejected with an `AiSchemaError` that names the field but not the value
 4. No partial tags are applied
 
-```typescript
-// Example validation:
-const allowedSet = new Set(ALLOWED_CATEGORIES);
-const invalid = categories.filter(c => !allowedSet.has(c));
-if (invalid.length > 0) {
-  return fail(new OllamaInvalidResponseError(`invalid categories: ${invalid}`));
-}
-```
+The contract reads `ALLOWED_CATEGORIES` directly, so the whitelist is the only source of truth.
 
 ## Relationships
 

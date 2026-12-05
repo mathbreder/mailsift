@@ -50,9 +50,11 @@ Sends a complete prompt to the Ollama `/api/chat` endpoint.
 |-----------|------------|-------------|
 | HTTP 404 | `OllamaModelNotFoundError` | Model not found — `ollama pull <model>` |
 | Network failure | `OllamaConnectionError` | Ollama not running — `ollama serve` |
-| Timeout (30s) | `Error` (AbortError) | Model loading or too slow |
-| Non-OK HTTP status | `Error` | HTTP status with error body |
-| Missing response content | `Error` | Empty or malformed response |
+| Timeout (30s, covers body reading) | `AiTransportError` `TIMEOUT` | Model loading or too slow |
+| Non-OK HTTP status | `AiTransportError` `HTTP_ERROR` | Numeric status only; the response body is never read into the error |
+| Body above 256 KiB | `AiTransportError` `RESPONSE_TOO_LARGE` | Reading stops at the limit, before parsing |
+| Missing or malformed response content | `AiTransportError` `TRANSPORT_INVALID` | Empty or malformed response |
+| Cancellation (context closed) | `AiTransportError` `CANCELLED` | Never retried |
 
 ## Relationships
 

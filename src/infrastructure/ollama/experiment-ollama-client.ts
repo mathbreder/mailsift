@@ -1,5 +1,6 @@
 import { ok, fail } from '../../shared/result.js';
 import {
+  AiTransportError,
   OllamaConnectionError,
   OllamaModelNotFoundError,
 } from '../../shared/errors.js';
@@ -17,7 +18,7 @@ interface OllamaBridgeSuccess {
 
 interface OllamaBridgeFailure {
   ok: false;
-  error: { code: string; message: string };
+  error: { code: string; status?: unknown };
 }
 
 type OllamaBridgeResponse = OllamaBridgeSuccess | OllamaBridgeFailure;
@@ -26,6 +27,10 @@ type OllamaBridgeResponse = OllamaBridgeSuccess | OllamaBridgeFailure;
  * Ollama transport: delegates to the `ollamaBridge` Experiment API, which
  * runs in the Thunderbird chrome/parent process and is not subject to
  * content-level CORS.
+ *
+ * The bridge's free-text error message is never forwarded: failures map to
+ * fixed messages keyed by the bridge's code, so no HTTP body or exception
+ * text reaches the UI, history or logs.
  */
 export class ExperimentOllamaClient implements OllamaClient {
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
@@ -46,13 +51,47 @@ export class ExperimentOllamaClient implements OllamaClient {
       return ok(response.content);
     }
 
-    switch (response.error.code) {
+    return fail(this.errorFromBridgeCode(response.error, request.model));
+  }
+
+  private errorFromBridgeCode(
+    error: { code: string; status?: unknown },
+    model: string
+  ): Error {
+    switch (error.code) {
       case 'connection_error':
-        return fail(new OllamaConnectionError());
+        return new OllamaConnectionError();
       case 'model_not_found':
-        return fail(new OllamaModelNotFoundError(request.model));
+        return new OllamaModelNotFoundError(model);
+      case 'http_error':
+        return new AiTransportError(
+          'HTTP_ERROR',
+          this.describeStatus(error.status),
+          typeof error.status === 'number' ? error.status : undefined
+        );
+      case 'timeout':
+        return new AiTransportError('TIMEOUT', 'The AI did not respond within the time limit.');
+      case 'context_closed':
+        return new AiTransportError(
+          'CANCELLED',
+          'The request was cancelled because the extension context closed.'
+        );
+      case 'response_too_large':
+        return new AiTransportError(
+          'RESPONSE_TOO_LARGE',
+          'The AI transport response exceeds the size limit.'
+        );
       default:
-        return fail(new Error(response.error.message));
+        return new AiTransportError(
+          'TRANSPORT_INVALID',
+          'The AI transport returned an unexpected response.'
+        );
     }
+  }
+
+  private describeStatus(status: unknown): string {
+    return typeof status === 'number'
+      ? `Ollama returned HTTP ${status}.`
+      : 'Ollama returned an HTTP error.';
   }
 }
