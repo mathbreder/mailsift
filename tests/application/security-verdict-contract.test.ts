@@ -174,6 +174,21 @@ describe('security verdict flow: security-v1 contract', () => {
     expect(history[0].classification).toBe('probably_safe');
   });
 
+  it('downgrades an unmarked trusted verdict to probably_safe with the user-mark reason', async () => {
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'trusted', confidence: 'high' })),
+    ]);
+    const { messages } = installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect(messages.update).toHaveBeenCalledTimes(1);
+    const history = await securityHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0].classification).toBe('probably_safe');
+    expect(history[0].reasons).toContain('Classificação ajustada: confiança exige marca do usuário.');
+  });
+
   it('recovers with one retry after an invalid classification', async () => {
     const fetchMock = scriptedOllama([
       () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'definitely_safe' })),
