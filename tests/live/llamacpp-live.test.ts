@@ -170,7 +170,6 @@ describe.skipIf(!LIVE_ENABLED)('llama.cpp live (opt-in, MAILSIFT_LIVE_LLAMACPP=1
               messages: [{ role: 'user', content: email.prompt }],
               response_format: { type: 'json_object' },
               temperature: 0.1,
-              max_tokens: 400,
             }),
           });
           const elapsedMs = Math.round(performance.now() - started);
