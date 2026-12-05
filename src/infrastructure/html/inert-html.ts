@@ -1,5 +1,12 @@
 import { parse } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
+import { boundText, redactText, redactUrl } from '../../shared/redaction.js';
+import {
+  type ImageReferenceScheme,
+  classifyReferenceScheme,
+  extractStaticCssUrls,
+  parseSrcsetUrls,
+} from './image-reference-syntax.js';
 
 /**
  * Inert HTML inspection.
@@ -300,4 +307,154 @@ export function htmlToVisibleText(html: string): VisibleTextExtraction {
     .trim();
 
   return { text, truncated };
+}
+
+/** Maximum number of image references returned per call. Extra references are dropped and flagged. */
+export const MAX_IMAGE_REFERENCES = 200;
+
+/**
+ * Maximum length of a stored reference URL. Longer values are cut and flagged
+ * with `urlTruncated`. A `data:` URL keeps only its header (before the first
+ * comma): the payload is never decoded or retained.
+ */
+export const MAX_REFERENCE_URL_LENGTH = 2048;
+
+/** Maximum length of the redacted URL shown for schemes other than http(s) and relative paths. */
+const MAX_DISPLAY_URL_LENGTH = 200;
+
+export type ImageReferenceKind = 'img' | 'srcset' | 'background' | 'css-url';
+
+/**
+ * One image reference as written in the document. `url` is the stored text,
+ * not resolved and not fetched; it is meant for in-memory matching only and
+ * must not be persisted or logged. `displayUrl` is the redacted form for
+ * display (scheme and host for http(s), query and fragment removed otherwise).
+ */
+export interface ImageReference {
+  readonly kind: ImageReferenceKind;
+  readonly scheme: ImageReferenceScheme;
+  readonly url: string;
+  readonly displayUrl: string;
+  /** Position in document order, starting at 0. */
+  readonly ordinal: number;
+  readonly urlTruncated: boolean;
+}
+
+export interface ImageReferenceExtraction {
+  readonly references: ImageReference[];
+  /** True when the input exceeded MAX_HTML_INPUT_LENGTH, the reference count was capped, or a URL was cut. */
+  readonly truncated: boolean;
+  /** True when some CSS or srcset syntax was not modeled, so the list may be incomplete. */
+  readonly partial: boolean;
+}
+
+/** Elements that accept the legacy `background` attribute, read as a URL. */
+const TABLE_BACKGROUND_TAGS: ReadonlySet<string> = new Set([
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'td',
+  'th',
+]);
+
+/**
+ * Extracts image references from the inert parse tree, in document order:
+ * `<img src>`, `srcset` on `<img>` and `<source>` (every candidate URL),
+ * `background` on table elements, and static `url(...)` in inline `style`.
+ *
+ * Only strings are read. `<base href>` is ignored and nothing is resolved, so
+ * relative values keep their text. Attribute values are cleaned of tabs and
+ * line breaks, and empty values are skipped.
+ */
+export function extractImageReferences(html: string): ImageReferenceExtraction {
+  const { document, truncated } = parseBounded(html);
+  const references: ImageReference[] = [];
+  let capped = false;
+  let urlCut = false;
+  let partial = false;
+
+  const addReference = (kind: ImageReferenceKind, raw: string): void => {
+    const cleaned = raw.replace(/[\t\n\r]/g, '').trim();
+    if (cleaned === '') {
+      return;
+    }
+    if (references.length >= MAX_IMAGE_REFERENCES) {
+      capped = true;
+      return;
+    }
+
+    const scheme = classifyReferenceScheme(cleaned);
+    const stored = scheme === 'data' ? cleaned.split(',', 1)[0] : cleaned;
+    const urlTruncated = stored.length > MAX_REFERENCE_URL_LENGTH;
+    if (urlTruncated) {
+      urlCut = true;
+    }
+
+    references.push({
+      kind,
+      scheme,
+      url: urlTruncated ? stored.slice(0, MAX_REFERENCE_URL_LENGTH) : stored,
+      displayUrl: displayUrlFor(scheme, cleaned),
+      ordinal: references.length,
+      urlTruncated,
+    });
+  };
+
+  walk(document, (node, phase) => {
+    if (phase === 'close' || !isElement(node) || capped) {
+      return;
+    }
+
+    if (node.tagName === 'img') {
+      const src = attributeValue(node, 'src');
+      if (src !== undefined) addReference('img', src);
+      addSrcset(attributeValue(node, 'srcset'));
+    } else if (node.tagName === 'source') {
+      addSrcset(attributeValue(node, 'srcset'));
+    }
+
+    if (TABLE_BACKGROUND_TAGS.has(node.tagName)) {
+      const background = attributeValue(node, 'background');
+      if (background !== undefined) addReference('background', background);
+    }
+
+    const style = attributeValue(node, 'style');
+    if (style !== undefined) {
+      const css = extractStaticCssUrls(style);
+      if (css.partial) partial = true;
+      for (const url of css.urls) addReference('css-url', url);
+    }
+
+    function addSrcset(value: string | undefined): void {
+      if (value === undefined) return;
+      const candidates = parseSrcsetUrls(value);
+      if (candidates.partial) partial = true;
+      for (const url of candidates.urls) addReference('srcset', url);
+    }
+  });
+
+  return {
+    references,
+    truncated: truncated || capped || urlCut,
+    partial,
+  };
+}
+
+function displayUrlFor(scheme: ImageReferenceScheme, url: string): string {
+  switch (scheme) {
+    case 'data':
+      return url.split(',', 1)[0];
+    case 'http':
+      return redactUrl(url);
+    case 'relative':
+      if (url.startsWith('//')) {
+        return redactUrl(`https:${url}`);
+      }
+      return boundText(redactText(url.replace(/[?#].*$/s, '')), MAX_DISPLAY_URL_LENGTH);
+    case 'cid':
+    case 'other':
+      return boundText(redactText(url), MAX_DISPLAY_URL_LENGTH);
+  }
 }
