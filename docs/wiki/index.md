@@ -26,6 +26,7 @@
 - [BrandImpersonation](domain/brand-impersonation.md) — typosquat, homoglyph, and TLD-swap similarity signals against protected brands (advisory, offline)
 - [URL Risk](domain/url-risk.md) — static URL signals (visible vs. destination, IP, shorteners, embedded and rewritten targets); no redirect resolution
 - [EvidenceCorrelation](domain/evidence-correlation.md) — correlation keys (sender and link registrable domains, message), per-key deduplication with bounded occurrences, and the credential + impersonation composite rule
+- [VerdictPolicy](domain/verdict-policy.md) — risk, classification, coverage and confidence as separate readings; trust never cancels critical evidence; unknown coverage never yields a safety claim alone; provisional thresholds and how to test them
 
 ### Application Layer
 

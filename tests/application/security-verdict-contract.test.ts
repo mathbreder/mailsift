@@ -17,6 +17,12 @@ const BODY_MARKER = 'SYNTHETIC-BODY-MARKER-SECVERDICT-3C';
 const SUMMARY_CANARY = 'SYNTHETIC-CANARY-SECVERDICT-SUMMARY-71';
 const ERROR_BODY_CANARY = 'SYNTHETIC-CANARY-SECVERDICT-BODY-72';
 const HISTORY_KEY = 'security_verdict_history';
+const ORGANIZATIONAL_HISTORY_KEY = 'ollama_classification_history';
+
+const PHISHING_LIKE_MESSAGE = {
+  contentType: 'text/plain',
+  body: 'Sua conta será bloqueada. Confirme sua senha para continuar.',
+};
 
 const VALID_VERDICT = {
   classification: 'probably_safe',
@@ -113,7 +119,10 @@ function loadOllamaBridge(fakeFetch: (input: string, init?: RequestInit) => Prom
   return api.ollamaBridge;
 }
 
-function installSimulatedThunderbird(fakeFetch: (input: string, init?: RequestInit) => Promise<Response>) {
+function installSimulatedThunderbird(
+  fakeFetch: (input: string, init?: RequestInit) => Promise<Response>,
+  fullMessage: typeof SYNTHETIC_FULL_MESSAGE = SYNTHETIC_FULL_MESSAGE
+) {
   const mailbox = {
     messageTags: [] as string[],
     notifications: [] as Array<{ title?: string; message?: string }>,
@@ -125,7 +134,7 @@ function installSimulatedThunderbird(fakeFetch: (input: string, init?: RequestIn
       }
       return { ...SYNTHETIC_HEADER, tags: [...mailbox.messageTags] };
     }),
-    getFull: vi.fn(async () => SYNTHETIC_FULL_MESSAGE),
+    getFull: vi.fn(async () => fullMessage),
     update: vi.fn(async (_id: number, properties: { tags?: string[] }) => {
       mailbox.messageTags = [...(properties.tags ?? [])];
       return { ...SYNTHETIC_HEADER, tags: [...mailbox.messageTags] };
@@ -171,10 +180,12 @@ describe('security verdict flow: security-v1 contract', () => {
     const history = await securityHistory();
     expect(history).toHaveLength(1);
     expect(history[0].success).toBe(true);
-    expect(history[0].classification).toBe('probably_safe');
+    expect(history[0].classification).toBe('needs_manual_review');
+    expect(history[0].analysisConfidence).toBe('low');
+    expect(history[0].coverage).toMatchObject({ level: 'unknown', authentication: 'unverified' });
   });
 
-  it('downgrades an unmarked trusted verdict to probably_safe with the user-mark reason', async () => {
+  it('downgrades an unmarked trusted verdict and never leaves it as a safety claim without coverage', async () => {
     const fetchMock = scriptedOllama([
       () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'trusted', confidence: 'high' })),
     ]);
@@ -185,8 +196,10 @@ describe('security verdict flow: security-v1 contract', () => {
     expect(messages.update).toHaveBeenCalledTimes(1);
     const history = await securityHistory();
     expect(history).toHaveLength(1);
-    expect(history[0].classification).toBe('probably_safe');
-    expect(history[0].reasons).toContain('Classificação ajustada: confiança exige marca do usuário.');
+    expect(history[0].classification).toBe('needs_manual_review');
+    expect(history[0].reasons).toContain(
+      'Classificação ajustada: autenticação não verificável; sem marca do usuário, não há base para considerar a mensagem segura.'
+    );
   });
 
   it('recovers with one retry after an invalid classification', async () => {
@@ -240,5 +253,140 @@ describe('security verdict flow: security-v1 contract', () => {
     expect(storageDump).not.toContain(ERROR_BODY_CANARY);
     expect(consoleLines.join('\n')).not.toContain(ERROR_BODY_CANARY);
     expect(JSON.stringify(mailbox.notifications)).not.toContain(ERROR_BODY_CANARY);
+  });
+});
+
+async function seedOrganizationalEntry(
+  overrides: Partial<Record<string, unknown>> & { messageId: number; suggestedAction: string }
+): Promise<void> {
+  await base.storage.local.set({
+    [ORGANIZATIONAL_HISTORY_KEY]: [
+      {
+        id: 'org-entry-synthetic-1',
+        timestamp: new Date('2026-01-01T00:00:00Z').toISOString(),
+        model: 'synthetic-model',
+        emailSubject: SYNTHETIC_HEADER.subject,
+        emailFrom: SYNTHETIC_HEADER.author,
+        success: true,
+        categories: ['AI/Work'],
+        priority: 'low',
+        summary: 'Resumo organizacional sintético.',
+        risk: 'low',
+        ...overrides,
+      },
+    ],
+  });
+}
+
+async function organizationalHistory(): Promise<Array<Record<string, unknown>>> {
+  const stored = await base.storage.local.get(ORGANIZATIONAL_HISTORY_KEY);
+  const entries = stored[ORGANIZATIONAL_HISTORY_KEY];
+  return Array.isArray(entries) ? (entries as Array<Record<string, unknown>>) : [];
+}
+
+describe('organizational suggested action reconciliation (MS-16 C)', () => {
+  it.each(['possible_phishing', 'suspicious'] as const)(
+    'turns ignore into review when the verdict is %s and is recorded',
+    async (classification) => {
+      await seedOrganizationalEntry({ messageId: MESSAGE_ID, suggestedAction: 'ignore' });
+      const fetchMock = scriptedOllama([
+        () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification, confidence: 'high' })),
+      ]);
+      installSimulatedThunderbird(fetchMock, PHISHING_LIKE_MESSAGE);
+
+      await runSecurityAnalysis();
+
+      const security = await securityHistory();
+      expect(security[0].classification).toBe(classification);
+      const organizational = await organizationalHistory();
+      expect(organizational).toHaveLength(1);
+      expect(organizational[0].suggestedAction).toBe('review');
+      expect(organizational[0].categories).toEqual(['AI/Work']);
+      expect(organizational[0].priority).toBe('low');
+    }
+  );
+
+  it('keeps ignore when the verdict does not escalate', async () => {
+    await seedOrganizationalEntry({ messageId: MESSAGE_ID, suggestedAction: 'ignore' });
+    const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
+    installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect((await organizationalHistory())[0].suggestedAction).toBe('ignore');
+  });
+
+  it('keeps ignore when the model escalates but the score is below the floor and the verdict is downgraded', async () => {
+    await seedOrganizationalEntry({ messageId: MESSAGE_ID, suggestedAction: 'ignore' });
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'possible_phishing', confidence: 'high' })),
+    ]);
+    installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect((await securityHistory())[0].classification).toBe('needs_manual_review');
+    expect((await organizationalHistory())[0].suggestedAction).toBe('ignore');
+  });
+
+  it('keeps a non-ignore action unchanged for a phishing verdict', async () => {
+    await seedOrganizationalEntry({ messageId: MESSAGE_ID, suggestedAction: 'archive' });
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'possible_phishing', confidence: 'high' })),
+    ]);
+    installSimulatedThunderbird(fetchMock, PHISHING_LIKE_MESSAGE);
+
+    await runSecurityAnalysis();
+
+    expect((await organizationalHistory())[0].suggestedAction).toBe('archive');
+  });
+
+  it('does not change an entry of another message', async () => {
+    await seedOrganizationalEntry({ messageId: MESSAGE_ID + 1, suggestedAction: 'ignore' });
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'possible_phishing', confidence: 'high' })),
+    ]);
+    installSimulatedThunderbird(fetchMock, PHISHING_LIKE_MESSAGE);
+
+    await runSecurityAnalysis();
+
+    expect((await organizationalHistory())[0].suggestedAction).toBe('ignore');
+  });
+
+  it('ignores a failed organizational entry even when the message matches', async () => {
+    await seedOrganizationalEntry({ messageId: MESSAGE_ID, suggestedAction: 'ignore', success: false });
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'possible_phishing', confidence: 'high' })),
+    ]);
+    installSimulatedThunderbird(fetchMock, PHISHING_LIKE_MESSAGE);
+
+    await runSecurityAnalysis();
+
+    expect((await organizationalHistory())[0].suggestedAction).toBe('ignore');
+  });
+
+  it('leaves an entry without suggestedAction untouched', async () => {
+    await base.storage.local.set({
+      [ORGANIZATIONAL_HISTORY_KEY]: [
+        {
+          id: 'org-entry-synthetic-no-action',
+          timestamp: new Date('2026-01-01T00:00:00Z').toISOString(),
+          messageId: MESSAGE_ID,
+          model: 'synthetic-model',
+          emailSubject: SYNTHETIC_HEADER.subject,
+          emailFrom: SYNTHETIC_HEADER.author,
+          success: true,
+          categories: ['AI/Work'],
+        },
+      ],
+    });
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'possible_phishing', confidence: 'high' })),
+    ]);
+    installSimulatedThunderbird(fetchMock, PHISHING_LIKE_MESSAGE);
+
+    await runSecurityAnalysis();
+
+    expect(Object.hasOwn((await organizationalHistory())[0], 'suggestedAction')).toBe(false);
   });
 });
