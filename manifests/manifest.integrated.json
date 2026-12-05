@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Mailsift Integrated",
+  "name": "MailSift",
   "version": "0.1.0",
-  "description": "Classify your emails with local AI via Ollama (Integrated mode — simpler install, uses a Thunderbird Experiment API, no OLLAMA_ORIGINS needed).",
+  "description": "Classify your emails with local AI via Ollama.",
   "author": "Thunderbird AI",
   "homepage_url": "https://github.com/mathbreder/mailsift",
   "browser_specific_settings": {

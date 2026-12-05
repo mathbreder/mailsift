@@ -23,10 +23,9 @@ interface OllamaBridgeFailure {
 type OllamaBridgeResponse = OllamaBridgeSuccess | OllamaBridgeFailure;
 
 /**
- * Integrated-mode Ollama transport: delegates to the `ollamaBridge`
- * Experiment API, which runs in the Thunderbird chrome/parent process
- * and is not subject to content-level CORS. No `OLLAMA_ORIGINS`
- * configuration is needed on the Ollama side for this mode.
+ * Ollama transport: delegates to the `ollamaBridge` Experiment API, which
+ * runs in the Thunderbird chrome/parent process and is not subject to
+ * content-level CORS.
  */
 export class ExperimentOllamaClient implements OllamaClient {
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
