@@ -43,7 +43,7 @@ export interface MimeEntry {
   readonly hasBody: boolean;
 }
 
-interface PartDescription {
+export interface MimePartDescription {
   readonly contentType: string;
   readonly disposition: string | undefined;
   readonly filename: string | undefined;
@@ -61,18 +61,13 @@ interface PartDescription {
 export function extractMimeEntries(root: MimePartNode | null | undefined): MimeEntry[] {
   const entries: MimeEntry[] = [];
 
-  const visit = (node: unknown, depth: number, insideAttachment: boolean): void => {
-    if (depth > MIME_MAX_DEPTH || entries.length >= MIME_MAX_PARTS) return;
-    if (!node || typeof node !== 'object') return;
-
-    const part = node as MimePartNode;
-    const description = describePart(part);
+  walkMimeTree(root, ({ node, description, insideAttachment }) => {
     const hasBody =
       !insideAttachment &&
       !description.isAttachment &&
       description.contentType.startsWith('text/') &&
-      typeof part.body === 'string' &&
-      part.body.length > 0;
+      typeof node.body === 'string' &&
+      node.body.length > 0;
 
     entries.push({
       contentType: description.contentType,
@@ -81,17 +76,95 @@ export function extractMimeEntries(root: MimePartNode | null | undefined): MimeE
       isAttachment: description.isAttachment,
       hasBody,
     });
+  });
 
-    const childrenInsideAttachment = insideAttachment || description.isAttachment;
-    const children = Array.isArray(part.parts) ? part.parts : [];
-    for (const child of children) {
-      if (entries.length >= MIME_MAX_PARTS) break;
-      visit(child, depth + 1, childrenInsideAttachment);
+  return entries;
+}
+
+/** One visited part, as seen by `walkMimeTree`. The `body` of `node` is not read by the walker. */
+export interface MimeWalkItem {
+  readonly node: MimePartNode;
+  /** Position in the tree: the root is `0`, its first child `0.1`, and so on. */
+  readonly path: string;
+  readonly depth: number;
+  readonly description: MimePartDescription;
+  readonly insideAttachment: boolean;
+  /** True when an ancestor is a `message/*` part, so this part belongs to a nested message. */
+  readonly insideNestedMessage: boolean;
+}
+
+export interface MimeWalkSummary {
+  /** True when MIME_MAX_DEPTH or MIME_MAX_PARTS cut off at least one part. */
+  readonly truncated: boolean;
+  /** True when a child is not an object, or a multipart part has no `parts` array. */
+  readonly malformed: boolean;
+}
+
+/**
+ * Visits the MIME tree depth-first, root included, under the same limits as
+ * `extractMimeEntries`. The walker reads headers and structure only: the
+ * `body` property of a part is never accessed here, so attachment contents
+ * stay untouched for every caller.
+ */
+export function walkMimeTree(
+  root: MimePartNode | null | undefined,
+  visit: (item: MimeWalkItem) => void
+): MimeWalkSummary {
+  let count = 0;
+  let truncated = false;
+  let malformed = false;
+
+  const walk = (
+    node: unknown,
+    depth: number,
+    path: string,
+    insideAttachment: boolean,
+    insideNestedMessage: boolean
+  ): void => {
+    if (depth > MIME_MAX_DEPTH) {
+      truncated = true;
+      return;
     }
+    if (!node || typeof node !== 'object') {
+      malformed = true;
+      return;
+    }
+
+    const part = node as MimePartNode;
+    const description = describePart(part);
+    count += 1;
+    visit({ node: part, path, depth, description, insideAttachment, insideNestedMessage });
+
+    if (part.parts !== undefined && !Array.isArray(part.parts)) {
+      malformed = true;
+    }
+    if (description.contentType.startsWith('multipart/') && !Array.isArray(part.parts)) {
+      malformed = true;
+    }
+
+    const children = Array.isArray(part.parts) ? part.parts : [];
+    const childrenInsideAttachment = insideAttachment || description.isAttachment;
+    const childrenInsideNested =
+      insideNestedMessage || description.contentType.startsWith('message/');
+    children.forEach((child, index) => {
+      if (count >= MIME_MAX_PARTS) {
+        truncated = true;
+        return;
+      }
+      walk(
+        child,
+        depth + 1,
+        `${path}.${index + 1}`,
+        childrenInsideAttachment,
+        childrenInsideNested
+      );
+    });
   };
 
-  visit(root, 0, false);
-  return entries;
+  if (root !== null && root !== undefined) {
+    walk(root, 0, '0', false, false);
+  }
+  return { truncated, malformed };
 }
 
 /**
@@ -107,7 +180,7 @@ export function isAttachmentPart(node: MimePartNode | null | undefined): boolean
   return describePart(node).isAttachment;
 }
 
-function describePart(part: MimePartNode): PartDescription {
+function describePart(part: MimePartNode): MimePartDescription {
   const contentTypeHeader = headerValue(part.headers, 'content-type');
   const typeHeader = parseHeaderValue(contentTypeHeader ?? '');
   const declaredType =
@@ -137,7 +210,7 @@ function describePart(part: MimePartNode): PartDescription {
 }
 
 /** Case-insensitive header lookup returning the first value, if it is a string. */
-function headerValue(
+export function headerValue(
   headers: Readonly<Record<string, readonly string[]>> | undefined,
   name: string
 ): string | undefined {
