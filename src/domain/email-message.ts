@@ -86,6 +86,48 @@ export interface EmailMessage {
    * Absent on messages built without the security extraction.
    */
   readonly securityBodyText?: string;
+
+  /**
+   * Outcome of the text extraction. Set by the Thunderbird reader on every
+   * successful read. Absent on messages built without the reader.
+   */
+  readonly textStatus?: EmailTextStatus;
+}
+
+/**
+ * How the text body was obtained.
+ * - `available`: text was extracted and fully kept within the limits.
+ * - `absent`: the message has no text to extract (for example an image-only
+ *   HTML body or an attachment-only message).
+ * - `truncated`: text was extracted but cut by a limit, or the HTML input was
+ *   cut before parsing.
+ * - `malformed`: the MIME structure is invalid and no text could be recovered.
+ */
+export type EmailTextStatus = 'available' | 'absent' | 'truncated' | 'malformed';
+
+/** Inputs needed to derive `EmailTextStatus` from an extraction. */
+export interface TextExtractionState {
+  /** Extracted text, before any limit is applied. */
+  readonly text: string;
+  /** True when the HTML input was cut before parsing. */
+  readonly htmlInputTruncated: boolean;
+  /** True when the MIME tree is structurally invalid. */
+  readonly mimeMalformed: boolean;
+}
+
+/**
+ * Derives the text status. Text recovered from a malformed tree is reported
+ * as `available` or `truncated`; `malformed` applies only when no text is
+ * recovered.
+ */
+export function resolveTextStatus(state: TextExtractionState): EmailTextStatus {
+  if (state.text.trim().length === 0) {
+    return state.mimeMalformed ? 'malformed' : 'absent';
+  }
+  if (state.htmlInputTruncated || state.text.length > SECURITY_BODY_LIMIT) {
+    return 'truncated';
+  }
+  return 'available';
 }
 
 /** Maximum number of attachment names forwarded to the AI. */
