@@ -6,9 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsx scripts/build-integrated.ts",
-    "build:integrated": "tsx scripts/build-integrated.ts",
-    "package:integrated": "tsx scripts/package-integrated.ts",
-    "build+package:integrated": "pnpm build:integrated && pnpm package:integrated",
+    "package": "pnpm build && tsx scripts/package-integrated.ts",
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",

@@ -39,13 +39,13 @@ pnpm install
 ### 2. Build
 
 ```bash
-pnpm build:integrated
+pnpm build
 ```
 
 The `dist/` directory will contain the files ready for Thunderbird. To produce an installable `.xpi` instead of loading a temporary add-on:
 
 ```bash
-pnpm package:integrated
+pnpm package
 ```
 
 This creates `dist/packages/mailsift-integrated.xpi`.
