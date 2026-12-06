@@ -3,6 +3,7 @@ import {
   foldAccents,
   foldConfusables,
   foldDigitLookalikes,
+  foldRnToM,
   hasConfusableCharacter,
   isMixedLatinAndCyrillicOrGreek,
 } from '../../../src/domain/brand/index';
@@ -50,5 +51,19 @@ describe('isMixedLatinAndCyrillicOrGreek', () => {
 
   it('does not flag a single-script Latin label', () => {
     expect(isMixedLatinAndCyrillicOrGreek('bank')).toBe(false);
+  });
+});
+
+describe('foldRnToM', () => {
+  it('maps "rn" to "m"', () => {
+    expect(foldRnToM('arnazon')).toBe('amazon');
+  });
+
+  it('leaves a label without "rn" unchanged', () => {
+    expect(foldRnToM('amazon')).toBe('amazon');
+  });
+
+  it('does not fold "vv" to "w"', () => {
+    expect(foldRnToM('vvebmail')).toBe('vvebmail');
   });
 });
