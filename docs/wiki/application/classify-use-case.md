@@ -15,8 +15,8 @@ Coordinates the end-to-end classification pipeline: read email → detect inject
 ```
 execute()
   ├─ 1. emailReader.getSelectedEmail()
-  ├─ 2. detectPromptInjection(subject, body)
-  │     └─ if detected → block + saveHistory + notify → return
+  ├─ 2. detectPromptInjection(subject, body, attachmentNames) + injectionGate(score)
+  │     └─ if gate = block → block + saveHistory + notify → return
   ├─ 3. classifyWithOllama(email)
   │     ├─ buildClassificationPrompt(...)
   │     ├─ ollamaClient.chat(prompt)  (via requestContractResponse)
@@ -46,6 +46,19 @@ private readonly model: string = 'gemma4:e4b';
 ```
 
 Currently hardcoded. Must be kept in sync with the `DEFAULT_MODEL` constant in [OllamaClient](../infrastructure/ollama-client.md).
+
+## Prompt-injection gate
+
+The block decision comes only from `injectionGate(confidence)` (`src/domain/injection-gate.ts`), the same single source of band policy used by the security analysis. The `detected` flag is not consulted.
+
+| Score | Gate | Classification |
+|-------|------|----------------|
+| 0 | `normal` | proceeds, no warning |
+| 1 to 29 | `warn` | proceeds, caution shown in the success notification |
+| 30 or more | `block` | no AI call, no tags, failed history entry (metadata only), error notification |
+| malformed (`NaN`, negative, infinite, missing) | `block` | fail closed, same as above |
+
+In the 1 to 29 band the warning is visible only for `manual` triggers, in the success notification (`⚠️ Email classified (with caveats)`). For `auto` triggers the notification is silent and the warning is not stored in history, so the user sees nothing. Block errors are also silent for `auto` but are recorded in history.
 
 ## Key methods
 
