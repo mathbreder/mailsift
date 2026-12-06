@@ -13,6 +13,8 @@
  * threshold, the email is flagged as suspicious of injection.
  */
 
+import { INJECTION_HIGH_SCORE, INJECTION_MEDIUM_SCORE } from './injection-gate.js';
+
 export interface InjectionSuspicion {
   /** Whether an injection attempt was detected */
   readonly detected: boolean;
@@ -183,8 +185,8 @@ const INJECTION_PATTERNS: InjectionPattern[] = [
  * Score >= THRESHOLD_MEDIUM → severity medium
  * Score > 0 → severity low
  */
-const THRESHOLD_MEDIUM = 30;
-const THRESHOLD_HIGH = 60;
+const THRESHOLD_MEDIUM = INJECTION_MEDIUM_SCORE;
+const THRESHOLD_HIGH = INJECTION_HIGH_SCORE;
 
 /**
  * Checks if the subject + body of an email contains

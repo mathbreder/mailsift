@@ -36,6 +36,11 @@ export interface AiSettings {
    * the user, versus e.g. a mailing list or a forward.
    */
   myEmails: string[];
+  /**
+   * Whether the security analysis may consult the AI complement. Absent or
+   * `true` means on; `false` runs the deterministic verdict only (MS-17).
+   */
+  securityAiEnabled?: boolean;
 }
 
 /** Storage key used for the settings object. */
@@ -49,6 +54,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
   apiKey: undefined,
   timeout: 300,
   myEmails: [],
+  securityAiEnabled: true,
 };
 
 /**
