@@ -4,13 +4,15 @@
  * no DNS, and no redirect resolution, and it returns no verdict.
  */
 
-import type { NormalizedHostname } from '../domain/normalize-domain.js';
+import { normalizeHostname, type NormalizedHostname } from '../domain/normalize-domain.js';
 import type { PublicSuffixLookup } from '../domain/public-suffix.js';
 import {
   MAX_EMBEDDED_DEPTH,
   MAX_EMBEDDED_TARGETS,
+  MAX_HOST_LABELS,
   MAX_LINKS,
   MAX_QUERY_PARAMETERS,
+  MAX_SUBDOMAIN_LABELS,
 } from './limits.js';
 import { hasMixedScriptLabel, isLookalike, unicodeRegistrableDomain } from './lookalike.js';
 import {
@@ -20,6 +22,7 @@ import {
   TRACKING_REGISTRABLE_DOMAINS,
   type RewriteRule,
 } from './reference-lists.js';
+import { FOREIGN_SENDER_DOMAIN_WEIGHT_BONUS, URL_RISK_SIGNAL_SPECS } from './signal-weights.js';
 import type {
   LinkAssessment,
   LinkCandidate,
@@ -31,6 +34,15 @@ import type {
 } from './types.js';
 import { visibleHostFromText } from './visible-text.js';
 import { parseWebUrl, type ParsedWebUrl } from './web-url.js';
+
+export interface UrlRiskOptions {
+  /**
+   * Sender domain of the analyzed message. When it is valid, observed signals
+   * about a host outside its registrable domain get a higher weight. Without
+   * it, weights are the base weights.
+   */
+  readonly senderDomain?: string | null;
+}
 
 const CLAIM_BY_CODE: Readonly<Record<UrlRiskSignalCode, UrlRiskClaim>> = {
   VISIBLE_DESTINATION_MISMATCH: 'observed',
@@ -46,6 +58,8 @@ const CLAIM_BY_CODE: Readonly<Record<UrlRiskSignalCode, UrlRiskClaim>> = {
   MIXED_SCRIPT_HOST: 'observed',
   PUNYCODE_HOST: 'observed',
   USERINFO_IN_URL: 'observed',
+  UNUSUAL_PORT: 'observed',
+  DEEP_SUBDOMAIN_HOST: 'observed',
 };
 
 interface SignalDetails {
@@ -60,7 +74,15 @@ function push(
   scope: UrlRiskScope,
   details: SignalDetails = {},
 ): void {
-  signals.push({ code, claim: CLAIM_BY_CODE[code], scope, ...details });
+  const spec = URL_RISK_SIGNAL_SPECS[code];
+  signals.push({
+    code,
+    claim: CLAIM_BY_CODE[code],
+    scope,
+    severity: spec.severity,
+    weight: spec.weight,
+    ...details,
+  });
 }
 
 function siteKey(host: NormalizedHostname): string {
@@ -69,6 +91,20 @@ function siteKey(host: NormalizedHostname): string {
 
 function isTracking(host: NormalizedHostname): boolean {
   return TRACKING_REGISTRABLE_DOMAINS.has(siteKey(host));
+}
+
+function isDeepHost(host: NormalizedHostname): boolean {
+  if (host.isIp) {
+    return false;
+  }
+  const labels = host.ascii.split('.').length;
+  if (labels > MAX_HOST_LABELS) {
+    return true;
+  }
+  if (host.registrableDomain === null) {
+    return false;
+  }
+  return labels - host.registrableDomain.split('.').length > MAX_SUBDOMAIN_LABELS;
 }
 
 function hostSignals(signals: UrlRiskSignal[], host: NormalizedHostname, scope: UrlRiskScope): void {
@@ -83,6 +119,16 @@ function hostSignals(signals: UrlRiskSignal[], host: NormalizedHostname, scope: 
   }
   if (hasMixedScriptLabel(host.unicode)) {
     push(signals, 'MIXED_SCRIPT_HOST', scope, { host: host.ascii });
+  }
+  if (isDeepHost(host)) {
+    push(signals, 'DEEP_SUBDOMAIN_HOST', scope, { host: host.ascii });
+  }
+}
+
+/** Any explicit port is non-default: WHATWG already drops the default port of each scheme. */
+function portSignal(signals: UrlRiskSignal[], url: URL, host: NormalizedHostname, scope: UrlRiskScope): void {
+  if (url.port !== '') {
+    push(signals, 'UNUSUAL_PORT', scope, { host: host.ascii });
   }
 }
 
@@ -143,13 +189,18 @@ function parseEmbeddedValue(value: string | null, lookup: PublicSuffixLookup): P
   return nested.ok ? nested.value : null;
 }
 
+/**
+ * Collects destinations embedded in `url`'s redirect parameters. `depth` is the
+ * number of embedding levels already traversed: targets are collected only while
+ * `depth < MAX_EMBEDDED_DEPTH`, so at most MAX_EMBEDDED_DEPTH levels are returned.
+ */
 function collectEmbeddedTargets(
   url: URL,
   depth: number,
   lookup: PublicSuffixLookup,
   targets: ParsedWebUrl[],
 ): void {
-  if (depth > MAX_EMBEDDED_DEPTH) {
+  if (depth >= MAX_EMBEDDED_DEPTH) {
     return;
   }
 
@@ -182,6 +233,7 @@ function addEmbeddedTargets(
   for (const target of targets) {
     push(signals, 'EMBEDDED_REDIRECT_TARGET', 'embedded', { host: target.host.ascii });
     hostSignals(signals, target.host, 'embedded');
+    portSignal(signals, target.url, target.host, 'embedded');
 
     const differs = siteKey(target.host) !== siteKey(destination);
     if (!destinationIsRewrite && !isTracking(destination) && differs) {
@@ -227,6 +279,7 @@ function analyzeLink(candidate: unknown, index: number, lookup: PublicSuffixLook
   const signals: UrlRiskSignal[] = [];
 
   hostSignals(signals, host, 'destination');
+  portSignal(signals, url, host, 'destination');
   if (url.username !== '' || url.password !== '') {
     push(signals, 'USERINFO_IN_URL', 'destination', { host: host.ascii });
   }
@@ -272,14 +325,51 @@ function analyzeLink(candidate: unknown, index: number, lookup: PublicSuffixLook
   };
 }
 
+function senderSiteOf(senderDomain: string | null | undefined, lookup: PublicSuffixLookup): string | null {
+  if (typeof senderDomain !== 'string') {
+    return null;
+  }
+  const host = normalizeHostname(senderDomain, lookup);
+  return host.error === undefined && host.ascii !== '' ? siteKey(host) : null;
+}
+
+function weightAgainstSender(
+  signals: readonly UrlRiskSignal[],
+  senderSite: string | null,
+  lookup: PublicSuffixLookup,
+): UrlRiskSignal[] {
+  if (senderSite === null) {
+    return [...signals];
+  }
+
+  return signals.map((signal) => {
+    if (signal.claim !== 'observed' || signal.host === undefined) {
+      return signal;
+    }
+    const site = siteKey(normalizeHostname(signal.host, lookup));
+    if (site === senderSite) {
+      return signal;
+    }
+    return { ...signal, weight: signal.weight + FOREIGN_SENDER_DOMAIN_WEIGHT_BONUS };
+  });
+}
+
 /**
  * Analyzes up to MAX_LINKS link candidates. Each result lists its signals
  * explicitly and carries `redirectResolution: 'not_attempted'`. Non-array input
  * yields an empty batch. Items beyond MAX_LINKS are counted in `omitted`.
  */
-export function assessUrlRisk(links: readonly LinkCandidate[], lookup: PublicSuffixLookup): UrlRiskBatch {
+export function assessUrlRisk(
+  links: readonly LinkCandidate[],
+  lookup: PublicSuffixLookup,
+  options: UrlRiskOptions = {},
+): UrlRiskBatch {
   const list: readonly unknown[] = Array.isArray(links) ? links : [];
-  const analyzed = list.slice(0, MAX_LINKS).map((candidate, index) => analyzeLink(candidate, index, lookup));
+  const senderSite = senderSiteOf(options.senderDomain, lookup);
+  const analyzed = list.slice(0, MAX_LINKS).map((candidate, index) => {
+    const assessment = analyzeLink(candidate, index, lookup);
+    return { ...assessment, signals: weightAgainstSender(assessment.signals, senderSite, lookup) };
+  });
   const omitted = Math.max(0, list.length - MAX_LINKS);
 
   return { links: analyzed, truncated: omitted > 0, omitted };
