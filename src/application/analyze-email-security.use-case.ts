@@ -1,4 +1,4 @@
-import { PromptInjectionDetectedError } from '../shared/errors.js';
+import { AiParseError, AiSchemaError, AiTransportError, PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
 import {
   constrainClassification,
@@ -6,7 +6,16 @@ import {
   lastExtension,
   type ClassificationAdjustmentReason,
 } from '../domain/security-signal-detector.js';
-import { runPassiveAnalysis } from './passive-analysis-pipeline.js';
+import {
+  aiStatusNote,
+  deterministicClassificationOf,
+  deterministicReasons,
+  deterministicSummary,
+  INJECTION_WARNING_NOTE,
+  mergeAiProposal,
+  type DeterministicEvidence,
+} from '../domain/deterministic-verdict.js';
+import { runPassiveAnalysis, type InjectionDetector } from './passive-analysis-pipeline.js';
 import { authVerificationSettingsRepo } from '../infrastructure/settings/auth-verification-settings.js';
 import { domainOf, extractDisplayName } from '../domain/email-address.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
@@ -14,6 +23,8 @@ import {
   SecurityVerdict,
   SecurityClassification,
   DetectedSignal,
+  AiComplementStatus,
+  AiUnavailableReason,
 } from '../domain/security-verdict.js';
 import { SECURITY_CONTRACT_V1, type SecurityVerdictContent } from '../domain/ai-contracts/index.js';
 import { requestContractResponse } from './ai-contract-request.js';
@@ -21,8 +32,9 @@ import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbir
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
 import { ThunderbirdMessageActionService } from '../infrastructure/thunderbird/thunderbird-message-action-service.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
-import { settingsRepo } from '../infrastructure/settings/settings.js';
+import { settingsRepo, type AiSettings } from '../infrastructure/settings/settings.js';
 import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
+import type { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
 import { buildSecurityVerdictPrompt } from '../infrastructure/prompts/security-verdict.prompt.js';
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
 import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
@@ -30,10 +42,40 @@ import { decideAutomaticActions } from '../domain/automatic-actions.js';
 import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
 import type { SenderObservation } from '../domain/sender-profile.js';
 import { reconcileSuggestedAction } from '../domain/suggested-action.js';
-import { analysisConfidenceOf, type AnalysisCoverage } from '../domain/analysis-coverage.js';
+import { analysisConfidenceOf } from '../domain/analysis-coverage.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
 const log = logger.scoped('security');
+
+/**
+ * Replaceable collaborators. Production uses the defaults; tests inject a
+ * fixed injection score, a fake AI client and a recording tag service.
+ */
+export interface AnalyzeEmailSecurityDeps {
+  detectInjection?: InjectionDetector;
+  createAiClient?: (settings: AiSettings) => OllamaClient;
+  tagService?: Pick<ThunderbirdTagService, 'applySecurityVerdictTags'>;
+}
+
+/** Input the AI complement needs. Email text is passed only to the prompt builder. */
+interface AiPromptInput {
+  subject: string;
+  senderDomain: string;
+  body: string;
+}
+
+/** Result of the optional AI step: its status, and the validated content only when applied. */
+interface AiOutcome {
+  status: AiComplementStatus;
+  content?: SecurityVerdictContent;
+}
+
+/** Maps a failed AI request to the reason recorded on the verdict. Fixed codes only. */
+export function unavailableReasonOf(error: unknown): AiUnavailableReason {
+  if (error instanceof AiParseError || error instanceof AiSchemaError) return 'ai_contract_error';
+  if (error instanceof AiTransportError && error.code === 'TIMEOUT') return 'ai_timeout';
+  return 'ai_unavailable';
+}
 
 /** Auto-trigger notifications only fire at this risk score or above. */
 const NOTIFICATION_RISK_THRESHOLD = 61;
@@ -85,15 +127,21 @@ export function buildSenderObservation(
 /**
  * Use case: run the dedicated security analysis on an email.
  *
- * Main flow:
+ * Main flow (MS-17: the deterministic verdict does not depend on the AI):
  * 1. Read the selected email (own read — independent of whatever
  *    organizational classification may have already run on it)
- * 2. Detect prompt injection attempts (same protection as the
- *    organizational classifier — cheap regex, safe to duplicate)
- * 3. Run the deterministic signal detector, informed by the sender's
- *    local behavioral profile when one exists (no AI)
- * 4. Build the security prompt and call Ollama for summary/reasons
- * 5. Validate the JSON response
+ * 2. Prompt-injection gate (`injectionGate`, bands from `CLAUDE.md`): a score
+ *    of 30 or more, or a malformed score, blocks everything. No signals, no
+ *    AI, no tags, no verdict, and only a failed history entry is stored. A
+ *    score of 1 to 29 proceeds and adds a fixed warning to the reasons.
+ * 3. Run the deterministic signal detection, informed by the sender's local
+ *    behavioral profile. No AI.
+ * 4. Compute the deterministic classification from signals, score and
+ *    coverage.
+ * 5. Optional AI complement: skipped when disabled in settings; otherwise
+ *    one contract-validated request. A failure of any kind (transport,
+ *    timeout, contract) only records the reason. The AI can raise the
+ *    classification, never lower it.
  * 6. Apply security-dimension tags
  * 6a. Update the sender's local behavioral profile with this observation
  * 7. Show notification with the verdict
@@ -101,20 +149,23 @@ export function buildSenderObservation(
  *
  * Never throws — every failure path logs and shows a friendly error
  * (silenced for `trigger: 'auto'`), matching
- * `ClassifySelectedEmailUseCase`'s conventions. Unlike that use case,
- * this one returns nothing consumable for retry — see Task 10's plan
- * notes for why: it runs only as a best-effort step after a
- * successful organizational classification, never retried on its own.
+ * `ClassifySelectedEmailUseCase`'s conventions. It runs only as a
+ * best-effort step after a successful organizational classification, never
+ * retried on its own.
  */
 export class AnalyzeEmailSecurityUseCase {
   private readonly emailReader: ThunderbirdEmailReader;
-  private readonly tagService: ThunderbirdTagService;
+  private readonly tagService: Pick<ThunderbirdTagService, 'applySecurityVerdictTags'>;
+  private readonly detectInjection: InjectionDetector | undefined;
+  private readonly createAiClient: (settings: AiSettings) => OllamaClient;
   private readonly messageActionService: ThunderbirdMessageActionService;
   private readonly notificationService: ThunderbirdNotificationService;
 
-  constructor() {
+  constructor(deps: AnalyzeEmailSecurityDeps = {}) {
     this.emailReader = new ThunderbirdEmailReader();
-    this.tagService = new ThunderbirdTagService();
+    this.tagService = deps.tagService ?? new ThunderbirdTagService();
+    this.detectInjection = deps.detectInjection;
+    this.createAiClient = deps.createAiClient ?? createOllamaClient;
     this.messageActionService = new ThunderbirdMessageActionService();
     this.notificationService = new ThunderbirdNotificationService();
   }
@@ -136,7 +187,6 @@ export class AnalyzeEmailSecurityUseCase {
     try {
       const settings = await settingsRepo.get();
       const automaticActionsSettings = await automaticActionsSettingsRepo.get();
-      const ollamaClient = createOllamaClient(settings);
       const model = resolveModel(settings);
 
       const emailResult = await this.emailReader.getSelectedEmail(messageId);
@@ -173,6 +223,7 @@ export class AnalyzeEmailSecurityUseCase {
           },
         },
         senderProfile,
+        detectInjection: this.detectInjection,
       });
 
       if (passive.status === 'injection-detected') {
@@ -181,7 +232,7 @@ export class AnalyzeEmailSecurityUseCase {
           `Prompt injection detected during security analysis of email #${email.id}.`
         );
         const injectionError = new PromptInjectionDetectedError(
-          [...injectionCheck.patterns],
+          [...(injectionCheck.patterns ?? [])],
           injectionCheck.severity
         );
         await securityVerdictHistoryRepo.add({
@@ -196,34 +247,27 @@ export class AnalyzeEmailSecurityUseCase {
         return;
       }
 
-      const { signals, riskScore, coverage } = passive;
+      const { signals, riskScore, coverage, injectionWarning } = passive;
+      const evidence: DeterministicEvidence = { riskScore, signals, coverage };
 
-      const prompt = buildSecurityVerdictPrompt({
-        subject: email.subject,
-        senderDomain,
-        body: securityBody,
-        riskScore,
-        signals,
-      });
-
-      const verdictResult = await requestContractResponse(SECURITY_CONTRACT_V1, () =>
-        ollamaClient.chat({ model, prompt })
-      );
-
-      if (!verdictResult.success) {
-        await securityVerdictHistoryRepo.add({
-          model,
-          emailSubject: email.subject,
-          emailFrom: email.sender,
-          messageId: email.id,
-          success: false,
-          error: verdictResult.error.message,
-        });
-        await this.notificationService.showError(verdictResult.error, { silent: silentErrors });
-        return;
+      if (injectionWarning) {
+        log.warn(
+          `Low-severity prompt injection patterns in email #${email.id}; analysis continues with a warning.`
+        );
       }
 
-      const verdict = this.buildVerdict(verdictResult.value, riskScore, signals, coverage);
+      const deterministicClassification = deterministicClassificationOf(evidence);
+
+      const aiOutcome = await this.consultAi(
+        settings,
+        { subject: email.subject, senderDomain, body: securityBody },
+        evidence
+      );
+
+      const baseVerdict = this.buildVerdict(evidence, deterministicClassification, aiOutcome);
+      const verdict: SecurityVerdict = injectionWarning
+        ? { ...baseVerdict, reasons: [...baseVerdict.reasons, INJECTION_WARNING_NOTE] }
+        : baseVerdict;
 
       const tagResult = await this.tagService.applySecurityVerdictTags(email.id, verdict);
 
@@ -236,6 +280,8 @@ export class AnalyzeEmailSecurityUseCase {
           success: false,
           error: tagResult.error.message,
           classification: verdict.classification,
+          deterministicClassification: verdict.deterministicClassification,
+          aiStatus: verdict.aiStatus,
           riskScore: verdict.riskScore,
           confidence: verdict.confidence,
           summary: verdict.summary,
@@ -265,6 +311,8 @@ export class AnalyzeEmailSecurityUseCase {
         messageId: email.id,
         success: true,
         classification: verdict.classification,
+        deterministicClassification: verdict.deterministicClassification,
+        aiStatus: verdict.aiStatus,
         riskScore: verdict.riskScore,
         confidence: verdict.confidence,
         analysisConfidence: verdict.analysisConfidence,
@@ -299,6 +347,48 @@ export class AnalyzeEmailSecurityUseCase {
   }
 
   /**
+   * Optional AI complement. Never throws and never returns a partial result:
+   * any failure becomes an `unavailable` status, and the caller keeps the
+   * deterministic verdict. Nothing from the failed call is stored.
+   */
+  private async consultAi(
+    settings: AiSettings,
+    input: AiPromptInput,
+    evidence: DeterministicEvidence
+  ): Promise<AiOutcome> {
+    if (settings.securityAiEnabled === false) {
+      return { status: { state: 'skipped', reason: 'disabled' } };
+    }
+
+    try {
+      const client = this.createAiClient(settings);
+      const model = resolveModel(settings);
+      const prompt = buildSecurityVerdictPrompt({
+        subject: input.subject,
+        senderDomain: input.senderDomain,
+        body: input.body,
+        riskScore: evidence.riskScore,
+        signals: evidence.signals,
+      });
+
+      const result = await requestContractResponse(SECURITY_CONTRACT_V1, () =>
+        client.chat({ model, prompt })
+      );
+      if (result.success) {
+        return { status: { state: 'applied' }, content: result.value };
+      }
+
+      const reason = unavailableReasonOf(result.error);
+      log.warn(`AI complement unavailable (${reason}); using the deterministic verdict.`);
+      return { status: { state: 'unavailable', reason } };
+    } catch (error) {
+      const reason = unavailableReasonOf(error);
+      log.warn(`AI complement unavailable (${reason}); using the deterministic verdict.`);
+      return { status: { state: 'unavailable', reason } };
+    }
+  }
+
+  /**
    * Applies `reconcileSuggestedAction` to the organizational history entry of
    * this message. The organizational classification runs first and is saved
    * before any security verdict exists, so the reconciliation happens here,
@@ -326,30 +416,57 @@ export class AnalyzeEmailSecurityUseCase {
   }
 
   /**
-   * Combines the validated model content with the deterministic `riskScore`
-   * and `detectedSignals`, which the AI never provides. The classification is
-   * then constrained by the deterministic score.
+   * Builds the verdict. Without AI content, the verdict is the deterministic
+   * one, with the AI status recorded. With AI content, the proposal is merged
+   * by `mergeAiProposal`, which can only raise the deterministic result.
    */
   private buildVerdict(
-    content: SecurityVerdictContent,
-    riskScore: number,
-    signals: readonly DetectedSignal[],
-    coverage: AnalysisCoverage
+    evidence: DeterministicEvidence,
+    deterministicClassification: SecurityClassification,
+    outcome: AiOutcome
   ): SecurityVerdict {
-    const constrained = constrainClassification(content.classification, riskScore, signals, coverage);
-    const finalReasons =
-      constrained.adjusted && constrained.reason
-        ? [...content.reasons, adjustmentMessage(constrained.reason, riskScore)]
-        : content.reasons;
+    const { riskScore, signals, coverage } = evidence;
+    const analysisConfidence = analysisConfidenceOf(coverage);
+    const content = outcome.content;
+
+    if (!content) {
+      const note = aiStatusNote(outcome.status);
+      const reasons = deterministicReasons(evidence);
+      if (note) reasons.push(note);
+      return {
+        classification: deterministicClassification,
+        deterministicClassification,
+        aiStatus: outcome.status,
+        riskScore,
+        confidence: analysisConfidence,
+        analysisConfidence,
+        coverage,
+        summary: deterministicSummary(deterministicClassification),
+        reasons,
+        detectedSignals: signals,
+      };
+    }
+
+    const classification = mergeAiProposal(deterministicClassification, content.classification, evidence);
+    const proposal = constrainClassification(content.classification, riskScore, signals, coverage);
+    const reasons = [...content.reasons];
+    if (proposal.adjusted && proposal.reason && classification === proposal.classification) {
+      reasons.push(adjustmentMessage(proposal.reason, riskScore));
+    }
+    if (classification !== proposal.classification) {
+      reasons.push('Classificação mantida pelos sinais determinísticos.');
+    }
 
     return {
-      classification: constrained.classification as SecurityClassification,
+      classification,
+      deterministicClassification,
+      aiStatus: outcome.status,
       riskScore,
       confidence: content.confidence,
-      analysisConfidence: analysisConfidenceOf(coverage),
+      analysisConfidence,
       coverage,
       summary: content.summary,
-      reasons: finalReasons,
+      reasons,
       detectedSignals: signals,
     };
   }

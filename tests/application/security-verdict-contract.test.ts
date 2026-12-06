@@ -215,7 +215,7 @@ describe('security verdict flow: security-v1 contract', () => {
     expect(messages.update).toHaveBeenCalledTimes(1);
   });
 
-  it('applies no security tags and keeps the canary out of outputs when both attempts are invalid', async () => {
+  it('keeps the deterministic verdict and records the contract failure when both attempts are invalid (MS-17)', async () => {
     const invalid = JSON.stringify({ ...VALID_VERDICT, summary: SUMMARY_CANARY, confidence: 'certain' });
     const fetchMock = scriptedOllama([() => chatEnvelope(invalid), () => chatEnvelope(invalid)]);
     const { messages, mailbox } = installSimulatedThunderbird(fetchMock);
@@ -223,11 +223,13 @@ describe('security verdict flow: security-v1 contract', () => {
     await runSecurityAnalysis();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(messages.update).not.toHaveBeenCalled();
+    expect(messages.update).toHaveBeenCalledTimes(1);
     const history = await securityHistory();
     expect(history).toHaveLength(1);
-    expect(history[0].success).toBe(false);
-    expect(String(history[0].error)).toContain('field "confidence"');
+    expect(history[0].success).toBe(true);
+    expect(history[0].classification).toBe('needs_manual_review');
+    expect(history[0].aiStatus).toEqual({ state: 'unavailable', reason: 'ai_contract_error' });
+    expect(String(history[0].summary)).not.toContain(SUMMARY_CANARY);
 
     const storageDump = JSON.stringify(await base.storage.local.get(null));
     const logs = consoleLines.join('\n');
@@ -248,11 +250,139 @@ describe('security verdict flow: security-v1 contract', () => {
     await runSecurityAnalysis();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(messages.update).not.toHaveBeenCalled();
+    expect(messages.update).toHaveBeenCalledTimes(1);
     const storageDump = JSON.stringify(await base.storage.local.get(null));
     expect(storageDump).not.toContain(ERROR_BODY_CANARY);
     expect(consoleLines.join('\n')).not.toContain(ERROR_BODY_CANARY);
     expect(JSON.stringify(mailbox.notifications)).not.toContain(ERROR_BODY_CANARY);
+  });
+});
+
+describe('security verdict flow: AI independence (MS-17)', () => {
+  const CLEAN_CLASSIFICATION = 'needs_manual_review';
+
+  async function latestSecurityEntry(): Promise<Record<string, unknown>> {
+    const history = await securityHistory();
+    expect(history).toHaveLength(1);
+    return history[0];
+  }
+
+  it('produces the complete deterministic verdict when the AI is unreachable', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('synthetic connection refused');
+    });
+    const { messages } = installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(messages.update).toHaveBeenCalledTimes(1);
+    const entry = await latestSecurityEntry();
+    expect(entry.success).toBe(true);
+    expect(entry.classification).toBe(CLEAN_CLASSIFICATION);
+    expect(entry.deterministicClassification).toBe(CLEAN_CLASSIFICATION);
+    expect(entry.aiStatus).toEqual({ state: 'unavailable', reason: 'ai_unavailable' });
+    expect(entry.reasons).toContain('IA indisponível: veredito apenas determinístico.');
+    expect(entry.summary).toBe(
+      'A análise não foi conclusiva; revise a mensagem manualmente.'
+    );
+  });
+
+  it('produces the same deterministic verdict on a contract error as on an unreachable AI', async () => {
+    const invalid = JSON.stringify({ ...VALID_VERDICT, classification: 'definitely_safe' });
+    installSimulatedThunderbird(scriptedOllama([() => chatEnvelope(invalid), () => chatEnvelope('not json')]));
+    await runSecurityAnalysis();
+    const onContractError = await latestSecurityEntry();
+
+    await base.storage.local.remove([HISTORY_KEY, 'sender_profiles']);
+    installSimulatedThunderbird(
+      vi.fn(async () => {
+        throw new TypeError('synthetic connection refused');
+      })
+    );
+    await runSecurityAnalysis();
+    const onUnavailable = await latestSecurityEntry();
+
+    expect(onContractError.aiStatus).toEqual({ state: 'unavailable', reason: 'ai_contract_error' });
+    expect(onUnavailable.aiStatus).toEqual({ state: 'unavailable', reason: 'ai_unavailable' });
+    expect(onContractError.classification).toBe(onUnavailable.classification);
+    expect(onContractError.riskScore).toBe(onUnavailable.riskScore);
+    expect(onContractError.summary).toBe(onUnavailable.summary);
+    expect((onContractError.reasons as string[]).slice(0, -1)).toEqual(
+      (onUnavailable.reasons as string[]).slice(0, -1)
+    );
+  });
+
+  it('never calls the transport when the AI is disabled in settings', async () => {
+    await base.storage.local.set({ ai_settings: { ...SYNTHETIC_SETTINGS, securityAiEnabled: false } });
+    const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
+    const { messages } = installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(messages.update).toHaveBeenCalledTimes(1);
+    const entry = await latestSecurityEntry();
+    expect(entry.success).toBe(true);
+    expect(entry.aiStatus).toEqual({ state: 'skipped', reason: 'disabled' });
+    expect(entry.classification).toBe(CLEAN_CLASSIFICATION);
+  });
+
+  it('keeps a critical deterministic signal when the AI proposes a safe verdict', async () => {
+    await base.storage.local.set({
+      sender_profiles: {
+        'example.com': {
+          domain: 'example.com',
+          displayNames: [],
+          firstSeenAt: '2026-01-01T00:00:00.000Z',
+          lastSeenAt: '2026-01-01T00:00:00.000Z',
+          messageCount: 1,
+          usualLinkDomains: [],
+          usualAttachmentTypes: [],
+          averageRiskScore: 0,
+          userMarkedTrusted: false,
+          userMarkedBlocked: true,
+          messageIds: [],
+        },
+      },
+    });
+    const fetchMock = scriptedOllama([
+      () => chatEnvelope(JSON.stringify({ ...VALID_VERDICT, classification: 'probably_safe', confidence: 'high' })),
+    ]);
+    installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    const entry = await latestSecurityEntry();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(entry.deterministicClassification).toBe('possible_phishing');
+    expect(entry.classification).toBe('possible_phishing');
+    expect(entry.aiStatus).toEqual({ state: 'applied' });
+  });
+
+  it('keeps the deterministic verdict and records the reason when the AI returns a non-JSON body', async () => {
+    const fetchMock = scriptedOllama([() => chatEnvelope('Sure! Here is my answer.'), () => chatEnvelope('still text')]);
+    const { messages } = installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect(messages.update).toHaveBeenCalledTimes(1);
+    const entry = await latestSecurityEntry();
+    expect(entry.success).toBe(true);
+    expect(entry.aiStatus).toEqual({ state: 'unavailable', reason: 'ai_contract_error' });
+  });
+
+  it('stores no prompt, body or raw AI text in the verdict history', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError(`synthetic failure with ${SUMMARY_CANARY}`);
+    });
+    installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    const serialized = JSON.stringify(await securityHistory());
+    expect(serialized).not.toContain(SUMMARY_CANARY);
+    expect(serialized).not.toContain(BODY_MARKER);
   });
 });
 
