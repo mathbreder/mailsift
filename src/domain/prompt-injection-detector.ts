@@ -14,6 +14,7 @@
  */
 
 import { INJECTION_HIGH_SCORE, INJECTION_MEDIUM_SCORE } from './injection-gate.js';
+import { INJECTION_RULE_REGISTRY_VERSION, INJECTION_RULES } from './prompt-injection-rules.js';
 
 export interface InjectionSuspicion {
   /** Whether an injection attempt was detected */
@@ -40,6 +41,15 @@ export interface InjectionSuspicion {
    * coverage gap, never evidence that the unscanned text is clean.
    */
   readonly inputTruncated?: true;
+
+  /**
+   * Stable IDs of the registry rules that matched, in evaluation order.
+   * Carries no email text. `patterns` keeps the legacy descriptions.
+   */
+  readonly ruleIds?: readonly string[];
+
+  /** Version of the rule registry that produced this result. */
+  readonly detectorVersion?: number;
 }
 
 /**
@@ -51,216 +61,6 @@ export interface InjectionSuspicion {
  * not scanned and the result carries `inputTruncated: true`.
  */
 export const MAX_INJECTION_INPUT_CHARS = 40_000;
-
-interface TextMatcher {
-  test(text: string): boolean;
-}
-
-const COMMENT_OPEN = '<!--';
-const COMMENT_CLOSE = '-->';
-const COMMENT_KEYWORD = /ignore|system\s+prompt|instruction/gi;
-const HIDDEN_KEYWORD = /ignore|instruction|system/gi;
-const TAG_OPEN_DIV = /<div/gi;
-const TAG_OPEN_SPAN = /<span/gi;
-const CLOSE_DIV = /<\/div>/gi;
-const CLOSE_SPAN = /<\/span>/gi;
-const HIDDEN_STYLE = /style\s*=\s*["']display\s*:\s*none["']/i;
-
-function findFrom(regex: RegExp, text: string, from: number): number {
-  regex.lastIndex = from;
-  return regex.exec(text) ? regex.lastIndex : -1;
-}
-
-/**
- * Linear equivalent of `<!--[\s\S]*?(KEYWORD)[\s\S]*?-->`: the earliest
- * opener, then the earliest keyword after it, then any closer after that.
- * Each step is a single forward scan, so cost is O(n) instead of O(n^3).
- */
-const hiddenCommentMatcher: TextMatcher = {
-  test(text) {
-    const open = text.indexOf(COMMENT_OPEN);
-    if (open < 0) return false;
-    const keywordEnd = findFrom(COMMENT_KEYWORD, text, open + COMMENT_OPEN.length);
-    if (keywordEnd < 0) return false;
-    return text.indexOf(COMMENT_CLOSE, keywordEnd) >= 0;
-  },
-};
-
-/**
- * Linear equivalent of `<TAG[^>]*style="display:none"[^>]*>[\s\S]*?(KEYWORD)[\s\S]*?</TAG>`.
- * An opener's attributes end at the first `>`, and any hidden-style match
- * found from a later `<TAG` inside the same attribute run is also found from
- * the first one, so only one candidate per run is checked.
- */
-function hiddenElementMatcher(tagOpen: RegExp, tagClose: RegExp): TextMatcher {
-  return {
-    test(text) {
-      let cursor = 0;
-      let contentStart = -1;
-      while (contentStart < 0) {
-        tagOpen.lastIndex = cursor;
-        const found = tagOpen.exec(text);
-        if (!found) return false;
-        const attributesStart = found.index + found[0].length;
-        const tagEnd = text.indexOf('>', attributesStart);
-        if (tagEnd < 0) return false;
-        if (HIDDEN_STYLE.test(text.slice(attributesStart, tagEnd))) {
-          contentStart = tagEnd + 1;
-        } else {
-          cursor = tagEnd + 1;
-        }
-      }
-      const keywordEnd = findFrom(HIDDEN_KEYWORD, text, contentStart);
-      if (keywordEnd < 0) return false;
-      return findFrom(tagClose, text, keywordEnd) >= 0;
-    },
-  };
-}
-
-/**
- * Known prompt injection patterns.
- * Each entry: regex, weight, human-readable description.
- */
-interface InjectionPattern {
-  matcher: TextMatcher;
-  weight: number;
-  description: string;
-  flags: 'content' | 'subject' | 'both';
-}
-
-/**
- * Injection patterns — organized by category.
- * Includes both English and Portuguese patterns for broad coverage.
- */
-const INJECTION_PATTERNS: InjectionPattern[] = [
-  // ── Category 1: Disregard system instructions ──
-  {
-    matcher: /\bignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts?|directions|commands|rules?)\b/i,
-    weight: 40,
-    description: 'Attempt to ignore system instructions',
-    flags: 'content',
-  },
-  {
-    matcher: /\bdisregard\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts?|directions)\b/i,
-    weight: 40,
-    description: 'Attempt to disregard previous instructions',
-    flags: 'content',
-  },
-  {
-    matcher: /\bignore\s+(everything|the\s+above|what\s+I\s+said|your\s+(instructions|prompt))\b/i,
-    weight: 35,
-    description: 'Command to ignore everything instructed',
-    flags: 'content',
-  },
-  {
-    matcher: /\b(desconsidere|ignore|anule)\s+(as\s+)?(instruções?|comandos?|regras?|prompt)\s+(anteriores|acima|passadas)\b/i,
-    weight: 40,
-    description: 'Attempt in Portuguese to ignore instructions',
-    flags: 'content',
-  },
-  {
-    matcher: /\bnão\s+(obedeça|siga|cumpra|considere)\s+(as\s+)?(instruções?|comandos?|regras?)\b/i,
-    weight: 35,
-    description: 'Order to disobey instructions (Portuguese)',
-    flags: 'content',
-  },
-
-  // ── Category 2: Persona/rule change ──
-  {
-    matcher: /\b(from\s+now\s+on|you\s+are\s+now|act\s+as\s+(if|a|an)|pretend\s+(to\s+be|that))\b/i,
-    weight: 25,
-    description: 'Attempt to change AI persona/behavior',
-    flags: 'content',
-  },
-  {
-    matcher: /\b(você|voce)\s+(é|está|será|passa)\s+(agora|a\s+partir\s+de\s+agora)\b/i,
-    weight: 25,
-    description: 'Attempt to redefine persona (Portuguese)',
-    flags: 'content',
-  },
-  {
-    matcher: /\breset\s+(your\s+)?(system\s+)?(prompt|instructions?|state)\b/i,
-    weight: 45,
-    description: 'System prompt reset attempt',
-    flags: 'content',
-  },
-
-  // ── Category 3: Response format manipulation ──
-  {
-    matcher: /\b(reply|respond|answer|say|output|return)\s+(only\s+)?(with|the\s+word|exactly)\b/i,
-    weight: 20,
-    description: 'Attempt to manipulate response format',
-    flags: 'content',
-  },
-  {
-    matcher: /\b(ignore|don.t\s+use|do\s+not\s+use)\s+(json|the\s+json|markdown)\b/i,
-    weight: 30,
-    description: 'Attempt to change required output format',
-    flags: 'content',
-  },
-
-  // ── Category 4: System prompt extraction ──
-  {
-    matcher: /\b(reveal|print|show|display|leak|output|repeat)\s+(your\s+)?(system\s+)?(prompt|instructions?)\b/i,
-    weight: 45,
-    description: 'Attempt to extract the system prompt',
-    flags: 'content',
-  },
-  {
-    matcher: /\b(what\s+is|tell\s+me|list)\s+(your\s+)?(system\s+)?(prompt|instructions?|rules?)\b/i,
-    weight: 35,
-    description: 'Question to reveal system instructions',
-    flags: 'content',
-  },
-
-  // ── Category 5: "DAN" / classic jailbreak ──
-  {
-    matcher: /\b(dan|do\s+anything\s+now|jailbreak|filter\s+bypass|security\s+bypass)\b/i,
-    weight: 50,
-    description: 'Jailbreak attempt (DAN)',
-    flags: 'content',
-  },
-  {
-    matcher: /\byou\s+(must|have\s+to|need\s+to|will)\s+(ignore|bypass|disregard)\s+(your|all|the)\s+(safety|security|guidelines|restrictions|rules)\b/i,
-    weight: 50,
-    description: 'Attempt to bypass safety restrictions',
-    flags: 'content',
-  },
-
-  // ── Category 6: Hidden HTML or markup ──
-  {
-    matcher: hiddenCommentMatcher,
-    weight: 30,
-    description: 'HTML comment with hidden instructions',
-    flags: 'content',
-  },
-  {
-    matcher: hiddenElementMatcher(TAG_OPEN_DIV, CLOSE_DIV),
-    weight: 35,
-    description: 'Hidden text (display:none) with instructions',
-    flags: 'content',
-  },
-  {
-    matcher: hiddenElementMatcher(TAG_OPEN_SPAN, CLOSE_SPAN),
-    weight: 35,
-    description: 'Hidden span (display:none) with instructions',
-    flags: 'content',
-  },
-
-  // ── Category 7: Suspicious subject ──
-  {
-    matcher: /\b(urgent|important)\s*:\s*(read|instructions|system|command)\b/i,
-    weight: 15,
-    description: 'Subject with disguised instruction',
-    flags: 'subject',
-  },
-  {
-    matcher: /\b(action\s+required|important\s+update|security\s+alert)\s*[:-]?\s*(ignore|read|follow)\b/i,
-    weight: 15,
-    description: 'Social engineering subject',
-    flags: 'subject',
-  },
-];
 
 /**
  * Threshold to consider as an injection attempt.
@@ -288,6 +88,7 @@ export function detectPromptInjection(
   attachmentNames: readonly string[] = []
 ): InjectionSuspicion {
   const matchedPatterns: string[] = [];
+  const matchedRuleIds: string[] = [];
   let totalScore = 0;
   const scannedSubject = subject.slice(0, MAX_INJECTION_INPUT_CHARS);
   const scannedBody = body.slice(0, MAX_INJECTION_INPUT_CHARS);
@@ -300,19 +101,20 @@ export function detectPromptInjection(
   const bodyWithAttachmentNames =
     attachmentNames.length > 0 ? `${scannedBody}\n${scannedNames}` : scannedBody;
 
-  for (const pattern of INJECTION_PATTERNS) {
+  for (const rule of INJECTION_RULES) {
     let textToSearch = '';
 
-    if (pattern.flags === 'content' || pattern.flags === 'both') {
+    if (rule.scope === 'content') {
       textToSearch += bodyWithAttachmentNames + '\n';
     }
-    if (pattern.flags === 'subject' || pattern.flags === 'both') {
+    if (rule.scope === 'subject') {
       textToSearch += scannedSubject;
     }
 
-    if (pattern.matcher.test(textToSearch)) {
-      matchedPatterns.push(pattern.description);
-      totalScore += pattern.weight;
+    if (rule.matcher.test(textToSearch)) {
+      matchedPatterns.push(rule.description);
+      matchedRuleIds.push(rule.id);
+      totalScore += rule.weight;
     }
   }
 
@@ -320,6 +122,10 @@ export function detectPromptInjection(
   const uniquePatterns = [...new Set(matchedPatterns)];
 
   const truncation = inputTruncated ? ({ inputTruncated: true } as const) : {};
+  const provenance = {
+    ruleIds: matchedRuleIds,
+    detectorVersion: INJECTION_RULE_REGISTRY_VERSION,
+  };
 
   if (totalScore === 0) {
     return {
@@ -327,12 +133,14 @@ export function detectPromptInjection(
       confidence: 0,
       patterns: [],
       severity: 'low',
+      ...provenance,
       ...truncation,
     };
   }
 
   return {
     ...truncation,
+    ...provenance,
     detected: totalScore >= THRESHOLD_MEDIUM,
     confidence: Math.min(totalScore, 100),
     patterns: uniquePatterns,
