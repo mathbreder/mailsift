@@ -2,6 +2,10 @@ import type { OllamaClient } from './ollama-client.js';
 import { FALLBACK_MODEL } from './ollama-client.js';
 import { ExperimentOllamaClient } from './experiment-ollama-client.js';
 import { GenericOpenAIClient } from './generic-openai-client.js';
+import { createLlamaCppClient } from '../llamacpp/llamacpp-client.js';
+import { DEFAULT_LOCAL_AI_RUNTIME, isLocalAiRuntime } from '../../domain/local-ai/index.js';
+import { AiTransportError } from '../../shared/errors.js';
+import { fail } from '../../shared/result.js';
 import type { AiSettings } from '../settings/settings.js';
 
 /**
@@ -11,7 +15,7 @@ import type { AiSettings } from '../settings/settings.js';
 export function createOllamaClient(settings: AiSettings): OllamaClient {
   switch (settings.provider) {
     case 'ollama':
-      return new ExperimentOllamaClient(settings.baseUrl);
+      return createLocalRuntimeClient(settings);
 
     case 'openrouter':
     case 'deepseek': {
@@ -19,6 +23,31 @@ export function createOllamaClient(settings: AiSettings): OllamaClient {
       return new GenericOpenAIClient(settings.baseUrl, apiKey, settings.timeout);
     }
   }
+}
+
+/**
+ * The local runtime is the explicit `runtime` setting (default `ollama`). An
+ * unknown value yields a client that always fails; it never falls back to
+ * another runtime.
+ */
+function createLocalRuntimeClient(settings: AiSettings): OllamaClient {
+  const runtime = settings.runtime === undefined ? DEFAULT_LOCAL_AI_RUNTIME : settings.runtime;
+  if (!isLocalAiRuntime(runtime)) {
+    return {
+      chat: async () =>
+        fail(
+          new AiTransportError('TRANSPORT_INVALID', 'The configured local AI runtime is not supported.')
+        ),
+    };
+  }
+  if (runtime === 'llamacpp') {
+    return createLlamaCppClient({
+      baseUrl: settings.llamacppBaseUrl,
+      model: settings.model.trim(),
+      timeoutSeconds: settings.timeout,
+    });
+  }
+  return new ExperimentOllamaClient(settings.baseUrl);
 }
 
 /**

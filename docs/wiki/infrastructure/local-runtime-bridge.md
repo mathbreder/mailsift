@@ -14,11 +14,23 @@ Every request is built from a route table keyed by runtime and route id. Callers
 | `llamacpp` | `health` | GET | `/health` | no |
 | `llamacpp` | `models` | GET | `/v1/models` | no |
 
-The `llamacpp` rows exist in the allowlist so issue #75 can use them, but this delivery exposes no llama.cpp API function and builds no llama.cpp request body. The API surface is still `chat`, `healthCheck` and `listModels`, all Ollama.
+## API operations
+
+| Function | Runtime | Route | Input | Result |
+| --- | --- | --- | --- | --- |
+| `chat` | `ollama` | `chat` | `{ model, prompt, baseUrl? }` | `{ ok, content }` |
+| `healthCheck` | `ollama` | `health` | none | `{ reachable }` |
+| `listModels` | `ollama` | `models` | none | `{ ok, models }` |
+| `llamacppChat` | `llamacpp` | `chat` | `{ model, prompt, baseUrl?, timeoutMs?, requestId? }` | `{ ok, text }` (bounded raw response text) |
+| `llamacppHealthCheck` | `llamacpp` | `health` | `{ baseUrl?, requestId? }?` | `{ reachable, error? }` |
+| `llamacppListModels` | `llamacpp` | `models` | `{ baseUrl?, requestId? }?` | `{ ok, text }` |
+| `cancelRequest` | both | none | `requestId` | `{ ok }` |
+
+The llama.cpp functions return the bounded response text and do not parse it: the envelope is mapped by the adapter (`src/infrastructure/llamacpp/`). The llama.cpp chat body is built in the bridge from `{ model, prompt }` only: `stream: false`, `temperature: 0.1`, `cache_prompt: false`, `response_format: { type: "json_object" }`. `timeoutMs` must be an integer from 1000 to 300000. `requestId` must match `[A-Za-z0-9_-]{8,64}` and be unused by another in-flight request; `cancelRequest` aborts that request (the result is `context_closed`) and ignores unknown ids.
 
 ## Trusted endpoint
 
-Each runtime has its own default endpoint (`ollama`: `127.0.0.1:11434`, `llamacpp`: `127.0.0.1:8080`) and its own route allowlist. `chat` accepts an optional `baseUrl`; omitted, the Ollama default applies, so existing configuration keeps working. `ExperimentOllamaClient` forwards `AiSettings.baseUrl` when it is set (an empty value means the default); a value the bridge refuses becomes a fixed `TRANSPORT_INVALID` error and nothing reaches the network. Accepted form: `http://127.0.0.1[:port]` or `http://localhost[:port]`, optional trailing `/`, port 1024 to 65535.
+Each runtime has its own default endpoint (`ollama`: `127.0.0.1:11434`, `llamacpp`: `127.0.0.1:8080`) and its own route allowlist. Every chat and probe operation accepts an optional `baseUrl`; omitted, the runtime default applies (Ollama 11434, llama.cpp 8080), so existing configuration keeps working. `ExperimentOllamaClient` forwards `AiSettings.baseUrl` when it is set (an empty value means the default); a value the bridge refuses becomes a fixed `TRANSPORT_INVALID` error and nothing reaches the network. Accepted form: `http://127.0.0.1[:port]` or `http://localhost[:port]`, optional trailing `/`, port 1024 to 65535.
 
 Rejected: other hosts (including `127.0.0.2`, IPv6, decimal IPs, uppercase or trailing-dot `localhost`), `https`, credentials, any path, query or fragment, non-numeric or out-of-range ports, empty or non-string values. A rejection happens before any network call and returns `endpoint_rejected`.
 
@@ -42,7 +54,7 @@ The timeout timer stays armed until the body has been fully read, so a stalled b
 
 ## Media
 
-`chat` accepts exactly `{ model, prompt, baseUrl? }`. Any other key is refused; keys that look like media (`images`, `url`, `path`, `file`, `attachment`, ...) return `media_rejected`. No URL or file path is accepted, and this delivery generates no data URI either.
+`chat` accepts exactly `{ model, prompt, baseUrl? }`; `llamacppChat` adds only `timeoutMs` and `requestId`. Any other key is refused; keys that look like media (`images`, `url`, `path`, `file`, `attachment`, ...) return `media_rejected`. No URL or file path is accepted, and this delivery generates no data URI either.
 
 ## What is tested in Node
 
@@ -59,3 +71,4 @@ The timeout timer stays armed until the body has been fully read, so a stalled b
 - There is no proof of absence of external egress. The tests show the bridge never builds a non-loopback request; they cannot show what the Thunderbird process, the runtime or the OS do. Verifying that a runtime itself makes no outbound connection during inference needs a network capture or firewall rule on a real machine.
 - `localhost` is resolved by the OS. A hosts-file change could point it elsewhere; `127.0.0.1` is the literal default.
 - Authentication for local runtimes (for example a llama.cpp API key) is not implemented.
+- The llama.cpp operations are tested in Node only (fake `fetch`); see [llama.cpp text adapter](llamacpp-text-adapter.md) for what remains unverified.

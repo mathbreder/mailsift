@@ -12,6 +12,7 @@
 
 import { logger } from '../../shared/logger.js';
 import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
+import type { LocalAiRuntime } from '../../domain/local-ai/index.js';
 
 const log = logger.scoped('settings');
 
@@ -41,6 +42,17 @@ export interface AiSettings {
    * `true` means on; `false` runs the deterministic verdict only (MS-17).
    */
   securityAiEnabled?: boolean;
+  /**
+   * Local runtime used when `provider` is `ollama`. Absent means `ollama`.
+   * Chosen explicitly by the user; there is no automatic switch or failover.
+   */
+  runtime?: LocalAiRuntime;
+  /**
+   * Loopback base URL of llama-server, used only when `runtime` is
+   * `llamacpp`. Absent means `http://127.0.0.1:8080`. Kept apart from
+   * `baseUrl` so the Ollama setting is never reused for another runtime.
+   */
+  llamacppBaseUrl?: string;
 }
 
 /** Storage key used for the settings object. */
@@ -55,6 +67,8 @@ export const DEFAULT_SETTINGS: AiSettings = {
   timeout: 300,
   myEmails: [],
   securityAiEnabled: true,
+  runtime: 'ollama',
+  llamacppBaseUrl: 'http://127.0.0.1:8080',
 };
 
 /**

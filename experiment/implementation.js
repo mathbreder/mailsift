@@ -13,7 +13,9 @@
  * - redirect is always 'error'. Request and response bodies are bounded and
  *   the timeout covers the body read. Context destruction aborts every
  *   in-flight request.
- * - Media is rejected: only { model, prompt } text requests are accepted.
+ * - Media is rejected: only text requests ({ model, prompt } plus lifecycle
+ *   fields) are accepted. llama.cpp operations return the bounded response
+ *   text and the adapter parses the envelope.
  * - Never reads or forwards attachments, never reads/writes email, never
  *   applies tags. Never logs prompt or response content.
  */
@@ -36,6 +38,10 @@ const ALLOWED_HOSTS = Object.freeze(['127.0.0.1', 'localhost']);
 const ENDPOINT_PATTERN = /^http:\/\/(127\.0\.0\.1|localhost)(?::(\d{1,5}))?\/?$/;
 const MEDIA_KEY_PATTERN = /image|media|file|path|url|uri|attachment|audio|video/i;
 const CHAT_REQUEST_KEYS = Object.freeze(['model', 'prompt', 'baseUrl']);
+const LLAMACPP_CHAT_REQUEST_KEYS = Object.freeze(['model', 'prompt', 'baseUrl', 'timeoutMs', 'requestId']);
+const LLAMACPP_PROBE_KEYS = Object.freeze(['baseUrl', 'requestId']);
+const MIN_TIMEOUT_MS = 1000;
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 const RUNTIMES = Object.freeze({
   ollama: Object.freeze({
@@ -250,16 +256,15 @@ async function executeRoute({ runtime, routeId, baseUrl, body, timeoutMs, contex
 }
 
 /**
- * Validates an Ollama chat request. Only { model, prompt, baseUrl? } is
- * accepted; any other key is rejected, with media-like keys reported
- * separately.
+ * Validates a chat request against an allowed key list. Any other key is
+ * rejected, with media-like keys reported separately.
  */
-function validateChatRequest(request) {
+function validateChatRequest(request, allowedKeys = CHAT_REQUEST_KEYS) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) {
     return structuredError('invalid_request', 'chat() requires { model: string, prompt: string }.');
   }
   for (const key of Object.keys(request)) {
-    if (!CHAT_REQUEST_KEYS.includes(key)) {
+    if (!allowedKeys.includes(key)) {
       return MEDIA_KEY_PATTERN.test(key)
         ? structuredError('media_rejected', 'Media input is not accepted by the bridge.')
         : structuredError('invalid_request', 'chat() received an unsupported field.');
@@ -271,7 +276,45 @@ function validateChatRequest(request) {
   if (request.model.length === 0 || request.model.length > MAX_MODEL_NAME_LENGTH) {
     return structuredError('invalid_request', 'chat() received an invalid model name.');
   }
+  return validateLifecycleFields(request);
+}
+
+function validateLifecycleFields(request) {
+  if (request.requestId !== undefined && !isValidRequestId(request.requestId)) {
+    return structuredError('invalid_request', 'requestId is invalid.');
+  }
+  if (request.timeoutMs !== undefined) {
+    const t = request.timeoutMs;
+    if (!Number.isInteger(t) || t < MIN_TIMEOUT_MS || t > REQUEST_TIMEOUT_MS) {
+      return structuredError('invalid_request', 'timeoutMs is out of range.');
+    }
+  }
   return { ok: true };
+}
+
+function isValidRequestId(value) {
+  return typeof value === 'string' && REQUEST_ID_PATTERN.test(value);
+}
+
+/**
+ * Validates the optional options object of a probe. Only { baseUrl,
+ * requestId } is accepted; anything else is rejected.
+ */
+function validateProbeOptions(options) {
+  if (options === undefined || options === null) {
+    return { ok: true };
+  }
+  if (typeof options !== 'object' || Array.isArray(options)) {
+    return structuredError('invalid_request', 'Probe options are invalid.');
+  }
+  for (const key of Object.keys(options)) {
+    if (!LLAMACPP_PROBE_KEYS.includes(key)) {
+      return MEDIA_KEY_PATTERN.test(key)
+        ? structuredError('media_rejected', 'Media input is not accepted by the bridge.')
+        : structuredError('invalid_request', 'Probe received an unsupported field.');
+    }
+  }
+  return validateLifecycleFields(options);
 }
 
 async function callOllamaChat(request, contextSignal) {
@@ -317,6 +360,28 @@ async function callOllamaChat(request, contextSignal) {
   return { ok: true, content: data.message.content };
 }
 
+async function callLlamaCppChat(request, contextSignal) {
+  return executeRoute({
+    runtime: 'llamacpp',
+    routeId: 'chat',
+    baseUrl: request.baseUrl,
+    body: {
+      model: request.model,
+      messages: [{ role: 'user', content: request.prompt }],
+      stream: false,
+      temperature: 0.1,
+      cache_prompt: false,
+      response_format: { type: 'json_object' },
+    },
+    timeoutMs: request.timeoutMs === undefined ? REQUEST_TIMEOUT_MS : request.timeoutMs,
+    contextSignal,
+  });
+}
+
+function textResult(result) {
+  return result.ok ? { ok: true, text: result.text } : result;
+}
+
 var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
   getAPI(context) {
     const activeControllers = new Set();
@@ -327,16 +392,28 @@ var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
           ctrl.abort();
         }
         activeControllers.clear();
+        controllersById.clear();
       },
     });
 
-    async function tracked(run) {
+    const controllersById = new Map();
+
+    async function tracked(run, requestId) {
+      if (requestId !== undefined && controllersById.has(requestId)) {
+        return structuredError('invalid_request', 'requestId is already in use.');
+      }
       const controller = new AbortController();
       activeControllers.add(controller);
+      if (requestId !== undefined) {
+        controllersById.set(requestId, controller);
+      }
       try {
         return await run(controller.signal);
       } finally {
         activeControllers.delete(controller);
+        if (requestId !== undefined) {
+          controllersById.delete(requestId);
+        }
       }
     }
 
@@ -370,6 +447,66 @@ var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
           } catch (_e) {
             return { ok: false, error: 'invalid_response' };
           }
+        },
+
+        async llamacppChat(request) {
+          const validation = validateChatRequest(request, LLAMACPP_CHAT_REQUEST_KEYS);
+          if (!validation.ok) {
+            return validation;
+          }
+          return textResult(await tracked((signal) => callLlamaCppChat(request, signal), request.requestId));
+        },
+
+        async llamacppHealthCheck(options) {
+          const validation = validateProbeOptions(options);
+          if (!validation.ok) {
+            return { reachable: false, error: validation.error };
+          }
+          const opts = options || {};
+          const result = await tracked(
+            (signal) =>
+              executeRoute({
+                runtime: 'llamacpp',
+                routeId: 'health',
+                baseUrl: opts.baseUrl,
+                timeoutMs: HEALTH_TIMEOUT_MS,
+                contextSignal: signal,
+              }),
+            opts.requestId
+          );
+          return result.ok ? { reachable: true } : { reachable: false, error: result.error };
+        },
+
+        async llamacppListModels(options) {
+          const validation = validateProbeOptions(options);
+          if (!validation.ok) {
+            return validation;
+          }
+          const opts = options || {};
+          return textResult(
+            await tracked(
+              (signal) =>
+                executeRoute({
+                  runtime: 'llamacpp',
+                  routeId: 'models',
+                  baseUrl: opts.baseUrl,
+                  timeoutMs: MODELS_TIMEOUT_MS,
+                  contextSignal: signal,
+                }),
+              opts.requestId
+            )
+          );
+        },
+
+        async cancelRequest(requestId) {
+          if (!isValidRequestId(requestId)) {
+            return structuredError('invalid_request', 'requestId is invalid.');
+          }
+          const controller = controllersById.get(requestId);
+          if (controller) {
+            controller.abort();
+          }
+          return { ok: true };
         },
       },
     };
