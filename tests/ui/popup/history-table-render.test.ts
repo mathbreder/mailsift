@@ -495,3 +495,28 @@ describe('renderHistoryRow: signal categories and authentication failure', () =>
     expect(details.textContent).toContain('Link (1): link_shortener (baixa)');
   });
 });
+
+describe('renderHistoryRow: grounded explanation provenance (#92)', () => {
+  it('marks free text saved before grounded explanations as unverified, and keeps it visible', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({ reasons: ['Domínio recém-registrado'] })],
+    };
+    const { details } = setup(group);
+
+    expect(details.textContent).toContain('Texto de versão anterior, não verificado contra as evidências');
+    expect(details.textContent).toContain('Domínio recém-registrado');
+  });
+
+  it('does not mark an entry saved with application-rendered explanations', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({ explanationsVersion: 2, reasons: ['Primeiro contato registrado.'] })],
+    };
+    const { details } = setup(group);
+
+    expect(details.textContent).not.toContain('não verificado contra as evidências');
+  });
+});

@@ -438,7 +438,7 @@ describe('propagação do aviso até a apresentação', () => {
     const row = toHistoryTableRow(group);
 
     expect(history[0].reasons?.[history[0].reasons.length - 1]).toBe(INJECTION_WARNING_NOTE);
-    expect(history[0].reasons?.[0]).toBe(AI_REASON);
+    expect(history[0].reasons ?? []).not.toContain(AI_REASON);
     expect(row.reason).toBe(INJECTION_WARNING_NOTE);
   });
 

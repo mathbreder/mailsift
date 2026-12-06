@@ -11,7 +11,8 @@
 | Schema ID | Version | Used by | Contract |
 |-----------|---------|---------|----------|
 | `organizational-v1` | 1 | `ClassifySelectedEmailUseCase` | `categories`, `priority`, `summary`, `suggested_action`, `risk` |
-| `security-v1` | 1 | `AnalyzeEmailSecurityUseCase` | `classification`, `confidence`, `summary`, `reasons` |
+| `security-v1` | 1 | (superseded) | `classification`, `confidence`, `summary`, `reasons` |
+| `security-v2` | 2 | `AnalyzeEmailSecurityUseCase` | `classification`, `confidence`, optional `observations`; see [grounded-explanations](grounded-explanations.md) |
 
 The schema is selected in code by its constant. Neither the model output nor the email content chooses it.
 

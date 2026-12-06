@@ -68,6 +68,14 @@ export interface SecurityHistoryEntry {
   authenticationFailure?: AuthenticationFailureState;
   summary?: string;
   reasons?: readonly string[];
+  /**
+   * 2 when `summary` and `reasons` were rendered by the application from
+   * verified evidence (#92). Absent on older entries, whose text may have been
+   * written by the model and is never certified retroactively.
+   */
+  explanationsVersion?: 2;
+  /** Validated AI observations as codes and evidence ids only (#92). */
+  observations?: readonly { reasonCode: string; evidenceIds: readonly string[] }[];
 
   /**
    * Result of an on-demand external threat-intel lookup (VirusTotal/
