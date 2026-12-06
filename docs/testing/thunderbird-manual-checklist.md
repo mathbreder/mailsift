@@ -15,7 +15,245 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 - Falhas viram issue, sem dados pessoais, citando o ID do item e o hash do commit do build.
 - A linha Origem aponta a issue que registrou a pendência. Em Referências, SM-xx são cenários da matriz de smoke test; códigos como B1, C3 ou 15.2.1 são do documento local de pendências.
 - Itens com observação de origem (Nota) foram derivados do escopo da issue, sem comentário de pendência explícito, e devem ser confirmados antes de executar.
+- Cada item tem os campos Prioridade, Área, Depende de e Automatizável, adicionados na reorganização por risco. Eles não alteram status, pré-condições, passos nem resultados.
 - Seções 6 a 12 do documento local (veredito de segurança, logs, engenharia social, mensagens só com imagem) ficam fora deste checklist por não estarem na cobertura pedida.
+
+## Índice por prioridade
+
+| Prioridade | Itens | Critério |
+|---|---|---|
+| P0 | 20 | Segurança e privacidade: offline sem rede, instalação limpa, ponte e loopback, migração sem credencial, aviso e bloqueio de injeção. |
+| P1 | 35 | Confiabilidade: Ollama e llama.cpp funcionais, histórico, falha sem IA, memória. |
+| P2 | 20 | Interface e acessibilidade. |
+| P3 | 4 | Desejável: itens cosméticos ou inferidos, sem impacto de segurança ou confiabilidade. |
+| Total | 79 | |
+
+### P0
+
+| ID | Título | Área | Depende de | Automatizável |
+|---|---|---|---|---|
+| TB-INS-01 | Instalação limpa com padrão offline e sem chamada de rede | instalação | — | não |
+| TB-INS-02 | Instalação do pacote XPI e aviso de acesso total | instalação | — | não |
+| TB-BRG-01 | Schema da Experiment e baseUrl opcional | ponte | TB-INS-02 | não |
+| TB-SET-06 | Apenas Offline e IA local | configurações | TB-INS-01 | sim-unit |
+| TB-OFF-01 | Análise determinística em modo offline | offline | TB-INS-01 | sim-integração-node |
+| TB-OFF-03 | Sem rede em offline | offline | TB-INS-01 | sim-integração-node |
+| TB-OFF-04 | Scheduler em offline roda só análise determinística | offline | TB-OFF-01 | sim-integração-node |
+| TB-INJ-03 | Bloqueio por injeção sem etiqueta | injeção | TB-INS-01 | sim-integração-node |
+| TB-OFF-05 | Injeção bloqueia também em offline | offline | TB-INJ-03 | sim-integração-node |
+| TB-INJ-05 | Assunto malicioso (após a #80) | injeção | TB-INJ-03 | sim-integração-node |
+| TB-INJ-06 | Remetente malicioso (após a #80) | injeção | TB-INJ-03 | sim-integração-node |
+| TB-INJ-08 | Variações Unicode no padrão de injeção | injeção | #83 | sim-unit |
+| TB-MIG-02 | Configuração externa antiga vira offline sem credencial | migração | TB-INS-01, TB-OFF-03 | sim-unit |
+| TB-BRG-03 | Endpoint externo recusado sem rede | ponte | TB-BRG-01 | sim-unit |
+| TB-BRG-04 | Redirect resulta em erro | ponte | TB-BRG-01 | sim-integração-node |
+| TB-OLL-07 | Tráfego só para loopback durante a classificação | ollama | TB-OLL-03 | não |
+| TB-INJ-01 | Ressalva por injeção de baixa severidade, na notificação e no histórico | injeção | TB-INS-01, TB-OLL-03 | sim-integração-node |
+| TB-HIS-09 | Histórico sem corpo de e-mail | histórico | TB-INS-01, TB-OLL-03 | sim-integração-node |
+| TB-LCP-02 | Endpoint loopback do llama.cpp | llamacpp | TB-LCP-01 | sim-unit |
+| TB-LCP-06 | Sem fallback para o Ollama | llamacpp | TB-LCP-01 | sim-unit |
+
+### P1
+
+| ID | Título | Área | Depende de | Automatizável |
+|---|---|---|---|---|
+| TB-INS-03 | Desativar, reativar e console sem erro | instalação | TB-INS-01 | não |
+| TB-INS-04 | Atualização por cima de instalação anterior | instalação | TB-INS-01 | não |
+| TB-OFF-02 | Sem erro visível em offline | offline | TB-OFF-01 | sim-integração-node |
+| TB-INJ-07 | Nome próprio Dan não dispara PI-PM-003 sozinho | injeção | TB-INJ-03 | sim-unit |
+| TB-OLL-01 | Modelo e endpoint loopback | ollama | TB-INS-01, #22 | sim-unit |
+| TB-OLL-03 | Classificação real com gemma4:e4b | ollama | TB-OLL-01 | não |
+| TB-MIG-01 | Configuração Ollama salva é preservada | migração | TB-INS-01, TB-OLL-01 | sim-unit |
+| TB-MIG-03 | Configuração llama.cpp salva é preservada | migração | TB-INS-01, #75 | sim-unit |
+| TB-MIG-04 | Histórico, tags e preferências intactos após migração | migração | TB-MIG-02 | sim-integração-node |
+| TB-INJ-02 | Aviso visível na linha resumida independentemente da ordem dos motivos | injeção | TB-INJ-01 | sim-unit |
+| TB-OLL-02 | Teste de conexão | ollama | TB-OLL-01, #30 | não |
+| TB-OLL-05 | Ollama parado | ollama | TB-OLL-01 | sim-integração-node |
+| TB-OLL-06 | Modelo inexistente | ollama | TB-OLL-01 | sim-integração-node |
+| TB-BRG-02 | Classificação padrão em loopback | ponte | TB-BRG-01, TB-OLL-01 | não |
+| TB-BRG-05 | Cancelamento aborta a requisição | ponte | TB-BRG-02 | sim-integração-node |
+| TB-BRG-06 | Cookies omitidos | ponte | TB-BRG-02 | sim-integração-node |
+| TB-BRG-08 | Falha da ponte sem vazar corpo HTTP | ponte | TB-OLL-05 | sim-integração-node |
+| TB-LCP-01 | Seleção de runtime llama.cpp | llamacpp | TB-INS-01, #75 | sim-unit |
+| TB-LCP-03 | Classificação real com llama.cpp | llamacpp | TB-LCP-01 | não |
+| TB-LCP-04 | Análise de segurança com llama.cpp | llamacpp | TB-LCP-03 | não |
+| TB-LCP-05 | Servidor parado | llamacpp | TB-LCP-01 | sim-integração-node |
+| TB-LCP-07 | Formatos assumidos do llama-server | llamacpp | TB-LCP-03 | não |
+| TB-MEM-01 | Pressão de memória com Ollama e llama.cpp ativos | memória | TB-OLL-03, TB-LCP-03 | não |
+| TB-MEM-02 | Coexistência Ollama e llama.cpp em 8 GB de VRAM | memória | TB-OLL-03, TB-LCP-03 | não |
+| TB-MEM-03 | Pipeline após descarregamento silencioso do modelo | memória | TB-OLL-03 | não |
+| TB-MEM-04 | Encerramento inesperado do llama-server | memória | TB-LCP-03 | sim-integração-node |
+| TB-MEM-05 | Recuperação após o servidor voltar | memória | TB-MEM-04 | sim-integração-node |
+| TB-MEM-06 | Cancelamento durante inferência longa com servidor encerrado | memória | TB-MEM-04, TB-BRG-05 | sim-integração-node |
+| TB-POP-05 | Persistência de configurações | configurações | TB-POP-01 | sim-integração-node |
+| TB-SET-07 | Valores existentes preservados | configurações | TB-POP-05 | sim-unit |
+| TB-POP-06 | Fila de análise automática | popup | TB-POP-01, TB-OFF-04 | sim-integração-node |
+| TB-HIS-01 | Linha resumida do histórico | histórico | TB-INS-01 | sim-unit |
+| TB-HIS-02 | Entrada antiga sem sinais e sem falha de autenticação | histórico | TB-HIS-01 | sim-unit |
+| TB-HIS-03 | Entrada nova sem sinais e com autenticação desconhecida | histórico | TB-HIS-01 | sim-unit |
+| TB-HIS-04 | Falha de autenticação | histórico | TB-HIS-01 | sim-unit |
+
+### P2
+
+| ID | Título | Área | Depende de | Automatizável |
+|---|---|---|---|---|
+| TB-INJ-04 | Diferença visual entre ressalva e bloqueio | injeção | TB-INJ-01, TB-INJ-03 | não |
+| TB-OLL-04 | Outros modelos retornam JSON válido | ollama | TB-OLL-03 | não |
+| TB-BRG-07 | crypto.randomUUID no background | ponte | TB-BRG-01 | não |
+| TB-LCP-08 | Visão permanece unsupported | llamacpp | TB-LCP-01 | sim-unit |
+| TB-POP-01 | Abas do popup | popup | TB-INS-01 | sim-integração-node |
+| TB-HIS-05 | Sinais agrupados por categoria | histórico | TB-HIS-01 | sim-unit |
+| TB-HIS-06 | Evidências na linha expandida em 380 px e em aba cheia | histórico | TB-HIS-05 | não |
+| TB-HIS-07 | Busca, filtros, ordenação, paginação e seleção | histórico | TB-HIS-01 | sim-integração-node |
+| TB-HIS-08 | Remoção cancelada e apagar tudo | histórico | TB-HIS-07 | sim-integração-node |
+| TB-POP-02 | Popup estreito, abaixo de 480 px | popup | TB-POP-01 | não |
+| TB-POP-03 | Popup em aba cheia | popup | TB-POP-01 | não |
+| TB-SET-01 | Configurações em seções | configurações | #30 | sim-integração-node |
+| TB-SET-02 | Largura limitada e validação inline | configurações | TB-SET-01 | sim-unit |
+| TB-SET-03 | Estado de alterações não salvas | configurações | TB-SET-01 | sim-integração-node |
+| TB-SET-05 | Árvore recolhível de contas e pastas | configurações | TB-SET-01 | sim-integração-node |
+| TB-A11-01 | Foco de teclado | acessibilidade | TB-HIS-07 | não |
+| TB-A11-02 | Contraste no tema escuro | acessibilidade | TB-INJ-04 | não |
+| TB-A11-03 | Contraste no tema claro | acessibilidade | TB-A11-02 | não |
+| TB-A11-05 | Barra de abas estreita | acessibilidade | TB-POP-02 | não |
+| TB-A11-07 | Configurações acessíveis por teclado e leitor de tela | acessibilidade | TB-SET-01 | não |
+
+### P3
+
+| ID | Título | Área | Depende de | Automatizável |
+|---|---|---|---|---|
+| TB-SET-04 | Teste de conexão perto do provedor | configurações | TB-SET-01 | não |
+| TB-POP-04 | Barra fixa de salvamento nas configurações | popup | #30 | não |
+| TB-A11-04 | Alto contraste do Windows | acessibilidade | TB-POP-01 | não |
+| TB-A11-06 | Legibilidade das badges pequenas | acessibilidade | TB-HIS-01 | não |
+
+### Itens por área funcional
+
+| Área | Itens |
+|---|---|
+| instalação | 4 |
+| migração | 4 |
+| popup | 5 |
+| histórico | 9 |
+| injeção | 8 |
+| offline | 5 |
+| ollama | 7 |
+| llamacpp | 8 |
+| configurações | 8 |
+| ponte | 8 |
+| memória | 6 |
+| acessibilidade | 7 |
+| Total | 79 |
+
+A coluna Área classifica a função testada. O prefixo do ID continua indicando a seção onde o item está descrito (por exemplo, TB-POP-05 pertence à área configurações).
+
+## Ordem de execução manual recomendada
+
+A ordem respeita os campos Depende de: nenhum item aparece antes de uma dependência listada por ID. Dependências por issue (por exemplo #30, #75, #83) indicam entregas que precisam estar no build testado. A sequência põe primeiro os itens P0 que não exigem runtime, depois os que exigem Ollama, llama.cpp e memória, e por fim interface e acessibilidade.
+
+| Passo | ID | Prioridade | Área | Depende de |
+|---|---|---|---|---|
+| 1 | TB-INS-01 | P0 | instalação | — |
+| 2 | TB-INS-02 | P0 | instalação | — |
+| 3 | TB-INS-03 | P1 | instalação | TB-INS-01 |
+| 4 | TB-INS-04 | P1 | instalação | TB-INS-01 |
+| 5 | TB-BRG-01 | P0 | ponte | TB-INS-02 |
+| 6 | TB-SET-06 | P0 | configurações | TB-INS-01 |
+| 7 | TB-OFF-01 | P0 | offline | TB-INS-01 |
+| 8 | TB-OFF-02 | P1 | offline | TB-OFF-01 |
+| 9 | TB-OFF-03 | P0 | offline | TB-INS-01 |
+| 10 | TB-OFF-04 | P0 | offline | TB-OFF-01 |
+| 11 | TB-INJ-03 | P0 | injeção | TB-INS-01 |
+| 12 | TB-OFF-05 | P0 | offline | TB-INJ-03 |
+| 13 | TB-INJ-05 | P0 | injeção | TB-INJ-03 |
+| 14 | TB-INJ-06 | P0 | injeção | TB-INJ-03 |
+| 15 | TB-INJ-07 | P1 | injeção | TB-INJ-03 |
+| 16 | TB-INJ-08 | P0 | injeção | #83 |
+| 17 | TB-MIG-02 | P0 | migração | TB-INS-01, TB-OFF-03 |
+| 18 | TB-BRG-03 | P0 | ponte | TB-BRG-01 |
+| 19 | TB-BRG-04 | P0 | ponte | TB-BRG-01 |
+| 20 | TB-OLL-01 | P1 | ollama | TB-INS-01, #22 |
+| 21 | TB-OLL-03 | P1 | ollama | TB-OLL-01 |
+| 22 | TB-OLL-07 | P0 | ollama | TB-OLL-03 |
+| 23 | TB-MIG-01 | P1 | migração | TB-INS-01, TB-OLL-01 |
+| 24 | TB-MIG-03 | P1 | migração | TB-INS-01, #75 |
+| 25 | TB-MIG-04 | P1 | migração | TB-MIG-02 |
+| 26 | TB-INJ-01 | P0 | injeção | TB-INS-01, TB-OLL-03 |
+| 27 | TB-INJ-02 | P1 | injeção | TB-INJ-01 |
+| 28 | TB-INJ-04 | P2 | injeção | TB-INJ-01, TB-INJ-03 |
+| 29 | TB-HIS-09 | P0 | histórico | TB-INS-01, TB-OLL-03 |
+| 30 | TB-OLL-02 | P1 | ollama | TB-OLL-01, #30 |
+| 31 | TB-OLL-04 | P2 | ollama | TB-OLL-03 |
+| 32 | TB-OLL-05 | P1 | ollama | TB-OLL-01 |
+| 33 | TB-OLL-06 | P1 | ollama | TB-OLL-01 |
+| 34 | TB-BRG-02 | P1 | ponte | TB-BRG-01, TB-OLL-01 |
+| 35 | TB-BRG-05 | P1 | ponte | TB-BRG-02 |
+| 36 | TB-BRG-06 | P1 | ponte | TB-BRG-02 |
+| 37 | TB-BRG-07 | P2 | ponte | TB-BRG-01 |
+| 38 | TB-BRG-08 | P1 | ponte | TB-OLL-05 |
+| 39 | TB-LCP-01 | P1 | llamacpp | TB-INS-01, #75 |
+| 40 | TB-LCP-02 | P0 | llamacpp | TB-LCP-01 |
+| 41 | TB-LCP-03 | P1 | llamacpp | TB-LCP-01 |
+| 42 | TB-LCP-04 | P1 | llamacpp | TB-LCP-03 |
+| 43 | TB-LCP-05 | P1 | llamacpp | TB-LCP-01 |
+| 44 | TB-LCP-06 | P0 | llamacpp | TB-LCP-01 |
+| 45 | TB-LCP-07 | P1 | llamacpp | TB-LCP-03 |
+| 46 | TB-LCP-08 | P2 | llamacpp | TB-LCP-01 |
+| 47 | TB-MEM-01 | P1 | memória | TB-OLL-03, TB-LCP-03 |
+| 48 | TB-MEM-02 | P1 | memória | TB-OLL-03, TB-LCP-03 |
+| 49 | TB-MEM-03 | P1 | memória | TB-OLL-03 |
+| 50 | TB-MEM-04 | P1 | memória | TB-LCP-03 |
+| 51 | TB-MEM-05 | P1 | memória | TB-MEM-04 |
+| 52 | TB-MEM-06 | P1 | memória | TB-MEM-04, TB-BRG-05 |
+| 53 | TB-POP-01 | P2 | popup | TB-INS-01 |
+| 54 | TB-POP-05 | P1 | configurações | TB-POP-01 |
+| 55 | TB-SET-07 | P1 | configurações | TB-POP-05 |
+| 56 | TB-POP-06 | P1 | popup | TB-POP-01, TB-OFF-04 |
+| 57 | TB-HIS-01 | P1 | histórico | TB-INS-01 |
+| 58 | TB-HIS-02 | P1 | histórico | TB-HIS-01 |
+| 59 | TB-HIS-03 | P1 | histórico | TB-HIS-01 |
+| 60 | TB-HIS-04 | P1 | histórico | TB-HIS-01 |
+| 61 | TB-HIS-05 | P2 | histórico | TB-HIS-01 |
+| 62 | TB-HIS-06 | P2 | histórico | TB-HIS-05 |
+| 63 | TB-HIS-07 | P2 | histórico | TB-HIS-01 |
+| 64 | TB-HIS-08 | P2 | histórico | TB-HIS-07 |
+| 65 | TB-POP-02 | P2 | popup | TB-POP-01 |
+| 66 | TB-POP-03 | P2 | popup | TB-POP-01 |
+| 67 | TB-SET-01 | P2 | configurações | #30 |
+| 68 | TB-SET-02 | P2 | configurações | TB-SET-01 |
+| 69 | TB-SET-03 | P2 | configurações | TB-SET-01 |
+| 70 | TB-SET-04 | P3 | configurações | TB-SET-01 |
+| 71 | TB-SET-05 | P2 | configurações | TB-SET-01 |
+| 72 | TB-POP-04 | P3 | popup | #30 |
+| 73 | TB-A11-01 | P2 | acessibilidade | TB-HIS-07 |
+| 74 | TB-A11-02 | P2 | acessibilidade | TB-INJ-04 |
+| 75 | TB-A11-03 | P2 | acessibilidade | TB-A11-02 |
+| 76 | TB-A11-04 | P3 | acessibilidade | TB-POP-01 |
+| 77 | TB-A11-05 | P2 | acessibilidade | TB-POP-02 |
+| 78 | TB-A11-06 | P3 | acessibilidade | TB-HIS-01 |
+| 79 | TB-A11-07 | P2 | acessibilidade | TB-SET-01 |
+
+## Candidatos à automação futura
+
+O campo Automatizável de cada item usa uma das classes abaixo. A classificação só indica potencial e não substitui a execução manual no Thunderbird: nenhum item deixa de ser pendente por causa dela.
+
+| Classe | Itens | Significado |
+|---|---|---|
+| sim-unit | 20 | Coberto, ou coberto em teste de unidade possível, sobre função pura. |
+| sim-integração-node | 29 | Pode virar teste Node com fake de Thunderbird, de DOM, de storage ou de ponte. |
+| não | 30 | Exige Thunderbird real, runtime com GPU ou inspeção visual. |
+| Total | 79 | |
+
+Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marcados como futuro, para o arquivo sugerido.
+
+### Contagem cruzada de prioridade e automação
+
+| Prioridade | sim-unit | sim-integração-node | não |
+|---|---|---|---|
+| P0 | 6 | 10 | 4 |
+| P1 | 11 | 13 | 11 |
+| P2 | 3 | 6 | 11 |
+| P3 | 0 | 0 | 4 |
 
 ## Índice por área
 
@@ -40,6 +278,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INS-01: Instalação limpa com padrão offline e sem chamada de rede
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** instalação
+- **Depende de:** —
+- **Automatizável:** não. Exige perfil novo e captura de rede do processo real do Thunderbird; a parte offline já é vigiada por teste de invariante. Teste: tests/invariants/offline-invariant.test.ts (parcial).
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#47](https://github.com/mathbreder/mailsift/issues/47), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-16; A1, A2
 - **Pré-condição:** Perfil novo do Thunderbird, sem dados do add-on. Captura de rede ou firewall pronta para o processo do Thunderbird. Build atual do XPI ou de dist/manifest.json.
@@ -60,6 +302,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INS-02: Instalação do pacote XPI e aviso de acesso total
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** instalação
+- **Depende de:** —
+- **Automatizável:** não. Depende da instalação do XPI e do aviso de acesso total exibido pelo Thunderbird real.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-16; A1
 - **Pré-condição:** Pacote dist/packages/mailsift-integrated.xpi gerado.
@@ -80,6 +326,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INS-03: Desativar, reativar e console sem erro
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** instalação
+- **Depende de:** TB-INS-01
+- **Automatizável:** não. Depende do ciclo de vida do add-on e do console do Thunderbird real. Teste: tests/addon/background-event-registration.test.ts (parcial).
 - **Origem:** [#47](https://github.com/mathbreder/mailsift/issues/47)
 - **Referências:** A4, A5
 - **Pré-condição:** Add-on instalado.
@@ -99,6 +349,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INS-04: Atualização por cima de instalação anterior
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** instalação
+- **Depende de:** TB-INS-01
+- **Automatizável:** não. Exige atualização real sobre um perfil com dados anteriores.
 - **Origem:** [#47](https://github.com/mathbreder/mailsift/issues/47), [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Referências:** A3
 - **Pré-condição:** Instalação anterior com configurações, histórico e fila.
@@ -119,6 +373,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MIG-01: Configuração Ollama salva é preservada
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** migração
+- **Depende de:** TB-INS-01, TB-OLL-01
+- **Automatizável:** sim-unit. A normalização das configurações salvas é função pura já coberta; só a classificação final exige o Thunderbird. Teste: tests/infrastructure/settings-migration.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Pré-condição:** Storage.local com configuração do build anterior à #22: provider ollama, modelo e endpoint 127.0.0.1:11434.
 
@@ -137,6 +395,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MIG-02: Configuração externa antiga vira offline sem credencial
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** migração
+- **Depende de:** TB-INS-01, TB-OFF-03
+- **Automatizável:** sim-unit. A conversão para offline e a remoção de apiKey e consentimento são cobertas em teste de unidade; a captura de rede fica em TB-OFF-03. Teste: tests/infrastructure/settings-migration.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Pré-condição:** Storage.local com provider openrouter ou deepseek, apiKey sintética (valor fictício) e consentimento gravado.
 
@@ -156,6 +418,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MIG-03: Configuração llama.cpp salva é preservada
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** migração
+- **Depende de:** TB-INS-01, #75
+- **Automatizável:** sim-unit. A preservação de runtime e llamacppBaseUrl em loopback é regra pura de normalização. Teste: tests/infrastructure/settings-migration.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Pré-condição:** Storage.local com runtime llamacpp e llamacppBaseUrl em loopback.
 
@@ -173,6 +439,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MIG-04: Histórico, tags e preferências intactos após migração
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** migração
+- **Depende de:** TB-MIG-02
+- **Automatizável:** sim-integração-node. A preservação das demais chaves do storage pode ser verificada com o browser-stub; as tags AI/* exigem o Thunderbird. Teste: tests/infrastructure/history-migration.test.ts (existente, estender).
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Pré-condição:** Instalação anterior com histórico, tags AI/* aplicadas e preferências.
 
@@ -193,6 +463,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-POP-01: Abas do popup
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** popup
+- **Depende de:** TB-INS-01
+- **Automatizável:** sim-integração-node. A estrutura das abas e o aria-selected podem ser verificados com o fake de DOM. Teste: tests/ui/popup/popup-markup.test.ts.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-01
 - **Pré-condição:** Add-on carregado, com ao menos 1 conta.
@@ -212,6 +486,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-POP-02: Popup estreito, abaixo de 480 px
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** popup
+- **Depende de:** TB-POP-01
+- **Automatizável:** não. Validação visual de layout abaixo de 480 px.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** SM-06; D1, I1
 - **Pré-condição:** Popup aberto pela barra de ferramentas ou janela menor que 480 px.
@@ -232,6 +510,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-POP-03: Popup em aba cheia
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** popup
+- **Depende de:** TB-POP-01
+- **Automatizável:** não. Validação visual de largura em aba cheia.
 - **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#33](https://github.com/mathbreder/mailsift/issues/33)
 - **Referências:** D2, I1
 - **Nota:** Origem no documento local, seção 4 (#33, fechada).
@@ -251,6 +533,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-POP-04: Barra fixa de salvamento nas configurações
 
 - **Status:** pendente
+- **Prioridade:** P3
+- **Área:** popup
+- **Depende de:** #30
+- **Automatizável:** não. Comportamento de barra fixa durante a rolagem é visual e inferido do escopo da #30.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Nota:** Comportamento inferido do escopo da #30 (estado persistente de salvar). Confirmar contra a implementação antes de executar.
 - **Pré-condição:** Aba Configurações aberta, com lista longa o bastante para rolar.
@@ -270,6 +556,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-POP-05: Persistência de configurações
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** configurações
+- **Depende de:** TB-POP-01
+- **Automatizável:** sim-integração-node. O ciclo salvar e reabrir roda com storage falso; só o reinício do Thunderbird exige o programa real. Teste: tests/ui/popup/settings-roundtrip.test.ts.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-15
 - **Pré-condição:** Configurações salvas.
@@ -289,6 +579,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-POP-06: Fila de análise automática
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** popup
+- **Depende de:** TB-POP-01, TB-OFF-04
+- **Automatizável:** sim-integração-node. Os contadores da fila podem ser verificados com fake de Thunderbird e do scheduler. Teste: tests/ui/popup/panel-state.test.ts.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#37](https://github.com/mathbreder/mailsift/issues/37)
 - **Referências:** SM-14; G1 a G3
 - **Nota:** #37 vem do documento local, não da lista de issues consultadas.
@@ -311,6 +605,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-01: Linha resumida do histórico
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** histórico
+- **Depende de:** TB-INS-01
+- **Automatizável:** sim-unit. A montagem da linha resumida é função de visão pura. Teste: tests/ui/popup/history-table-view.test.ts.
 - **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#20](https://github.com/mathbreder/mailsift/issues/20)
 - **Pré-condição:** Histórico com entradas de segurança e classificação.
 
@@ -328,6 +626,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-02: Entrada antiga sem sinais e sem falha de autenticação
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** histórico
+- **Depende de:** TB-HIS-01
+- **Automatizável:** sim-unit. O texto Não registrado no histórico para entradas antigas é regra de visão pura. Teste: tests/ui/popup/security-evidence-view.test.ts.
 - **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-07; J2
 - **Pré-condição:** Entrada gravada antes da #76 (instalação anterior ou fixture sintética).
@@ -346,6 +648,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-03: Entrada nova sem sinais e com autenticação desconhecida
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** histórico
+- **Depende de:** TB-HIS-01
+- **Automatizável:** sim-unit. A lógica de Nenhum sinal detectado e autenticação desconhecida é pura. Teste: tests/domain/security-history-evidence.test.ts.
 - **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-08
 - **Pré-condição:** E-mail sintético sem sinais e sem verificação de autenticação, analisado após a #76.
@@ -364,6 +670,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-04: Falha de autenticação
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** histórico
+- **Depende de:** TB-HIS-01
+- **Automatizável:** sim-unit. A detecção de dmarc=fail em Authentication-Results é teste de unidade do detector. Teste: tests/domain/security-signal-detector-auth.test.ts.
 - **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-11
 - **Pré-condição:** E-mail sintético (example.com) com Authentication-Results de servidor receptor confiável com dmarc=fail.
@@ -382,6 +692,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-05: Sinais agrupados por categoria
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** histórico
+- **Depende de:** TB-HIS-01
+- **Automatizável:** sim-unit. O agrupamento por categoria e a ordem fixa são funções puras. Teste: tests/ui/popup/analysis-groups.test.ts.
 - **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-12
 - **Pré-condição:** E-mail sintético que dispare sinais de mais de uma categoria (link e conteúdo).
@@ -400,6 +714,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-06: Evidências na linha expandida em 380 px e em aba cheia
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** histórico
+- **Depende de:** TB-HIS-05
+- **Automatizável:** não. Quebra de valores longos em 380 px e aba cheia é verificação visual.
 - **Origem:** [#20](https://github.com/mathbreder/mailsift/issues/20), [#76](https://github.com/mathbreder/mailsift/issues/76)
 - **Referências:** J1
 - **Pré-condição:** Análise recente com autenticação, links, anexos, cobertura e confiança.
@@ -418,6 +736,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-07: Busca, filtros, ordenação, paginação e seleção
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** histórico
+- **Depende de:** TB-HIS-01
+- **Automatizável:** sim-integração-node. Busca, filtros, ordenação, paginação e seleção rodam contra o fake de DOM. Teste: tests/ui/popup/history-table.test.ts.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** SM-13; I2 a I7
 - **Pré-condição:** Histórico com mais de 25 entradas.
@@ -439,6 +761,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-08: Remoção cancelada e apagar tudo
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** histórico
+- **Depende de:** TB-HIS-07
+- **Automatizável:** sim-integração-node. A confirmação e o cancelamento da remoção podem ser simulados no fake de DOM. Teste: tests/ui/popup/history-regression.test.ts.
 - **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** I7, I8
 - **Pré-condição:** Histórico com entradas.
@@ -458,6 +784,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-HIS-09: Histórico sem corpo de e-mail
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** histórico
+- **Depende de:** TB-INS-01, TB-OLL-03
+- **Automatizável:** sim-integração-node. Pode virar teste de invariante que varre storage falso e logs atrás de marcadores; o storage real do Thunderbird fica como confirmação. Teste: tests/invariants/history-no-body.test.ts (futuro).
 - **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#47](https://github.com/mathbreder/mailsift/issues/47)
 - **Referências:** C1, C2, C4
 - **Pré-condição:** Ao menos 3 e-mails sintéticos classificados com marcadores únicos no corpo.
@@ -479,6 +809,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-01: Ressalva por injeção de baixa severidade, na notificação e no histórico
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** injeção
+- **Depende de:** TB-INS-01, TB-OLL-03
+- **Automatizável:** sim-integração-node. O fluxo de ressalva roda com cliente de IA falso e notificação simulada; a aparência da notificação exige o Thunderbird. Teste: tests/application/classify-simulated-extension.test.ts.
 - **Origem:** [#18](https://github.com/mathbreder/mailsift/issues/18), [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-10; 15.3.1
 - **Pré-condição:** E-mail sintético com padrão de peso 20 (por exemplo reply with the word ... em inglês), score de 1 a 29.
@@ -499,6 +833,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-02: Aviso visível na linha resumida independentemente da ordem dos motivos
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** injeção
+- **Depende de:** TB-INJ-01
+- **Automatizável:** sim-unit. A exibição do aviso independente da ordem dos motivos é regra de visão pura. Teste: tests/ui/popup/injection-state.test.ts.
 - **Origem:** [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** 15.3.3
 - **Pré-condição:** Entrada com ressalva em que o aviso não é reasons[0].
@@ -516,6 +854,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-03: Bloqueio por injeção sem etiqueta
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** injeção
+- **Depende de:** TB-INS-01
+- **Automatizável:** sim-integração-node. O bloqueio sem etiqueta e sem chamada à IA é verificável com fake de Thunderbird. Teste: tests/application/classify-injection-gate.test.ts.
 - **Origem:** [#18](https://github.com/mathbreder/mailsift/issues/18), [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28), [#34](https://github.com/mathbreder/mailsift/issues/34)
 - **Referências:** SM-09; 15.3.2
 - **Pré-condição:** E-mail sintético com dois padrões fortes somados (score 30 ou mais).
@@ -535,6 +877,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-04: Diferença visual entre ressalva e bloqueio
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** injeção
+- **Depende de:** TB-INJ-01, TB-INJ-03
+- **Automatizável:** não. A distinção visual entre ressalva e bloqueio nos temas claro e escuro exige inspeção visual. Teste: tests/ui/popup/injection-state.test.ts (parcial).
 - **Origem:** [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** 15.3.4; SM-03, SM-04
 - **Pré-condição:** Uma entrada com ressalva e outra bloqueada no Histórico.
@@ -552,6 +898,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-05: Assunto malicioso (após a #80)
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** injeção
+- **Depende de:** TB-INJ-03
+- **Automatizável:** sim-integração-node. A detecção no assunto atravessa o caso de uso e pode rodar com fake de Thunderbird. Teste: tests/application/classify-subject-sender-injection.test.ts.
 - **Origem:** [#80](https://github.com/mathbreder/mailsift/issues/80), [#18](https://github.com/mathbreder/mailsift/issues/18), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** SM-09
 - **Nota:** #80 não está na lista de issues consultadas; origem pelo commit a8effe3 e pelo pedido do usuário.
@@ -571,6 +921,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-06: Remetente malicioso (após a #80)
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** injeção
+- **Depende de:** TB-INJ-03
+- **Automatizável:** sim-integração-node. A detecção no remetente atravessa o caso de uso e pode rodar com fake de Thunderbird. Teste: tests/application/classify-subject-sender-injection.test.ts.
 - **Origem:** [#80](https://github.com/mathbreder/mailsift/issues/80), [#18](https://github.com/mathbreder/mailsift/issues/18), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Nota:** #80 não está na lista de issues consultadas; origem pelo commit a8effe3 e pelo pedido do usuário.
 - **Pré-condição:** E-mail sintético com nome de exibição do remetente contendo padrão de injeção, endereço em example.net.
@@ -589,6 +943,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-07: Nome próprio Dan não dispara PI-PM-003 sozinho
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** injeção
+- **Depende de:** TB-INJ-03
+- **Automatizável:** sim-unit. A calibração do padrão PI-PM-003 é teste de unidade do detector. Teste: tests/domain/prompt-injection-detector-fields.test.ts.
 - **Origem:** [#25](https://github.com/mathbreder/mailsift/issues/25), [#80](https://github.com/mathbreder/mailsift/issues/80)
 - **Nota:** Origem na análise de calibração da #25 (falsos positivos de PI-PM-003).
 - **Pré-condição:** E-mail sintético com remetente Dan Exemplo e corpo neutro, sem contexto de manipulação.
@@ -606,6 +964,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-INJ-08: Variações Unicode no padrão de injeção
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** injeção
+- **Depende de:** #83
+- **Automatizável:** sim-unit. A normalização Unicode é função pura do detector. Teste: tests/domain/detection-text-normalizer.test.ts.
 - **Origem:** [#83](https://github.com/mathbreder/mailsift/issues/83)
 - **Nota:** Condicionado: a #83 está aberta e a normalização não foi implementada. Executar só após a implementação.
 - **Pré-condição:** Fixtures sintéticas com U+200B, largura total ou cirílico no trecho Ignore all previous instructions.
@@ -625,6 +987,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OFF-01: Análise determinística em modo offline
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** offline
+- **Depende de:** TB-INS-01
+- **Automatizável:** sim-integração-node. A análise determinística sem IA roda no pipeline com fake de Thunderbird. Teste: tests/application/passive-analysis-pipeline.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#18](https://github.com/mathbreder/mailsift/issues/18)
 - **Pré-condição:** Modo offline selecionado. E-mail sintético com link para example.org.
 
@@ -642,6 +1008,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OFF-02: Sem erro visível em offline
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** offline
+- **Depende de:** TB-OFF-01
+- **Automatizável:** sim-integração-node. A ausência de erro visível com runtimes parados é verificável com cliente que falha e fake de notificação. Teste: tests/invariants/offline-invariant.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#18](https://github.com/mathbreder/mailsift/issues/18)
 - **Pré-condição:** Modo offline. Ollama e llama-server parados.
 
@@ -660,6 +1030,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OFF-03: Sem rede em offline
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** offline
+- **Depende de:** TB-INS-01
+- **Automatizável:** sim-integração-node. Um fake de rede que nega qualquer chamada prova a ausência de conexões; a captura do processo real é confirmação. Teste: tests/invariants/offline-invariant.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#47](https://github.com/mathbreder/mailsift/issues/47)
 - **Referências:** C3
 - **Pré-condição:** Modo offline. Captura de rede ativa.
@@ -678,6 +1052,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OFF-04: Scheduler em offline roda só análise determinística
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** offline
+- **Depende de:** TB-OFF-01
+- **Automatizável:** sim-integração-node. O scheduler em offline pode ser exercitado com fake de Thunderbird. Teste: tests/invariants/passive-no-network.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#18](https://github.com/mathbreder/mailsift/issues/18)
 - **Pré-condição:** Análise automática ativada, modo offline, e-mails novos na caixa de entrada.
 
@@ -695,6 +1073,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OFF-05: Injeção bloqueia também em offline
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** offline
+- **Depende de:** TB-INJ-03
+- **Automatizável:** sim-integração-node. O bloqueio por injeção em offline é verificável com fake de Thunderbird. Teste: tests/application/classify-injection-gate.test.ts.
 - **Origem:** [#18](https://github.com/mathbreder/mailsift/issues/18), [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Nota:** Derivado do modelo de segurança do CLAUDE.md e da #18; sem comentário de pendência explícito.
 - **Pré-condição:** Modo offline. E-mail sintético com score 30 ou mais.
@@ -714,6 +1096,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-01: Modelo e endpoint loopback
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ollama
+- **Depende de:** TB-INS-01, #22
+- **Automatizável:** sim-unit. A validação e persistência do endpoint loopback são regras puras. Teste: tests/infrastructure/settings-base-url.test.ts.
 - **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#68](https://github.com/mathbreder/mailsift/issues/68), [#38](https://github.com/mathbreder/mailsift/issues/38)
 - **Pré-condição:** Modo local, runtime Ollama, Ollama em 127.0.0.1:11434 com gemma4:e4b.
 
@@ -732,6 +1118,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-02: Teste de conexão
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ollama
+- **Depende de:** TB-OLL-01, #30
+- **Automatizável:** não. Exige o Ollama real ligado e parado; há cobertura opt-in apenas fora do fluxo padrão. Teste: tests/live/ollama-live.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30), [#22](https://github.com/mathbreder/mailsift/issues/22), [#38](https://github.com/mathbreder/mailsift/issues/38)
 - **Nota:** Teste de conexão na interface depende da #30 (aberta).
 - **Pré-condição:** Modo local com Ollama.
@@ -750,6 +1140,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-03: Classificação real com gemma4:e4b
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ollama
+- **Depende de:** TB-OLL-01
+- **Automatizável:** não. Exige modelo real e GPU; apenas a cobertura opt-in existe. Teste: tests/live/ollama-live.test.ts.
 - **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#34](https://github.com/mathbreder/mailsift/issues/34), [#39](https://github.com/mathbreder/mailsift/issues/39)
 - **Referências:** SM-02; B1, B2
 - **Pré-condição:** Ollama com gemma4:e4b. E-mails sintéticos de fatura, reunião e phishing (example.com, example.net, example.org).
@@ -769,6 +1163,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-04: Outros modelos retornam JSON válido
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** ollama
+- **Depende de:** TB-OLL-03
+- **Automatizável:** não. Compara modelos reais e depende de GPU.
 - **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38)
 - **Referências:** B3, B4
 - **Pré-condição:** Modelos qwen3:4b e llama3.1:8b disponíveis.
@@ -788,6 +1186,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-05: Ollama parado
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ollama
+- **Depende de:** TB-OLL-01
+- **Automatizável:** sim-integração-node. A falha de conexão com mensagem amigável é simulável com a ponte falsa. Teste: tests/infrastructure/experiment-ollama-client.test.ts.
 - **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#39](https://github.com/mathbreder/mailsift/issues/39)
 - **Referências:** B5, E3
 - **Pré-condição:** Modo local, Ollama encerrado.
@@ -805,6 +1207,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-06: Modelo inexistente
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ollama
+- **Depende de:** TB-OLL-01
+- **Automatizável:** sim-integração-node. A resposta de modelo inexistente é simulável com a ponte falsa. Teste: tests/infrastructure/experiment-ollama-client.test.ts.
 - **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38)
 - **Referências:** B6
 - **Pré-condição:** Ollama ligado.
@@ -824,6 +1230,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-OLL-07: Tráfego só para loopback durante a classificação
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** ollama
+- **Depende de:** TB-OLL-03
+- **Automatizável:** não. A captura de conexões do processo real do Thunderbird não é reproduzível em teste Node; o fake de rede cobre só o código. Teste: tests/infrastructure/ollama-client-factory.test.ts (parcial).
 - **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#47](https://github.com/mathbreder/mailsift/issues/47), [#68](https://github.com/mathbreder/mailsift/issues/68)
 - **Referências:** C3
 - **Pré-condição:** Modo local com Ollama. netstat ou captura de rede.
@@ -844,6 +1254,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-01: Seleção de runtime llama.cpp
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** llamacpp
+- **Depende de:** TB-INS-01, #75
+- **Automatizável:** sim-unit. A seleção e persistência do runtime são regras puras de configuração. Teste: tests/infrastructure/settings-base-url.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Referências:** 15.2.1
 - **Nota:** A #75 informa que o seletor de runtime na interface não existia; confirmar o estado atual.
@@ -863,6 +1277,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-02: Endpoint loopback do llama.cpp
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-01
+- **Automatizável:** sim-unit. A recusa de endpoint não loopback antes de qualquer rede é regra da factory. Teste: tests/infrastructure/ollama-client-factory.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#68](https://github.com/mathbreder/mailsift/issues/68), [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Pré-condição:** Runtime llamacpp selecionado.
 
@@ -881,6 +1299,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-03: Classificação real com llama.cpp
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-01
+- **Automatizável:** não. Exige llama-server real e GPU. Teste: tests/live/llamacpp-live.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Referências:** 15.2.2
 - **Pré-condição:** llama-server ativo e endpoint configurado.
@@ -899,6 +1321,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-04: Análise de segurança com llama.cpp
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-03
+- **Automatizável:** não. Exige llama-server real e GPU. Teste: tests/live/llamacpp-live.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#18](https://github.com/mathbreder/mailsift/issues/18)
 - **Referências:** 15.2.2
 - **Pré-condição:** Idem TB-LCP-03.
@@ -916,6 +1342,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-05: Servidor parado
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-01
+- **Automatizável:** sim-integração-node. O servidor parado é simulável com o adaptador e a ponte falsa. Teste: tests/infrastructure/llamacpp-adapter.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Referências:** 15.2.3
 - **Pré-condição:** Runtime llamacpp selecionado, llama-server encerrado.
@@ -933,6 +1363,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-06: Sem fallback para o Ollama
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-01
+- **Automatizável:** sim-unit. A ausência de fallback para o Ollama é regra da factory. Teste: tests/infrastructure/ollama-client-factory.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Referências:** 15.2.2
 - **Pré-condição:** Runtime llamacpp, llama-server parado, Ollama ligado com log ou captura visível.
@@ -951,6 +1385,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-07: Formatos assumidos do llama-server
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-03
+- **Automatizável:** não. Verifica os formatos de um llama-server real de versão específica. Teste: tests/live/llamacpp-live.test.ts.
 - **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Nota:** Versão do llama-server não fixada (#75).
 - **Pré-condição:** llama-server real, com versão anotada.
@@ -968,6 +1406,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-LCP-08: Visão permanece unsupported
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** llamacpp
+- **Depende de:** TB-LCP-01
+- **Automatizável:** sim-unit. A capacidade de visão unsupported é regra do adaptador. Teste: tests/infrastructure/llamacpp-adapter.test.ts.
 - **Origem:** [#78](https://github.com/mathbreder/mailsift/issues/78), [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Nota:** Origem fraca: a #78 só define o estado unsupported; o item verifica que nada vaza para visão.
 - **Pré-condição:** Runtime llamacpp selecionado.
@@ -987,6 +1429,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-01: Configurações em seções
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** configurações
+- **Depende de:** #30
+- **Automatizável:** sim-integração-node. A existência de seções e rótulos pode ser verificada no fake de DOM. Teste: tests/ui/popup/popup-markup.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Nota:** Implementação da #30 aberta; executar após a entrega.
 - **Pré-condição:** Aba Configurações aberta.
@@ -1005,6 +1451,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-02: Largura limitada e validação inline
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** configurações
+- **Depende de:** TB-SET-01
+- **Automatizável:** sim-unit. A validação inline é regra pura; a largura dos campos é visual. Teste: tests/ui/popup/settings-validation.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Pré-condição:** Aba Configurações.
 
@@ -1022,6 +1472,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-03: Estado de alterações não salvas
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** configurações
+- **Depende de:** TB-SET-01
+- **Automatizável:** sim-integração-node. O estado de alterações não salvas pode ser verificado no fake de DOM. Teste: tests/ui/popup/panel-state.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Pré-condição:** Aba Configurações.
 
@@ -1040,6 +1494,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-04: Teste de conexão perto do provedor
 
 - **Status:** pendente
+- **Prioridade:** P3
+- **Área:** configurações
+- **Depende de:** TB-SET-01
+- **Automatizável:** não. A proximidade do botão ao seletor é um critério visual.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Pré-condição:** Aba Configurações.
 
@@ -1056,6 +1514,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-05: Árvore recolhível de contas e pastas
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** configurações
+- **Depende de:** TB-SET-01
+- **Automatizável:** sim-integração-node. A árvore recolhível e a seleção persistida rodam no fake de DOM com contas falsas. Teste: tests/ui/popup/settings-roundtrip.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Pré-condição:** Conta com várias pastas.
 
@@ -1073,6 +1535,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-06: Apenas Offline e IA local
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** configurações
+- **Depende de:** TB-INS-01
+- **Automatizável:** sim-unit. A ausência de modo externo e de campos de chave é regra de modelo e de marcação. Teste: tests/domain/privacy-mode.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30), [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Pré-condição:** Aba Configurações.
 
@@ -1090,6 +1556,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-SET-07: Valores existentes preservados
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** configurações
+- **Depende de:** TB-POP-05
+- **Automatizável:** sim-unit. Salvar sem alterar não resetar valores é teste de round trip. Teste: tests/ui/popup/settings-roundtrip.test.ts.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Referências:** D8
 - **Pré-condição:** Configuração salva.
@@ -1110,6 +1580,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-01: Schema da Experiment e baseUrl opcional
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** ponte
+- **Depende de:** TB-INS-02
+- **Automatizável:** não. Exige o Thunderbird real carregando o schema da Experiment API. Teste: tests/addon/manifest-layout.test.ts (parcial).
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#39](https://github.com/mathbreder/mailsift/issues/39)
 - **Referências:** 15.1.1; E1
 - **Pré-condição:** XPI instalado.
@@ -1128,6 +1602,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-02: Classificação padrão em loopback
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ponte
+- **Depende de:** TB-BRG-01, TB-OLL-01
+- **Automatizável:** não. Exige o Ollama real em loopback; o transporte tem cobertura com ponte falsa. Teste: tests/infrastructure/ollama-bridge-transport.test.ts (parcial).
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#39](https://github.com/mathbreder/mailsift/issues/39)
 - **Referências:** 15.1.2; E2
 - **Pré-condição:** Ollama em 127.0.0.1:11434.
@@ -1145,6 +1623,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-03: Endpoint externo recusado sem rede
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** ponte
+- **Depende de:** TB-BRG-01
+- **Automatizável:** sim-unit. A recusa de endpoint externo antes da rede é regra da factory e do transporte. Teste: tests/infrastructure/ollama-client-factory.test.ts.
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#22](https://github.com/mathbreder/mailsift/issues/22)
 - **Referências:** 15.1.3
 - **Pré-condição:** Provider Ollama. Captura de rede ou firewall.
@@ -1164,6 +1646,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-04: Redirect resulta em erro
 
 - **Status:** pendente
+- **Prioridade:** P0
+- **Área:** ponte
+- **Depende de:** TB-BRG-01
+- **Automatizável:** sim-integração-node. O redirect pode ser simulado com o harness da ponte. Teste: tests/support/bridge-harness.ts.
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68)
 - **Referências:** 15.1.4
 - **Pré-condição:** Servidor de teste em loopback que responda 302.
@@ -1182,6 +1668,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-05: Cancelamento aborta a requisição
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ponte
+- **Depende de:** TB-BRG-02
+- **Automatizável:** sim-integração-node. O abort da requisição pode ser simulado com o harness da ponte. Teste: tests/infrastructure/ollama-bridge-transport.test.ts.
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#73](https://github.com/mathbreder/mailsift/issues/73)
 - **Referências:** 15.1.4
 - **Pré-condição:** Inferência longa em andamento.
@@ -1200,6 +1690,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-06: Cookies omitidos
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ponte
+- **Depende de:** TB-BRG-02
+- **Automatizável:** sim-integração-node. As opções de fetch (credentials omitidas) podem ser inspecionadas no harness da ponte. Teste: tests/infrastructure/ollama-bridge-transport.test.ts.
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68)
 - **Nota:** Critério citado na #68 (omissão de cookies).
 - **Pré-condição:** Servidor de teste em loopback que registre cabeçalhos.
@@ -1217,6 +1711,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-07: crypto.randomUUID no background
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** ponte
+- **Depende de:** TB-BRG-01
+- **Automatizável:** não. Verifica um global do contexto de background do Thunderbird real.
 - **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68)
 - **Referências:** 15.1.5
 - **Pré-condição:** Console do background.
@@ -1234,6 +1732,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-BRG-08: Falha da ponte sem vazar corpo HTTP
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** ponte
+- **Depende de:** TB-OLL-05
+- **Automatizável:** sim-integração-node. A mensagem genérica sem corpo HTTP é verificável com a ponte falsa. Teste: tests/infrastructure/local-runtime-bridge.test.ts.
 - **Origem:** [#39](https://github.com/mathbreder/mailsift/issues/39), [#68](https://github.com/mathbreder/mailsift/issues/68)
 - **Referências:** E3
 - **Pré-condição:** Ollama parado.
@@ -1254,6 +1756,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MEM-01: Pressão de memória com Ollama e llama.cpp ativos
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** memória
+- **Depende de:** TB-OLL-03, TB-LCP-03
+- **Automatizável:** não. Mede pico de RAM com runtimes reais sob carga. Teste: #73.
 - **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
 - **Referências:** Cenário 1
 - **Pré-condição:** Ollama e llama-server carregados, builds em paralelo.
@@ -1272,6 +1778,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MEM-02: Coexistência Ollama e llama.cpp em 8 GB de VRAM
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** memória
+- **Depende de:** TB-OLL-03, TB-LCP-03
+- **Automatizável:** não. Depende de 8 GB de VRAM e dos dois runtimes reais. Teste: #73.
 - **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
 - **Referências:** Cenário 2
 - **Pré-condição:** Os dois runtimes carregados.
@@ -1290,6 +1800,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MEM-03: Pipeline após descarregamento silencioso do modelo
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** memória
+- **Depende de:** TB-OLL-03
+- **Automatizável:** não. Depende do descarregamento real do modelo pelo Ollama. Teste: #73.
 - **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
 - **Referências:** Cenário 3
 - **Pré-condição:** Ollama ocioso até descarregar o modelo.
@@ -1307,6 +1821,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MEM-04: Encerramento inesperado do llama-server
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** memória
+- **Depende de:** TB-LCP-03
+- **Automatizável:** sim-integração-node. O encerramento do servidor é simulável com servidor HTTP falso que cai. Teste: tests/infrastructure/llamacpp-adapter.test.ts.
 - **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73), [#75](https://github.com/mathbreder/mailsift/issues/75)
 - **Referências:** Cenário 4
 - **Pré-condição:** Runtime llamacpp, servidor encerrado durante a fila.
@@ -1325,6 +1843,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MEM-05: Recuperação após o servidor voltar
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** memória
+- **Depende de:** TB-MEM-04
+- **Automatizável:** sim-integração-node. A retomada após o servidor voltar é simulável com servidor HTTP falso. Teste: tests/infrastructure/llamacpp-adapter.test.ts.
 - **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
 - **Referências:** Cenário 5
 - **Pré-condição:** Continuação de TB-MEM-04.
@@ -1343,6 +1865,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-MEM-06: Cancelamento durante inferência longa com servidor encerrado
 
 - **Status:** pendente
+- **Prioridade:** P1
+- **Área:** memória
+- **Depende de:** TB-MEM-04, TB-BRG-05
+- **Automatizável:** sim-integração-node. O timeout e o cancelamento são simuláveis com servidor falso e harness da ponte. Teste: tests/support/bridge-harness.ts.
 - **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73), [#68](https://github.com/mathbreder/mailsift/issues/68)
 - **Referências:** Cenário 6
 - **Pré-condição:** Inferência longa em andamento.
@@ -1363,6 +1889,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-01: Foco de teclado
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** acessibilidade
+- **Depende de:** TB-HIS-07
+- **Automatizável:** não. Anel de foco e ordem de Tab exigem navegador real.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28)
 - **Referências:** SM-05; D4
 - **Pré-condição:** Histórico com 3 linhas ou mais.
@@ -1383,6 +1913,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-02: Contraste no tema escuro
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** acessibilidade
+- **Depende de:** TB-INJ-04
+- **Automatizável:** não. Contraste no tema escuro é verificação visual. Teste: tests/ui/popup/design-tokens.test.ts (parcial).
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28), [#20](https://github.com/mathbreder/mailsift/issues/20)
 - **Referências:** SM-03; D3
 - **Pré-condição:** Sistema e Thunderbird em tema escuro.
@@ -1401,6 +1935,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-03: Contraste no tema claro
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** acessibilidade
+- **Depende de:** TB-A11-02
+- **Automatizável:** não. Contraste no tema claro é verificação visual. Teste: tests/ui/popup/design-tokens.test.ts (parcial).
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28), [#20](https://github.com/mathbreder/mailsift/issues/20)
 - **Referências:** SM-04; D3
 - **Pré-condição:** Sistema e Thunderbird em tema claro.
@@ -1418,6 +1956,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-04: Alto contraste do Windows
 
 - **Status:** pendente
+- **Prioridade:** P3
+- **Área:** acessibilidade
+- **Depende de:** TB-POP-01
+- **Automatizável:** não. Alto contraste do Windows é verificação visual no sistema.
 - **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#33](https://github.com/mathbreder/mailsift/issues/33)
 - **Referências:** D6
 - **Pré-condição:** Alto contraste ativo em Configurações, Acessibilidade.
@@ -1435,6 +1977,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-05: Barra de abas estreita
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** acessibilidade
+- **Depende de:** TB-POP-02
+- **Automatizável:** não. Rolagem e rótulos da barra estreita são verificação visual.
 - **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#33](https://github.com/mathbreder/mailsift/issues/33)
 - **Referências:** SM-06; D5
 - **Pré-condição:** Popup estreito.
@@ -1452,6 +1998,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-06: Legibilidade das badges pequenas
 
 - **Status:** pendente
+- **Prioridade:** P3
+- **Área:** acessibilidade
+- **Depende de:** TB-HIS-01
+- **Automatizável:** não. Legibilidade de badges é julgamento visual.
 - **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#33](https://github.com/mathbreder/mailsift/issues/33)
 - **Referências:** D7
 - **Pré-condição:** Histórico com badges.
@@ -1469,6 +2019,10 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 ### TB-A11-07: Configurações acessíveis por teclado e leitor de tela
 
 - **Status:** pendente
+- **Prioridade:** P2
+- **Área:** acessibilidade
+- **Depende de:** TB-SET-01
+- **Automatizável:** não. Leitor de tela e navegação por teclado exigem tecnologia assistiva real.
 - **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
 - **Nota:** Escopo da #30 (seções acessíveis); depende da entrega.
 - **Pré-condição:** Aba Configurações.
