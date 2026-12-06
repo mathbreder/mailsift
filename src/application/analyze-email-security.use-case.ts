@@ -43,6 +43,7 @@ import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
 import type { SenderObservation } from '../domain/sender-profile.js';
 import { reconcileSuggestedAction } from '../domain/suggested-action.js';
 import { analysisConfidenceOf } from '../domain/analysis-coverage.js';
+import { authenticationFailureOf, toHistorySignals } from '../domain/security-history-evidence.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
 const log = logger.scoped('security');
@@ -317,6 +318,10 @@ export class AnalyzeEmailSecurityUseCase {
         confidence: verdict.confidence,
         analysisConfidence: verdict.analysisConfidence,
         coverage: verdict.coverage,
+        signals: toHistorySignals(verdict.detectedSignals),
+        authenticationFailure: verdict.coverage
+          ? authenticationFailureOf(verdict.detectedSignals, verdict.coverage)
+          : undefined,
         summary: verdict.summary,
         reasons: verdict.reasons,
       });

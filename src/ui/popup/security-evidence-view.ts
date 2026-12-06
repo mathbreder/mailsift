@@ -14,6 +14,14 @@ import type {
   AuthenticationCoverage,
   CoverageLevel,
 } from '../../domain/analysis-coverage.js';
+import {
+  readAuthenticationFailure,
+  readHistorySignals,
+  SIGNAL_CATEGORIES,
+  type AuthenticationFailureState,
+  type HistorySignalSeverity,
+} from '../../domain/security-history-evidence.js';
+import type { SecurityRuleCategory } from '../../domain/security-evidence/rule-registry.js';
 
 export const EVIDENCE_NOT_RECORDED_TEXT = 'Não registrado no histórico';
 
@@ -34,10 +42,47 @@ export const ANALYSIS_CONFIDENCE_LABELS: Readonly<Record<AnalysisConfidence, str
   low: 'Baixa',
 };
 
+export const AUTHENTICATION_FAILURE_LABELS: Readonly<Record<AuthenticationFailureState, string>> = {
+  failed: 'Falha de autenticação detectada',
+  not_detected: 'Nenhuma falha detectada',
+  unknown: 'Desconhecido: autenticação não verificável',
+};
+
+export const SIGNAL_CATEGORY_LABELS: Readonly<Record<SecurityRuleCategory, string>> = {
+  auth: 'Autenticação',
+  domain: 'Domínio',
+  sender: 'Remetente',
+  link: 'Link',
+  attachment: 'Anexo',
+  content: 'Conteúdo',
+  history: 'Histórico do remetente',
+  composite: 'Combinado',
+};
+
+export const SIGNAL_SEVERITY_LABELS: Readonly<Record<HistorySignalSeverity, string>> = {
+  info: 'informativo',
+  low: 'baixa',
+  medium: 'média',
+  high: 'alta',
+  critical: 'crítica',
+};
+
+export const NO_SIGNALS_TEXT = 'Nenhum sinal detectado';
+
 /** The stored fields the evidence view reads. Typed as unknown: storage may be stale or malformed. */
 export interface StoredEvidenceFields {
   coverage?: unknown;
   analysisConfidence?: unknown;
+  signals?: unknown;
+  authenticationFailure?: unknown;
+}
+
+/** One category line: how many signals, and the codes with their severity. */
+export interface SignalGroupView {
+  category: SecurityRuleCategory;
+  label: string;
+  count: number;
+  items: ReadonlyArray<{ code: string; severity: string }>;
 }
 
 export interface EvidenceView {
@@ -46,6 +91,11 @@ export interface EvidenceView {
   attachments: string;
   coverageLevel: string;
   analysisConfidence: string;
+}
+
+export interface SignalEvidenceView {
+  authenticationFailure: string;
+  signalGroups: SignalGroupView[] | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -104,4 +154,37 @@ export function buildEvidenceView(entry: StoredEvidenceFields): EvidenceView {
     coverageLevel: labelOf(coverage?.level, COVERAGE_LEVEL_LABELS),
     analysisConfidence: labelOf(entry.analysisConfidence, ANALYSIS_CONFIDENCE_LABELS),
   };
+}
+
+/** Display data for the stored signals and authentication failure state (#76). */
+export function buildSignalEvidenceView(entry: StoredEvidenceFields): SignalEvidenceView {
+  return {
+    authenticationFailure: failureText(entry.authenticationFailure),
+    signalGroups: buildSignalGroups(entry.signals),
+  };
+}
+
+function failureText(raw: unknown): string {
+  const state = readAuthenticationFailure(raw);
+  return state ? AUTHENTICATION_FAILURE_LABELS[state] : EVIDENCE_NOT_RECORDED_TEXT;
+}
+
+/**
+ * Groups stored signals by category, in a fixed category order. Returns
+ * undefined when the entry has no recorded signals field (older entry), and an
+ * empty list when the field is present and no signal was detected.
+ */
+function buildSignalGroups(raw: unknown): SignalGroupView[] | undefined {
+  const signals = readHistorySignals(raw);
+  if (!signals) return undefined;
+  const groups: SignalGroupView[] = [];
+  for (const category of SIGNAL_CATEGORIES) {
+    const items = signals
+      .filter((signal) => signal.category === category)
+      .map((signal) => ({ code: signal.code, severity: SIGNAL_SEVERITY_LABELS[signal.severity] }));
+    if (items.length > 0) {
+      groups.push({ category, label: SIGNAL_CATEGORY_LABELS[category], count: items.length, items });
+    }
+  }
+  return groups;
 }

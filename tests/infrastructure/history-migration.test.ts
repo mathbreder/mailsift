@@ -393,3 +393,32 @@ describe('security verdict history migration', () => {
     expect(entries[0]).not.toHaveProperty('raw');
   });
 });
+
+describe('security history: entries without signal fields', () => {
+  it('reads an entry saved before signals and authentication failure were recorded', async () => {
+    await browser.storage.local.set({ [SECURITY_KEY]: [legacySecurityRecord] });
+
+    const entries = await securityVerdictHistoryRepo.getAll();
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].signals).toBeUndefined();
+    expect(entries[0].authenticationFailure).toBeUndefined();
+  });
+
+  it('keeps signals and authentication failure through add and update', async () => {
+    const id = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Synthetic',
+      emailFrom: 'alice@example.com',
+      success: true,
+      signals: [{ code: 'link_shortener', category: 'link', severity: 'medium' }],
+      authenticationFailure: 'not_detected',
+    });
+    await securityVerdictHistoryRepo.update(id, { summary: 'ok' });
+
+    const [entry] = await securityVerdictHistoryRepo.getAll();
+
+    expect(entry.signals).toEqual([{ code: 'link_shortener', category: 'link', severity: 'medium' }]);
+    expect(entry.authenticationFailure).toBe('not_detected');
+  });
+});

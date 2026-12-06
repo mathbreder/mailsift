@@ -12,8 +12,9 @@
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
+import { INJECTION_STATE_EXPLANATIONS, INJECTION_STATE_LABELS } from './injection-state.js';
 import { latestEntry, type HistoryTableGroup } from './history-table.js';
-import { buildEvidenceView, EVIDENCE_NOT_RECORDED_TEXT } from './security-evidence-view.js';
+import { buildEvidenceView, buildSignalEvidenceView, EVIDENCE_NOT_RECORDED_TEXT, NO_SIGNALS_TEXT } from './security-evidence-view.js';
 import {
   organizationalStatusText,
   securityStatusText,
@@ -136,18 +137,35 @@ function appendSecurityDetails(doc: RenderDocument, container: HTMLElement, entr
 /**
  * Structured evidence, one row per kind. Every value comes from the stored
  * `coverage` and `analysisConfidence`; a missing or malformed value is shown as
- * "Não registrado no histórico". Signals are not stored in the history yet, so
- * that row always shows the same text.
+ * "Não registrado no histórico". Signals are grouped by category from the stored
+ * codes, categories and severities; entries saved before they were recorded show
+ * the not-recorded text. Everything is set through `textContent`.
  */
 function appendEvidenceDetails(doc: RenderDocument, container: HTMLElement, entry: SecurityHistoryEntry): void {
   const view = buildEvidenceView(entry);
+  const signalView = buildSignalEvidenceView(entry);
   container.appendChild(el(doc, 'div', 'detail__block-label', 'Evidências de segurança'));
   container.appendChild(detailRow(doc, 'Autenticação', view.authentication));
   container.appendChild(detailRow(doc, 'Links', view.links));
   container.appendChild(detailRow(doc, 'Anexos', view.attachments));
-  container.appendChild(detailRow(doc, 'Sinais detectados', EVIDENCE_NOT_RECORDED_TEXT));
+  container.appendChild(detailRow(doc, 'Falha de autenticação', signalView.authenticationFailure));
+  container.appendChild(detailRow(doc, 'Sinais detectados', signalGroupsValue(doc, signalView.signalGroups)));
   container.appendChild(detailRow(doc, 'Cobertura da análise', view.coverageLevel));
   container.appendChild(detailRow(doc, 'Confiança da análise', view.analysisConfidence));
+}
+
+function signalGroupsValue(
+  doc: RenderDocument,
+  groups: ReturnType<typeof buildSignalEvidenceView>['signalGroups']
+): string | HTMLElement {
+  if (!groups) return EVIDENCE_NOT_RECORDED_TEXT;
+  if (groups.length === 0) return NO_SIGNALS_TEXT;
+  const list = el(doc, 'ul', 'detail__list');
+  for (const group of groups) {
+    const codes = group.items.map((item) => item.code + ' (' + item.severity + ')').join(', ');
+    list.appendChild(el(doc, 'li', undefined, group.label + ' (' + group.count + '): ' + codes));
+  }
+  return list;
 }
 
 function appendRunHistory(doc: RenderDocument, container: HTMLElement, group: HistoryTableGroup): void {
@@ -184,6 +202,13 @@ export function renderHistoryDetails(
   details.appendChild(detailRow(doc, 'Conta', NOT_RECORDED_ACCOUNT_TEXT));
   details.appendChild(detailRow(doc, 'Status organizacional', organizationalStatusText(record)));
   details.appendChild(detailRow(doc, 'Status de segurança', securityStatusText(record) + scoreSuffix(record)));
+  if (record.injectionState !== 'none') {
+    const state = record.injectionState;
+    const stateBox = el(doc, 'div');
+    stateBox.appendChild(injectionBadge(doc, state));
+    stateBox.appendChild(el(doc, 'div', 'detail__note', INJECTION_STATE_EXPLANATIONS[state]));
+    details.appendChild(detailRow(doc, 'Prompt injection', stateBox));
+  }
 
   const latestOrg = latestEntry(group.orgEntries);
   const latestSecurity = latestEntry(group.securityEntries);
@@ -204,6 +229,12 @@ function scoreSuffix(record: Pick<HistoryRecord, 'riskScore'>): string {
   return record.riskScore === null ? '' : ' · ' + record.riskScore;
 }
 
+function injectionBadge(doc: RenderDocument, state: 'caveat' | 'blocked'): HTMLElement {
+  const node = badge(doc, INJECTION_STATE_LABELS[state], 'badge--injection-' + state);
+  node.setAttribute('data-injection', state);
+  return node;
+}
+
 function securityCell(doc: RenderDocument, record: HistoryRecord): HTMLTableCellElement {
   const text = securityStatusText(record) + scoreSuffix(record);
   const cell = el(doc, 'td', 'history-table__security') as HTMLTableCellElement;
@@ -213,6 +244,11 @@ function securityCell(doc: RenderDocument, record: HistoryRecord): HTMLTableCell
       ? badge(doc, text, riskClassFor(record.securityClassification))
       : el(doc, 'span', 'history-table__security-label', text);
   cell.appendChild(label);
+  if (record.injectionState !== 'none') {
+    cell.setAttribute('data-injection', record.injectionState);
+    cell.title = text + ' — ' + INJECTION_STATE_LABELS[record.injectionState];
+    cell.appendChild(injectionBadge(doc, record.injectionState));
+  }
   if (record.addressTrustLabel) {
     cell.appendChild(badge(doc, record.addressTrustLabel, 'badge--address'));
   }
@@ -241,6 +277,10 @@ export function renderHistoryRow(
   summary.tabIndex = 0;
   summary.setAttribute('data-key', record.key);
   summary.setAttribute('aria-expanded', 'false');
+  if (record.injectionState !== 'none') {
+    summary.setAttribute('data-injection', record.injectionState);
+    summary.classList.toggle('history-table__row--injection-' + record.injectionState, true);
+  }
 
   const checkbox = doc.createElement('input') as HTMLInputElement;
   checkbox.type = 'checkbox';

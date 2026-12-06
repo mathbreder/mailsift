@@ -86,6 +86,7 @@ describe('toHistoryStatus', () => {
       riskScore: 80,
       organizationalStatus: 'classified',
       organizationalCategories: 'billing, invoice',
+      injectionState: 'none',
     });
   });
 
