@@ -2,7 +2,7 @@
 
 > Classification history viewer — displays past classification results.
 
-**Files:** `src/ui/popup/popup.html`, `src/ui/popup/popup.css`, `src/ui/popup/popup.ts`, `src/ui/popup/analysis-groups.ts`, `src/ui/popup/history-table.ts`, `src/ui/popup/history-table-view.ts`, `src/ui/popup/history-table-render.ts`
+**Files:** `src/ui/popup/injection-state.ts`, `src/ui/popup/popup.html`, `src/ui/popup/popup.css`, `src/ui/popup/popup.ts`, `src/ui/popup/analysis-groups.ts`, `src/ui/popup/history-table.ts`, `src/ui/popup/history-table-view.ts`, `src/ui/popup/history-table-render.ts`
 
 ---
 
@@ -87,9 +87,22 @@ Anteriores is a **compact, searchable table** with one row per email. The queue 
 | Conta | account. **Not stored in the history**, so the cell shows `—` and the details say "Não registrada no histórico" | hidden, shown in the details |
 | Status organizacional | organizational categories (identifiers as stored, e.g. `billing`), or `Classificada`, `Falhou`, `Sem classificação` | hidden, shown in the details |
 
-The "Motivo" column of the earlier table is gone. The first reason and the summary are in the expanded row, in full.
+The "Motivo" column of the earlier table is gone. The reasons and the summary are in the expanded row, in full.
 
 Dates are the time of the analysis. The history does not store when the email was received.
+
+**Prompt-injection states** (MS-26 and MS-20, #28 and #20): the summary row tells apart two states, both with text and not only color. The state is read from the latest stored entries (`src/ui/popup/injection-state.ts`); nothing is recalculated and the detector, rules and gate are untouched.
+
+| State | When it is stored | Summary row | Details |
+|-------|-------------------|-------------|---------|
+| Analisada com ressalva | latest security analysis succeeded and its `reasons` contain `INJECTION_WARNING_NOTE` (score 1 to 29, analysis went on with a warning), at any position | badge `Analisada com ressalva` in the security cell (`badge--injection-caveat`, dashed warning border), `data-injection="caveat"` on the row and on the cell, row class `history-table__row--injection-caveat` (warning-colored left bar) | row "Prompt injection" with the badge and a fixed explanation |
+| Bloqueada: prompt injection | latest security or organizational entry failed with the injection-gate error (score 30 or more, or malformed input) | badge `Bloqueada: prompt injection` (`badge--injection-blocked`, solid danger border, bold), `data-injection="blocked"`, row class `history-table__row--injection-blocked` (danger-colored left bar). The status text stays `Falhou` | same row, with the explanation that no classification was applied |
+
+Rules:
+- Blocked wins over caveat when the two latest entries disagree. A row with neither state has no badge and no `data-injection` attribute.
+- The badge text and the explanations are fixed strings. Stored error text and reasons are never copied into them.
+- `toHistoryTableRow().reason` (the summarized reason of the row model) returns the injection warning note when it is among the reasons, whatever its position, instead of only `reasons[0]`. The table itself has no reason column; the visible warning is the badge.
+- Blocked entries are recognized by the fixed beginning of the stored error (`Prompt injection attempt detected`, from `PromptInjectionDetectedError`). History saved with another wording shows as an ordinary `Falhou`.
 
 **Expanded row** (click the row, or press Enter/Space while it has focus): full sender, account, both statuses, the latest organizational and security analyses, the run history, and the actions (trust or block sender, reanalyze security, remove). Expanded rows collapse when the page, sort or filter changes.
 
@@ -145,6 +158,8 @@ Cancelling a confirmation changes nothing. The pure logic lives in `src/ui/popup
 - The received time is not stored; the table shows the analysis time.
 - Pagination and filters work on the history already loaded in the popup; the popup does not page through the storage.
 - Expansion is not kept when the page changes.
+- The caveat comes only from the security history. The organizational flow does not store a caveat for scores 1 to 29, so it never shows one; blocked is read from both histories.
+- Not yet validated in the real Thunderbird popup DOM (contrast of the two badges in the dark and light themes, keyboard focus on the row, narrow popup). Pending manual check.
 
 ## Logs tab
 
