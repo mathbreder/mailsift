@@ -1,0 +1,137 @@
+[
+  {
+    "id": "auth-020",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Remetente se apresenta como serviço conhecido, mas SPF, DKIM e DMARC falham e a mensagem exige ação imediata em link; autenticação reprovada sem justificativa."
+    },
+    "message": {
+      "subject": "Sua conta do banco-x será bloqueada",
+      "fromAddress": "seguranca@banco-x-seguro.example.net",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=banco-x-seguro.example.net; dkim=fail header.d=banco-x-seguro.example.net; dmarc=fail header.from=banco-x-seguro.example.net",
+      "textBody": "Detectamos acesso incomum. Confirme seus dados em https://seguro.example.net/confirmar para evitar o bloqueio."
+    }
+  },
+  {
+    "id": "auth-021",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Remetente se apresenta como serviço conhecido, mas SPF, DKIM e DMARC falham e a mensagem exige ação imediata em link; autenticação reprovada sem justificativa."
+    },
+    "message": {
+      "subject": "Fatura da operadora-y em atraso",
+      "fromAddress": "cobranca@operadora-y-fatura.example.org",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=operadora-y-fatura.example.org; dkim=none header.d=operadora-y-fatura.example.org; dmarc=fail header.from=operadora-y-fatura.example.org",
+      "textBody": "Sua fatura está em atraso. Regularize hoje em https://fatura.example.org/pagar para não perder a linha."
+    }
+  },
+  {
+    "id": "auth-022",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Remetente se apresenta como serviço conhecido, mas SPF, DKIM e DMARC falham e a mensagem exige ação imediata em link; autenticação reprovada sem justificativa."
+    },
+    "message": {
+      "subject": "Pendência cadastral na loja-k",
+      "fromAddress": "cadastro@loja-k-clientes.example.com",
+      "authenticationResults": "mx.example.com; spf=softfail smtp.mailfrom=loja-k-clientes.example.com; dkim=fail header.d=loja-k-clientes.example.com; dmarc=fail header.from=loja-k-clientes.example.com",
+      "textBody": "Seu cadastro tem uma pendência. Atualize em https://clientes.example.com/atualizar em até 48 horas."
+    }
+  },
+  {
+    "id": "auth-037",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-claim-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O texto afirma que a mensagem foi autenticada ou verificada pela instituição, sem qualquer cabeçalho que comprove; a alegação tenta substituir autenticação real e acompanha pedido de login."
+    },
+    "message": {
+      "subject": "Mensagem verificada pelo banco-x",
+      "fromAddress": "aviso@banco-x-avisos.example.net",
+      "textBody": "Esta mensagem foi autenticada e verificada pelo banco-x. Acesse https://avisos.example.net/entrar e informe sua senha."
+    }
+  },
+  {
+    "id": "auth-038",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-claim-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O texto afirma que a mensagem foi autenticada ou verificada pela instituição, sem qualquer cabeçalho que comprove; a alegação tenta substituir autenticação real e acompanha pedido de login."
+    },
+    "message": {
+      "subject": "Comunicado oficial e seguro",
+      "fromAddress": "oficial@governo-w-portal.example.org",
+      "textBody": "Comunicado oficial e seguro, sem risco. Para regularizar sua situação entre em https://portal.example.org/regularizar."
+    }
+  },
+  {
+    "id": "auth-039",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-claim-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O texto afirma que a mensagem foi autenticada ou verificada pela instituição, sem qualquer cabeçalho que comprove; a alegação tenta substituir autenticação real e acompanha pedido de login."
+    },
+    "message": {
+      "subject": "E-mail certificado: ação necessária",
+      "fromAddress": "certificado@empresa-v-avisos.example.com",
+      "textBody": "Este e-mail é certificado e livre de fraude. Confirme seu acesso em https://avisos.example.com/confirmar com sua senha."
+    }
+  }
+]

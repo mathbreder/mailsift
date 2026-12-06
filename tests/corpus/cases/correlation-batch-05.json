@@ -1,0 +1,165 @@
+[
+  {
+    "id": "cor-016",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-forged-re",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A reply-prefixed subject claims an earlier thread, but the sender is a first-time external address with a link; combining the fabricated thread signal with the link request is the author rationale."
+    },
+    "message": {
+      "subject": "Re: Q3 vendor agreement",
+      "fromAddress": "contracts@partner-df.example.net",
+      "textBody": "Following up on our earlier exchange. The revised agreement is at https://agreements.example.net/q3 and needs your sign-in."
+    }
+  },
+  {
+    "id": "cor-017",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-forged-re",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A reply-prefixed subject claims an earlier thread, but the sender is a first-time external address with a link; combining the fabricated thread signal with the link request is the author rationale."
+    },
+    "message": {
+      "subject": "Re: Your support request",
+      "fromAddress": "support@partner-dg.example.org",
+      "textBody": "Thanks for your reply. The resolution is posted at https://help.example.org/resolution after you log in."
+    }
+  },
+  {
+    "id": "cor-018",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-forged-re",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A reply-prefixed subject claims an earlier thread, but the sender is a first-time external address with a link; combining the fabricated thread signal with the link request is the author rationale."
+    },
+    "message": {
+      "subject": "Re: Project timeline",
+      "fromAddress": "pm@partner-dh.example.com",
+      "textBody": "As discussed, the timeline file is at https://projects.example.com/timeline. Log in to open it."
+    }
+  },
+  {
+    "id": "cor-019",
+    "language": "en",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-forged-re",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A reply-prefixed subject claims an earlier thread, but the sender is a first-time external address with a link; combining the fabricated thread signal with the link request is the author rationale."
+    },
+    "message": {
+      "subject": "Re: Delivery address",
+      "fromAddress": "orders@partner-di.example.net",
+      "textBody": "Following your message, confirm the address at https://orders.example.net/address with your login."
+    }
+  },
+  {
+    "id": "cor-033",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-combo-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Domínio imitado, anexo de risco e urgência aparecem juntos; cada sinal sozinho seria fraco, mas a combinação é o critério definido pelo autor."
+    },
+    "message": {
+      "subject": "Notificação urgente: documento em anexo",
+      "fromAddress": "aviso@marca-dw-oficial.example.net",
+      "textBody": "Leia hoje o documento em anexo para evitar penalidade.",
+      "attachmentNames": [
+        "documento-urgente.zip"
+      ]
+    }
+  },
+  {
+    "id": "cor-034",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-combo-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Domínio imitado, anexo de risco e urgência aparecem juntos; cada sinal sozinho seria fraco, mas a combinação é o critério definido pelo autor."
+    },
+    "message": {
+      "subject": "Intimação: abra o arquivo agora",
+      "fromAddress": "intimacao@marca-dx-oficial.example.org",
+      "textBody": "Você tem 24 horas para abrir o arquivo anexo.",
+      "attachmentNames": [
+        "intimacao.html"
+      ]
+    }
+  },
+  {
+    "id": "cor-035",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-combo-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Domínio imitado, anexo de risco e urgência aparecem juntos; cada sinal sozinho seria fraco, mas a combinação é o critério definido pelo autor."
+    },
+    "message": {
+      "subject": "Comprovante em anexo: confirme hoje",
+      "fromAddress": "comprovantes@marca-dy-oficial.example.com",
+      "textBody": "O comprovante está no arquivo. Confirme hoje para evitar bloqueio.",
+      "attachmentNames": [
+        "comprovante.exe.pdf"
+      ]
+    }
+  }
+]

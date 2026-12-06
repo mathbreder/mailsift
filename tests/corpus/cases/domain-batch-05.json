@@ -1,0 +1,201 @@
+[
+  {
+    "id": "dom-023",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-punycode",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The link host uses an xn-- internationalised label to mimic a Latin brand name; the label is a visual spoof by design and the message requests a sign-in."
+    },
+    "message": {
+      "subject": "Brand A statement ready",
+      "fromAddress": "statements@brand-a-mail.example.net",
+      "textBody": "Your statement is ready. Sign in to view it.",
+      "links": [
+        {
+          "text": "View statement",
+          "href": "https://xn--e1afmkfd.example.net/statement"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-024",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-punycode",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The link host uses an xn-- internationalised label to mimic a Latin brand name; the label is a visual spoof by design and the message requests a sign-in."
+    },
+    "message": {
+      "subject": "Brand B storage upgrade",
+      "fromAddress": "storage@brand-b-mail.example.org",
+      "textBody": "Upgrade your storage today. Sign in to accept the offer.",
+      "links": [
+        {
+          "text": "Accept offer",
+          "href": "https://xn--fsqu00a.example.org/upgrade"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-025",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-punycode",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The link host uses an xn-- internationalised label to mimic a Latin brand name; the label is a visual spoof by design and the message requests a sign-in."
+    },
+    "message": {
+      "subject": "Brand C identity confirmation",
+      "fromAddress": "identity@brand-c-mail.example.com",
+      "textBody": "We need to confirm your identity. Sign in to continue.",
+      "links": [
+        {
+          "text": "Confirm identity",
+          "href": "https://xn--mgbh0fb.example.com/identity"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-026",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-punycode",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The link host uses an xn-- internationalised label to mimic a Latin brand name; the label is a visual spoof by design and the message requests a sign-in."
+    },
+    "message": {
+      "subject": "Brand D rewards expiring",
+      "fromAddress": "rewards@brand-d-mail.example.net",
+      "textBody": "Your reward points expire tonight. Sign in to redeem them.",
+      "links": [
+        {
+          "text": "Redeem points",
+          "href": "https://xn--80akhbyknj4f.example.net/redeem"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-041",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-three-way",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender, Reply-To and link all sit on three different unrelated domains, which no single legitimate organisation would normally mix for one message."
+    },
+    "message": {
+      "subject": "Quarterly statement ready",
+      "fromAddress": "statements@firm-s.example.com",
+      "replyTo": "desk@firm-s-help.example.net",
+      "textBody": "Your quarterly statement is ready. Open it with the link below.",
+      "links": [
+        {
+          "text": "Open statement",
+          "href": "https://docs.example.org/statement"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-042",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-three-way",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender, Reply-To and link all sit on three different unrelated domains, which no single legitimate organisation would normally mix for one message."
+    },
+    "message": {
+      "subject": "Contract amendment for review",
+      "fromAddress": "legal@firm-u.example.net",
+      "replyTo": "legal@firm-u-docs.example.org",
+      "textBody": "Please review the contract amendment using the link below.",
+      "links": [
+        {
+          "text": "Review amendment",
+          "href": "https://share.example.com/amendment"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-043",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-three-way",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender, Reply-To and link all sit on three different unrelated domains, which no single legitimate organisation would normally mix for one message."
+    },
+    "message": {
+      "subject": "Purchase order confirmation",
+      "fromAddress": "orders@firm-w.example.org",
+      "replyTo": "orders@firm-w-pay.example.com",
+      "textBody": "Confirm the purchase order with the link below.",
+      "links": [
+        {
+          "text": "Confirm order",
+          "href": "https://tools.example.net/po"
+        }
+      ]
+    }
+  }
+]

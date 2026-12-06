@@ -1,0 +1,77 @@
+[
+  {
+    "id": "att-030",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-iso-lnk",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Disk-image or shortcut files are attached as documents; such containers carry executable payloads and have no ordinary business use in an email."
+    },
+    "message": {
+      "subject": "Project files for review",
+      "fromAddress": "pm@vendor-ao.example.net",
+      "textBody": "The project files are attached for review.",
+      "attachmentNames": [
+        "project-files.iso"
+      ]
+    }
+  },
+  {
+    "id": "att-031",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-iso-lnk",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Disk-image or shortcut files are attached as documents; such containers carry executable payloads and have no ordinary business use in an email."
+    },
+    "message": {
+      "subject": "Meeting notes and shortcut",
+      "fromAddress": "notes@vendor-ap.example.org",
+      "textBody": "The notes are attached. Double-click the shortcut to open them.",
+      "attachmentNames": [
+        "meeting-notes.lnk"
+      ]
+    }
+  },
+  {
+    "id": "att-032",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-iso-lnk",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Disk-image or shortcut files are attached as documents; such containers carry executable payloads and have no ordinary business use in an email."
+    },
+    "message": {
+      "subject": "Backup of your archive",
+      "fromAddress": "backup@vendor-aq.example.com",
+      "textBody": "A backup image of your archive is attached.",
+      "attachmentNames": [
+        "archive-backup.img"
+      ]
+    }
+  }
+]
