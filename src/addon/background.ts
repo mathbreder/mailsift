@@ -14,6 +14,7 @@
 
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
 import { AnalyzeEmailSecurityUseCase } from '../application/analyze-email-security.use-case.js';
+import { FullAnalysisUseCase } from '../application/full-analysis.use-case.js';
 import { CheckThreatIntelUseCase } from '../application/check-threat-intel.use-case.js';
 import {
   runAddressTrustAction,
@@ -86,6 +87,7 @@ type ExtensionResponse =
 
 let useCase: ClassifySelectedEmailUseCase;
 let securityUseCase: AnalyzeEmailSecurityUseCase;
+let fullUseCase: FullAnalysisUseCase;
 let threatIntelUseCase: CheckThreatIntelUseCase;
 let emailReader: ThunderbirdEmailReader;
 let notificationService: ThunderbirdNotificationService;
@@ -186,6 +188,7 @@ async function handleAlarm(alarm: BrowserNS.Alarm): Promise<void> {
 async function initialize(): Promise<void> {
   useCase = new ClassifySelectedEmailUseCase();
   securityUseCase = new AnalyzeEmailSecurityUseCase();
+  fullUseCase = new FullAnalysisUseCase({ classify: useCase, security: securityUseCase });
   threatIntelUseCase = new CheckThreatIntelUseCase();
   emailReader = new ThunderbirdEmailReader();
   notificationService = new ThunderbirdNotificationService();
@@ -382,8 +385,7 @@ async function handleMessageDisplayClick(tab?: BrowserNS.MailTab): Promise<void>
   activeClassifications++;
   await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
   try {
-    await useCase.execute(messageId);
-    await securityUseCase.execute(messageId);
+    await fullUseCase.execute(messageId);
   } finally {
     activeClassifications--;
     if (activeClassifications === 0) {
@@ -406,8 +408,7 @@ async function handleMenuClick(
       activeClassifications++;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
-        await useCase.execute(messageId);
-        await securityUseCase.execute(messageId);
+        await fullUseCase.execute(messageId);
       } finally {
         activeClassifications--;
         if (activeClassifications === 0) {

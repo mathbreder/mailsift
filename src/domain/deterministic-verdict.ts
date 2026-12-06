@@ -63,6 +63,8 @@ const AI_STATUS_NOTES = {
   ai_unavailable: 'IA indisponível: veredito apenas determinístico.',
   ai_timeout: 'IA não respondeu no prazo: veredito apenas determinístico.',
   ai_contract_error: 'Resposta da IA fora do contrato: veredito apenas determinístico.',
+  ai_unsupported_explanation:
+    'Explicação da IA não sustentada pelas evidências foi descartada: veredito apenas determinístico.',
 } as const;
 
 /** Fixed note added to the reasons when the injection gate warned (score 1 to 29). */

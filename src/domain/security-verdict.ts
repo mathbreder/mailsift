@@ -53,7 +53,11 @@ export interface DetectedSignal {
 }
 
 /** Why the AI complement did not contribute to a verdict (MS-17). */
-export type AiUnavailableReason = 'ai_unavailable' | 'ai_timeout' | 'ai_contract_error';
+export type AiUnavailableReason =
+  | 'ai_unavailable'
+  | 'ai_timeout'
+  | 'ai_contract_error'
+  | 'ai_unsupported_explanation';
 
 /** Why the AI was not consulted at all (MS-17). */
 export type AiSkipReason = 'disabled';
@@ -93,7 +97,11 @@ export interface SecurityVerdict {
   analysisConfidence?: AnalysisConfidence;
   /** How much of the analysis was possible (MS-16). Optional for older records. */
   coverage?: AnalysisCoverage;
+  /** Rendered by the application from the classification, never model text (#92). */
   summary: string;
+  /** Deterministic labels and application-rendered templates only (#92). */
   reasons: readonly string[];
+  /** Validated AI observations as codes and evidence ids, no text (#92). Absent when none applied. */
+  groundedObservations?: readonly { reasonCode: string; evidenceIds: readonly string[] }[];
   detectedSignals: readonly DetectedSignal[];
 }

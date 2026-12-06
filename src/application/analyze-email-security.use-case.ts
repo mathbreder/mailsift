@@ -26,7 +26,12 @@ import {
   AiComplementStatus,
   AiUnavailableReason,
 } from '../domain/security-verdict.js';
-import { SECURITY_CONTRACT_V1, type SecurityVerdictContent } from '../domain/ai-contracts/index.js';
+import { SECURITY_CONTRACT_V2, type SecurityVerdictContentV2 } from '../domain/ai-contracts/index.js';
+import {
+  availableEvidenceIds,
+  groundObservations,
+  type GroundedObservation,
+} from '../domain/grounded-explanations.js';
 import { requestContractResponse } from './ai-contract-request.js';
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
@@ -84,6 +89,11 @@ export interface SecurityExecuteOptions {
    * before anything is read. Returning false skips the run.
    */
   shouldRun?: () => Promise<boolean>;
+  /**
+   * Shows the "security analysis started" notification. Defaults to true; the
+   * combined analysis turns it off and announces the start itself.
+   */
+  announceStart?: boolean;
 }
 
 /** Input the AI complement needs. Email text is passed only to the prompt builder. */
@@ -96,7 +106,8 @@ interface AiPromptInput {
 /** Result of the optional AI step: its status, and the validated content only when applied. */
 interface AiOutcome {
   status: AiComplementStatus;
-  content?: SecurityVerdictContent;
+  content?: Pick<SecurityVerdictContentV2, 'classification' | 'confidence'>;
+  observations?: readonly GroundedObservation[];
 }
 
 /** Maps a failed AI request to the reason recorded on the verdict. Fixed codes only. */
@@ -218,7 +229,7 @@ export class AnalyzeEmailSecurityUseCase {
       if (options.shouldRun && !(await options.shouldRun())) {
         return { outcome: 'skipped' };
       }
-      return this.run(messageId, trigger);
+      return this.run(messageId, trigger, options);
     };
     if (messageId === undefined) {
       return guarded();
@@ -228,12 +239,15 @@ export class AnalyzeEmailSecurityUseCase {
 
   private async run(
     messageId: number | undefined,
-    trigger: 'manual' | 'auto'
+    trigger: 'manual' | 'auto',
+    options: SecurityExecuteOptions
   ): Promise<SecurityOutcome> {
     const silentErrors = trigger === 'auto';
 
     try {
-      await this.notificationService.showAnalysisStarted({ silent: silentErrors });
+      if (options.announceStart !== false) {
+        await this.notificationService.showAnalysisStarted({ silent: silentErrors, scope: 'security' });
+      }
 
       const settings = await settingsRepo.get();
       const automaticActionsSettings = await automaticActionsSettingsRepo.get();
@@ -336,6 +350,8 @@ export class AnalyzeEmailSecurityUseCase {
           confidence: verdict.confidence,
           summary: verdict.summary,
           reasons: verdict.reasons,
+          explanationsVersion: 2,
+          observations: verdict.groundedObservations ?? [],
         });
         await this.notificationService.showError(tagResult.error, { silent: silentErrors });
         return { outcome: 'error', errorKind: 'content', error: tagResult.error };
@@ -373,6 +389,8 @@ export class AnalyzeEmailSecurityUseCase {
           : undefined,
         summary: verdict.summary,
         reasons: verdict.reasons,
+        explanationsVersion: 2,
+        observations: verdict.groundedObservations ?? [],
       });
 
       await autoAnalysisStateRepo.setStageState(email.headerMessageId, 'security', {
@@ -431,13 +449,24 @@ export class AnalyzeEmailSecurityUseCase {
         body: input.body,
         riskScore: evidence.riskScore,
         signals: evidence.signals,
+        availableEvidenceIds: availableEvidenceIds(evidence),
       });
 
-      const result = await requestContractResponse(SECURITY_CONTRACT_V1, () =>
+      const result = await requestContractResponse(SECURITY_CONTRACT_V2, () =>
         client.chat({ model, prompt })
       );
       if (result.success) {
-        return { status: { state: 'applied' }, content: result.value };
+        const grounding = groundObservations(result.value.observations, evidence);
+        if (!grounding.success) {
+          log.warn(`AI explanation discarded (${grounding.code}); using the deterministic verdict.`);
+          return { status: { state: 'unavailable', reason: 'ai_unsupported_explanation' } };
+        }
+        const { classification, confidence } = result.value;
+        return {
+          status: { state: 'applied' },
+          content: { classification, confidence },
+          observations: grounding.observations,
+        };
       }
 
       const reason = unavailableReasonOf(result.error);
@@ -496,6 +525,7 @@ export class AnalyzeEmailSecurityUseCase {
       const reasons = deterministicReasons(evidence);
       if (note) reasons.push(note);
       return {
+        groundedObservations: [],
         classification: deterministicClassification,
         deterministicClassification,
         aiStatus: outcome.status,
@@ -511,7 +541,11 @@ export class AnalyzeEmailSecurityUseCase {
 
     const classification = mergeAiProposal(deterministicClassification, content.classification, evidence);
     const proposal = constrainClassification(content.classification, riskScore, signals, coverage);
-    const reasons = [...content.reasons];
+    const observations = outcome.observations ?? [];
+    const reasons = [
+      ...deterministicReasons(evidence),
+      ...observations.map((observation) => observation.text),
+    ];
     if (proposal.adjusted && proposal.reason && classification === proposal.classification) {
       reasons.push(adjustmentMessage(proposal.reason, riskScore));
     }
@@ -527,8 +561,9 @@ export class AnalyzeEmailSecurityUseCase {
       confidence: content.confidence,
       analysisConfidence,
       coverage,
-      summary: content.summary,
+      summary: deterministicSummary(classification),
       reasons,
+      groundedObservations: observations.map(({ reasonCode, evidenceIds }) => ({ reasonCode, evidenceIds })),
       detectedSignals: signals,
     };
   }

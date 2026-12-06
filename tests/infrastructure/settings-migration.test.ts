@@ -29,11 +29,10 @@ async function stored(): Promise<Record<string, unknown>> {
 }
 
 describe('clean install', () => {
-  it('defaults to offline and makes no network call', async () => {
+  it('defaults to local AI and writes nothing until the user saves', async () => {
     const result = await settingsRepo.get();
     expect(result).toEqual(DEFAULT_SETTINGS);
-    expect(resolveAiPolicy(result)).toMatchObject({ mode: 'offline', allowed: false });
-    await createOllamaClient(result).chat({ model: 'm', prompt: 'p' });
+    expect(resolveAiPolicy(result)).toMatchObject({ mode: 'local', allowed: true });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await stub.storage.local.get(SETTINGS_KEY)).toEqual({});
   });

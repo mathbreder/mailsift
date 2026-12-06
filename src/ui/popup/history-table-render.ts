@@ -26,6 +26,8 @@ export interface RenderDocument {
   createElement(tagName: string): HTMLElement;
 }
 
+export const LEGACY_EXPLANATION_TEXT = 'Texto de versão anterior, não verificado contra as evidências';
+
 export const NOT_RECORDED_ACCOUNT_TEXT = 'Não registrada no histórico';
 
 export interface HistoryRowOptions {
@@ -124,6 +126,9 @@ function appendSecurityDetails(doc: RenderDocument, container: HTMLElement, entr
     container.appendChild(detailRow(doc, 'Resumo', entry.summary));
   }
   const reasons = entry.reasons ?? [];
+  if (entry.explanationsVersion !== 2 && (entry.summary || reasons.length > 0)) {
+    container.appendChild(detailRow(doc, 'Origem do texto', LEGACY_EXPLANATION_TEXT));
+  }
   if (reasons.length > 0) {
     const list = el(doc, 'ul', 'detail__list');
     for (const reason of reasons) {

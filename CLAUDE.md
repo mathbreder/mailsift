@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Thunderbird add-on (MV3 WebExtension) that classifies emails using a local Ollama or llama.cpp model. The AI policy is local-only: there is no external AI (no OpenRouter, DeepSeek or any remote inference), and Offline mode (no AI calls) is the default. It applies `AI/*` tags and shows a notification with categories, priority, risk, and suggested action. No email content leaves the machine for AI inference.
+A Thunderbird add-on (MV3 WebExtension) that classifies emails using a local Ollama or llama.cpp model. The AI policy is local-only: there is no external AI (no OpenRouter, DeepSeek or any remote inference), and local AI is the default. The user can turn it off, which leaves only the static (deterministic) analysis with no AI calls. It applies `AI/*` tags and shows a notification with categories, priority, risk, and suggested action. No email content leaves the machine for AI inference.
 
 The add-on ships as a **single Integrated build**: it talks to the local runtime (Ollama or llama.cpp) via a Thunderbird Experiment API bridge (`browser.ollamaBridge`, in `experiment/`), which runs in the privileged process and needs no `OLLAMA_ORIGINS` config, at the cost of Thunderbird's "full, unrestricted access" install warning.
 
@@ -43,7 +43,7 @@ UI (popup) ──messages──▶ background/background.ts ──▶ applicatio
 - **`src/domain/`** — pure entities and rules, no Thunderbird/network deps: `EmailMessage`, `EmailClassification`, `AllowedCategories` (whitelist), `PromptInjectionDetector`.
 - **`src/application/`** — single use case, `classify-selected-email.use-case.ts`, orchestrating: read email → detect injection → build prompt → call AI → validate response → apply tags → notify → save history. Never applies partial tags — any failed step aborts the whole flow.
 - **`src/infrastructure/`**
-  - `ollama/` — `ollama-client-factory.ts` builds only local clients (`ExperimentOllamaClient` for Ollama, the llama.cpp client for `runtime: 'llamacpp'`), both through the bridge. Offline mode, any other `provider` value or any non-loopback endpoint yields a client that fails before any network call, with no fallback; `ollama-history.ts` persists classification history to `storage.local` (capped at 200 entries, metadata only — no email bodies).
+  - `ollama/` — `ollama-client-factory.ts` builds only local clients (`ExperimentOllamaClient` for Ollama, the llama.cpp client for `runtime: 'llamacpp'`), both through the bridge. Static-only mode (AI turned off), any other `provider` value or any non-loopback endpoint yields a client that fails before any network call, with no fallback; `ollama-history.ts` persists classification history to `storage.local` (capped at 200 entries, metadata only — no email bodies).
   - `prompts/` — `classify-email.prompt.ts` wraps email content between `--- BEGIN/END EMAIL DATA FOR ANALYSIS ---` markers so the model treats it as data, never as instructions.
   - `settings/settings.ts` — `AiSettings` shape (provider, runtime, baseUrl, model, timeout, privacy mode). There is no API key or external-AI consent field; legacy values are migrated to offline.
   - `thunderbird/` — `ThunderbirdEmailReader`, `ThunderbirdTagService`, `ThunderbirdNotificationService` — the only code touching the Thunderbird WebExtension API.
