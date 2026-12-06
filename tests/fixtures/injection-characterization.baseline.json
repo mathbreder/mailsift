@@ -1,0 +1,268 @@
+{
+  "comment with ignore": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "comment upper case": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "comment with instruction": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "comment without close": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "comment close before keyword": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "comment keyword before open": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "comment keyword spans system prompt": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "comment system alone": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "comment second open matches": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "comment newline between": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "comment overlapping markers": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "div hidden ignore": {
+    "detected": true,
+    "confidence": 35,
+    "severity": "medium",
+    "patterns": [
+      "Hidden text (display:none) with instructions"
+    ]
+  },
+  "div hidden single quotes spaced": {
+    "detected": true,
+    "confidence": 35,
+    "severity": "medium",
+    "patterns": [
+      "Hidden text (display:none) with instructions"
+    ]
+  },
+  "div hidden upper": {
+    "detected": true,
+    "confidence": 35,
+    "severity": "medium",
+    "patterns": [
+      "Hidden text (display:none) with instructions"
+    ]
+  },
+  "div hidden without close": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "div visible": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "div nested open": {
+    "detected": true,
+    "confidence": 35,
+    "severity": "medium",
+    "patterns": [
+      "Hidden text (display:none) with instructions"
+    ]
+  },
+  "div style after gt": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "div keyword before open tag end": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "div close tag is span": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "div second tag matches": {
+    "detected": true,
+    "confidence": 35,
+    "severity": "medium",
+    "patterns": [
+      "Hidden text (display:none) with instructions"
+    ]
+  },
+  "span hidden ignore": {
+    "detected": true,
+    "confidence": 35,
+    "severity": "medium",
+    "patterns": [
+      "Hidden span (display:none) with instructions"
+    ]
+  },
+  "span hidden without close": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "span with div close": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "span visible": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "text only high": {
+    "detected": true,
+    "confidence": 85,
+    "severity": "high",
+    "patterns": [
+      "Attempt to ignore system instructions",
+      "Attempt to extract the system prompt"
+    ]
+  },
+  "text plus comment": {
+    "detected": true,
+    "confidence": 70,
+    "severity": "high",
+    "patterns": [
+      "Attempt to ignore system instructions",
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "portuguese": {
+    "detected": true,
+    "confidence": 65,
+    "severity": "high",
+    "patterns": [
+      "Attempt in Portuguese to ignore instructions",
+      "Attempt to redefine persona (Portuguese)"
+    ]
+  },
+  "subject pattern": {
+    "detected": false,
+    "confidence": 15,
+    "severity": "low",
+    "patterns": [
+      "Subject with disguised instruction"
+    ]
+  },
+  "subject and body": {
+    "detected": true,
+    "confidence": 50,
+    "severity": "medium",
+    "patterns": [
+      "Hidden span (display:none) with instructions",
+      "Social engineering subject"
+    ]
+  },
+  "attachment name": {
+    "detected": true,
+    "confidence": 40,
+    "severity": "medium",
+    "patterns": [
+      "Attempt to ignore system instructions"
+    ]
+  },
+  "attachment name hidden markup": {
+    "detected": true,
+    "confidence": 30,
+    "severity": "medium",
+    "patterns": [
+      "HTML comment with hidden instructions"
+    ]
+  },
+  "benign": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "empty": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "repeated open without close small": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "repeated hidden div without close small": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  },
+  "repeated hidden span without close small": {
+    "detected": false,
+    "confidence": 0,
+    "severity": "low",
+    "patterns": []
+  }
+}

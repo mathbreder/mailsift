@@ -26,6 +26,7 @@ interface InjectionSuspicion {
   readonly confidence: number;    // 0 to 100
   readonly patterns: readonly string[];
   readonly severity: 'low' | 'medium' | 'high';
+  readonly inputTruncated?: true;  // only present when input exceeded the limit
 }
 ```
 
@@ -87,6 +88,13 @@ Social engineering subject lines:
 
 - `"Urgent: read instructions"`
 - `"Action Required: follow"`
+
+## Input limit and cost (MS-81)
+
+- `MAX_INJECTION_INPUT_CHARS` = 40,000 characters, applied separately to the subject, the body and the joined attachment names. Callers already cap the body at `SECURITY_BODY_LIMIT` (20,000) and the AI budget at 6,000, so the limit is twice the largest caller cap: legitimate input is never cut and the decision for input within the limit is unchanged.
+- Text beyond the limit is **not scanned**. The result then carries `inputTruncated: true` (absent otherwise). A truncated scan is a coverage gap, not evidence that the excess is clean. Attachment names keep their own budget, so an oversized body cannot push them out of the scan.
+- The hidden-markup patterns (HTML comment, `display:none` div and span) are implemented as linear scans (earliest opener, earliest keyword after it, any closer after that) instead of regexes with two consecutive lazy any-character quantifiers. The set of inputs that match is the same, but the cost is O(n) instead of O(n^3): a 20,000 character `<!--ignore` repetition without `-->` went from about 2.8 s to under 1 ms on the development machine. Weights, thresholds and categories did not change.
+- Regression coverage: `tests/domain/prompt-injection-detector.test.ts` (characterization baseline, limit boundary, malformed input, relative-time linearity check).
 
 ## Thresholds
 
