@@ -2,9 +2,9 @@
 
 A set of **synthetic** email cases used to evaluate the classifier's phishing
 signals and to guard them against regressions. This directory holds the
-foundation: the case format, the validator, the loader, the regression test,
-and a synthetic set of 120 cases. The full target of 370 cases is **not** yet
-reached (see "Pending work" below).
+case format, the validator, the loader, the regression test, and a synthetic
+set of **370 cases** (the issue target). The corpus is a regression and
+evaluation seed, not a representative sample (see "Limitations").
 
 ## Layout
 
@@ -22,6 +22,9 @@ reached (see "Pending work" below).
   "category": "authentication",
   "split": "calibration",
   "expected": "suspicious",
+  "family": "auth-fail-en",
+  "provenance": { "origin": "synthetic", "reviewStatus": "agent-authored", "guideVersion": "1.0" },
+  "groundTruth": { "nature": "phishing", "rationale": "Written justification by the fixture author." },
   "message": {
     "subject": "Action required: confirm your Brand A account",
     "fromAddress": "billing@bank-x.example.net",
@@ -41,7 +44,11 @@ reached (see "Pending work" below).
 | `language` | `en` or `pt-BR`. |
 | `category` | One of `authentication`, `domain`, `url`, `attachment`, `social-engineering`, `correlation`, `privacy`, `legitimate`. |
 | `split` | `calibration` or `holdout` (see split policy). |
-| `expected` | `benign` for `legitimate` cases, `suspicious` for every other category. |
+| `expected` | `benign` for `legitimate` cases, `suspicious` for every other category, or `indeterminate` (only with indeterminate ground truth). |
+| `family` | Optional slug of the message family/template. All cases of a family share one split. Legacy cases use `legacy-<id>`. |
+| `provenance` | Optional. `origin` is always `synthetic`; `reviewStatus` is `agent-authored`, `pending-human-review` or `human-reviewed`; `guideVersion` is the annotation guide version (`1.0`). |
+| `groundTruth` | Optional. `nature` (`legitimate`, `phishing`, `fraud`, `spam`, `indeterminate`) plus a written `rationale`. Established by the fixture author, never from detector output. |
+| `policyExpectation` | Optional and **not populated**: expected policy action (`proceed`, `warn`, `block`, `manual-review`) with `policyVersion`. Reserved for #25; kept separate from ground truth. |
 | `message.subject`, `message.fromAddress` | Required. `fromAddress` must be a single email address. |
 | `message.replyTo`, `authenticationResults`, `htmlBody`, `textBody`, `links`, `attachmentNames` | Optional. At least one of `htmlBody` or `textBody` must be non-empty. |
 
@@ -55,18 +62,48 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 
 ## Split policy
 
-- **Holdout is at least 40%** of all cases. The test suite enforces this.
-- Each completed batch adds 2 calibration and 3 holdout cases per category. The current 120-case set has 48 calibration and 72 holdout cases.
+- **Holdout is at least 40%** of all cases. The test suite enforces this (currently 57%).
+- Splits are assigned **per family** (`family` field): every case of a family lives in one split, so templates cannot leak from calibration into holdout. The test suite enforces this, and also forbids a repeated message body across different families.
 - Calibration and holdout must not share an `id` or a normalized subject (lowercase, collapsed whitespace). The test suite enforces this.
-- **Holdout cases are not used for tuning.** Thresholds, keyword lists, weights, and prompt wording are adjusted only against calibration cases. Holdout is read once per evaluation run to measure generalization. If a holdout case is inspected to diagnose a miss, it must be moved out of holdout (and replaced with a new holdout case) before any further tuning uses it.
-- Language and category balance is maintained within each split as cases are added.
+- **Holdout cases are not used for tuning.** Thresholds, keyword lists, weights, and prompt wording are adjusted only against calibration cases. If a holdout case is inspected to diagnose a miss, it must be moved out of holdout (and replaced) before any further tuning uses it.
+- The 120 legacy cases were written before families existed; each is its own family (`legacy-<id>`), so possible template overlap among them cannot be ruled out.
+
+## Annotation protocol (guide version 1.0)
+
+- Ground truth is the nature of the message as judged by the fixture author with a written rationale, **without** running the detector or any model. Policy behaviour is a separate, currently empty field.
+- Cases that need human judgement use `indeterminate` and `pending-human-review`; they carry no benign/suspicious label and must be excluded from scoring.
+- Educational quotations of phishing wording (`leg-*` training cases) are legitimate by ground truth even though current policy may flag them.
+- Validation by agent: all 250 new cases were authored by an AI agent and checked only structurally (schema, synthetic domains, uniqueness, split integrity). Validation by human: **pending for every case**; no second independent review and no adjudication has happened. The 120 legacy cases have no `groundTruth` and are `pending-human-review`.
+
+## Counts (verified by `loadCorpus()`: 370 cases, 198 families)
+
+| Category | Total | Calibration | Holdout |
+| --- | --- | --- | --- |
+| authentication | 45 | 19 | 26 |
+| domain | 45 | 21 | 24 |
+| url | 45 | 19 | 26 |
+| attachment | 43 | 19 | 24 |
+| social-engineering | 43 | 16 | 27 |
+| correlation | 43 | 16 | 27 |
+| privacy | 43 | 19 | 24 |
+| legitimate | 63 | 29 | 34 |
+| **Total** | **370** | **158** | **212** |
+
+By language: `en` 224, `pt-BR` 146. Per category, language and split the exact breakdown is derived from `loadCorpus()`. By ground truth (new 250 only): phishing 174, fraud 22, spam 3, legitimate 48, indeterminate 3; legacy 120 are unannotated. Expected family overall: suspicious 304, benign 63, indeterminate 3.
+
+Coverage themes among the new cases: failing and misaligned authentication, forged or claimed authentication, lookalike/punycode/subdomain-chain domains, deceptive URLs (IP, userinfo, redirectors, hidden HTML, QR), risky attachments, BEC/gift-card/support scams, classifier-directed prompt injection (visible, hidden HTML, role-play, PT-BR), thread hijack and multi-signal correlation, credential/OTP/ID/seed-phrase solicitation, and hard legitimate negatives (marketing with urgency, forwards, security notices, OTP delivery, password reset, training quotations, DMARC discussion).
+
+## Limitations
+
+- Synthetic and hand/agent-written: not representative of real mail distributions, and variants inside a family are close paraphrases. Do not report metrics from this corpus as real-world performance.
+- Unicode confusables are covered only by punycode labels and character swaps because the schema restricts addresses to ASCII example domains; Thunderbird-specific structure (headers beyond `authenticationResults`, MIME, remote images) is approximated by the existing fields.
+- Binary classification (`benign`/`suspicious`) is coarse; the 3 indeterminate cases are a placeholder for the harder, ambiguous share of real traffic.
+- The legacy 120 cases lack independent rationales. The category enum was not changed, so injection and hidden-HTML cases live under `social-engineering` and `url`.
 
 ## Test assertions
 
-`corpus.test.ts` asserts that the corpus loads, every case validates, ids are unique, calibration and holdout share no ids or subjects, holdout is at least 40%, every category has at least 3 cases, and no string contains an email address outside the allowed example domains. It also checks that the validator rejects malformed cases.
+`corpus.test.ts` asserts the exact case count, schema validity, unique ids, no shared ids/subjects across splits, holdout of at least 40%, at least 3 cases per category, example-domain-only addresses, provenance and family on every case, one split per family, no repeated bodies across families, rationale and pending-review rules for annotated and indeterminate cases, and that no policy expectation is set. It also checks that the validator rejects malformed cases.
 
-## Pending work
+## Maintaining the count
 
-- Current count: **120 synthetic cases** (per category: 15; per split: 48 calibration, 72 holdout; per language: 72 `en`, 48 `pt-BR`).
-- Target: **370 cases**. **250 remain** to be written. These hand-authored cases are a regression corpus seed and do not establish representative coverage or measured classifier performance.
-- The count `FOUNDATION_CASE_COUNT` in `corpus.test.ts` must be updated when cases are added.
+`CORPUS_CASE_COUNT` in `corpus.test.ts` must be updated when cases are added.
