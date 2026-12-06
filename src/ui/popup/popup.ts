@@ -952,7 +952,7 @@ const baseUrlEl = $('settingsBaseUrl') as HTMLInputElement;
 const modelEl = $('settingsModel') as HTMLInputElement;
 const modelListEl = $('modelList') as HTMLDataListElement;
 const modelStatusEl = $('modelStatus');
-const privacyModeEl = $('settingsPrivacyMode') as HTMLSelectElement;
+const privacyModeEl = $('settingsPrivacyMode') as HTMLInputElement;
 const privacyModeStatusEl = $('privacyModeStatus');
 const timeoutEl = $('settingsTimeout') as HTMLInputElement;
 const saveStatusEl = $('saveStatus');
@@ -1121,7 +1121,7 @@ function getFormValues(): AiSettings {
     model: modelEl.value.trim(),
     timeout: parseInt(timeoutEl.value, 10) || 300,
     myEmails: [...myEmails],
-    privacyMode: privacyModeEl.value as PrivacyMode,
+    privacyMode: (privacyModeEl.checked ? 'local' : 'offline') as PrivacyMode,
     securityAiEnabled: currentSettings?.securityAiEnabled,
     runtime: currentSettings?.runtime,
     llamacppBaseUrl: currentSettings?.llamacppBaseUrl,
@@ -1129,12 +1129,12 @@ function getFormValues(): AiSettings {
 }
 
 const PRIVACY_BLOCK_MESSAGES: Record<string, string> = {
-  offline_mode: 'Modo offline: nenhuma chamada de IA é feita; só a análise determinística roda.',
+  offline_mode: 'IA local desligada: somente análise estática, sem nenhuma chamada de IA.',
 };
 
 function updatePrivacyModeUi(): void {
   const policy = resolveAiPolicy({
-    privacyMode: privacyModeEl.value,
+    privacyMode: privacyModeEl.checked ? 'local' : 'offline',
   });
   privacyModeStatusEl.textContent = policy.blockReason ? PRIVACY_BLOCK_MESSAGES[policy.blockReason] ?? '' : '';
 }
@@ -1146,7 +1146,7 @@ function applySettings(settings: AiSettings): void {
   myEmails = [...(settings.myEmails ?? [])];
   renderMyEmails();
   const policy = resolveAiPolicy(settings);
-  privacyModeEl.value = policy.mode;
+  privacyModeEl.checked = policy.mode === 'local';
   updatePrivacyModeUi();
   currentSettings = settings;
   validateAiFields();
@@ -1354,7 +1354,7 @@ testBtn.addEventListener('click', async () => {
   testResultEl.className = 'settings__test-result';
   try {
     if (resolveAiPolicy(settings).mode !== 'local') {
-      throw new Error('Modo offline: nenhuma conexão de IA é feita.');
+      throw new Error('IA local desligada: somente análise estática, nenhuma conexão de IA é feita.');
     }
     const result = await (browser as any).ollamaBridge.healthCheck();
     const reachable: boolean = result.reachable;

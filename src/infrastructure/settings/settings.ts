@@ -68,7 +68,7 @@ const STORAGE_KEY = 'ai_settings';
 
 const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
-/** Default settings applied on first run or after reset: Offline mode. */
+/** Default settings applied on first run or after reset: local AI mode. */
 export const DEFAULT_SETTINGS: AiSettings = {
   provider: 'ollama',
   baseUrl: DEFAULT_OLLAMA_BASE_URL,
@@ -92,27 +92,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Migration record (MS-20): the external providers that earlier versions
  * offered (OpenRouter, DeepSeek) and any unknown or malformed provider value
  * become `offline`, with the remote endpoint and model name reset to the local
- * defaults. A stored `ollama` configuration without a mode becomes `local`
- * with all its fields kept. A mode that is not `offline` or `local` becomes
- * `offline`. The API key, the external consent flag and the obsolete
+ * defaults. A stored `ollama` configuration or a new installation without a
+ * mode becomes `local` (the default) with all its fields kept. A mode that is
+ * not `offline` or `local` becomes `offline`. The API key, the external consent flag and the obsolete
  * `transportMode` are always removed. Unrelated fields (timeout, own
  * addresses, runtime, llama.cpp endpoint, security complement flag) are kept
  * when valid.
  */
 export function normalizeAiSettings(raw: unknown): AiSettings {
   if (!isRecord(raw)) {
-    return { ...DEFAULT_SETTINGS };
+    return raw === undefined ? { ...DEFAULT_SETTINGS } : { ...DEFAULT_SETTINGS, privacyMode: 'offline' };
   }
   const providerRetired = raw.provider !== undefined && raw.provider !== 'ollama';
-  const legacyLocal =
-    raw.provider === 'ollama' && (raw.privacyMode === undefined || raw.privacyMode === null);
-
-  let privacyMode: PrivacyMode = DEFAULT_PRIVACY_MODE;
+  let privacyMode: PrivacyMode = 'offline';
   if (!providerRetired) {
     if (isPrivacyMode(raw.privacyMode)) {
       privacyMode = raw.privacyMode;
-    } else if (legacyLocal) {
-      privacyMode = 'local';
+    } else if (raw.privacyMode === undefined || raw.privacyMode === null) {
+      privacyMode = DEFAULT_PRIVACY_MODE;
     }
   }
 
@@ -151,14 +148,18 @@ export const settingsRepo = {
   /**
    * Reads settings from storage.local, migrating and writing back once when
    * the stored shape is not the normalized one.
-   * Returns defaults (Offline) when no settings have been saved yet.
+   * Returns defaults (local AI) when no settings have been saved yet; a stored
+   * value that is not a record falls back to offline.
    */
   async get(): Promise<AiSettings> {
     try {
       const result = await browser.storage.local.get(STORAGE_KEY);
       const data = result[STORAGE_KEY];
-      if (!isRecord(data)) {
+      if (data === undefined) {
         return { ...DEFAULT_SETTINGS };
+      }
+      if (!isRecord(data)) {
+        return normalizeAiSettings(data);
       }
       const normalized = normalizeAiSettings(data);
       if (JSON.stringify(normalized) !== JSON.stringify(data)) {

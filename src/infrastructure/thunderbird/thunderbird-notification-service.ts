@@ -64,17 +64,19 @@ export class ThunderbirdNotificationService {
   }
 
   /**
-   * Shows a notification when a security analysis starts, so the user sees
-   * that work is running before the verdict arrives.
+   * Shows a notification when an analysis starts, so the user sees that work
+   * is running before the result arrives. `scope: 'full'` is the combined
+   * classification + security run; `'security'` is security alone.
    */
-  async showAnalysisStarted(options?: { silent?: boolean }): Promise<void> {
+  async showAnalysisStarted(options?: { silent?: boolean; scope?: 'full' | 'security' }): Promise<void> {
     if (options?.silent) {
       return;
     }
 
+    const isFull = options?.scope === 'full';
     await browser.notifications.create(undefined, {
       type: 'basic',
-      title: '⏳ Análise de segurança iniciada',
+      title: isFull ? '⏳ Análise iniciada' : '⏳ Análise de segurança iniciada',
       message: 'Analisando o e-mail selecionado. Você será avisado quando a análise terminar.',
       iconUrl: 'icons/icon-32.svg',
     });
@@ -207,7 +209,7 @@ export class ThunderbirdNotificationService {
     }
     await browser.notifications.create(undefined, {
       type: 'basic',
-      title: '❌ Classification error',
+      title: '❌ Erro na classificação',
       message: error.message,
       iconUrl: 'icons/icon-32.svg',
     });

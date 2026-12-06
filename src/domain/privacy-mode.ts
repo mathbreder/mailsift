@@ -1,9 +1,10 @@
 /**
  * Security and privacy modes for the AI channel (MS-20).
  *
- * - `offline`: no AI call at all; the deterministic analysis runs alone.
- *   This is the default for new installations.
+ * - `offline`: no AI call at all; only the static (deterministic) analysis runs.
+ *   Shown to the user as "análise estática", never as "offline".
  * - `local`: AI only through a local runtime (Ollama or llama.cpp on loopback).
+ *   This is the default for new installations.
  *
  * There is no mode that sends email content to a remote provider. Pure
  * rules, no Thunderbird or network dependency. Nothing here switches runtime
@@ -15,7 +16,7 @@ export const PRIVACY_MODES = ['offline', 'local'] as const;
 export type PrivacyMode = (typeof PRIVACY_MODES)[number];
 
 /** Mode applied for new installations and for any unrecognized stored value. */
-export const DEFAULT_PRIVACY_MODE: PrivacyMode = 'offline';
+export const DEFAULT_PRIVACY_MODE: PrivacyMode = 'local';
 
 export function isPrivacyMode(value: unknown): value is PrivacyMode {
   return typeof value === 'string' && (PRIVACY_MODES as readonly string[]).includes(value);
@@ -35,13 +36,14 @@ export interface AiPolicy {
 
 /**
  * Resolves the effective policy. Only an explicit `local` allows AI; every
- * other value, including a missing, retired or corrupted one, is `offline`.
- * Never throws.
+ * other value, including a missing, retired or corrupted one, is `offline`
+ * (fail closed). The default for new installations is applied when settings
+ * are normalized, not here. Never throws.
  */
 export function resolveAiPolicy(input: PrivacyInput | null | undefined): AiPolicy {
   const source: PrivacyInput = input !== null && typeof input === 'object' ? input : {};
   if (source.privacyMode === 'local') {
     return { mode: 'local', allowed: true };
   }
-  return { mode: DEFAULT_PRIVACY_MODE, allowed: false, blockReason: 'offline_mode' };
+  return { mode: 'offline', allowed: false, blockReason: 'offline_mode' };
 }

@@ -180,6 +180,17 @@ describe('security verdict flow: security-v1 contract', () => {
     expect(mailbox.notifications[1].title).not.toContain('iniciada');
   });
 
+  it('does not show the security start notification when the combined flow already announced the start', async () => {
+    const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
+    const { mailbox } = installSimulatedThunderbird(fetchMock);
+
+    await new AnalyzeEmailSecurityUseCase().execute(MESSAGE_ID, 'manual', { announceStart: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(mailbox.notifications.some((n) => n.title?.includes('iniciada'))).toBe(false);
+    expect(mailbox.notifications.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('does not show the start notification on automatic analysis', async () => {
     const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
     const { mailbox } = installSimulatedThunderbird(fetchMock);

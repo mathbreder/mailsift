@@ -38,10 +38,10 @@ export class OllamaConnectionError extends AiTransportError {
   constructor() {
     super(
       'CONNECTION',
-      'Could not connect to Ollama.\n\n' +
-        'Make sure Ollama is running:\n' +
+      'Não foi possível conectar ao Ollama.\n\n' +
+        'Verifique se o Ollama está em execução:\n' +
         '  ollama serve\n\n' +
-        'The add-on needs Ollama at http://127.0.0.1:11434'
+        'O add-on precisa do Ollama em http://127.0.0.1:11434'
     );
     this.name = 'OllamaConnectionError';
   }
@@ -51,8 +51,8 @@ export class OllamaModelNotFoundError extends AiTransportError {
   constructor(model: string) {
     super(
       'MODEL_NOT_FOUND',
-      `Model "${model}" was not found in Ollama.\n\n` +
-        `Install it with:\n` +
+      `O modelo "${model}" não foi encontrado no Ollama.\n\n` +
+        `Instale com:\n` +
         `  ollama pull ${model}`
     );
     this.name = 'OllamaModelNotFoundError';

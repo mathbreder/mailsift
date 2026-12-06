@@ -35,7 +35,7 @@ export function createOllamaClient(settings: AiSettings): OllamaClient {
   const policy = resolveAiPolicy(settings);
   if (!policy.allowed) {
     return failingClient(
-      'AI is turned off in Offline mode. Switch to Local AI in the settings to classify with a local model.'
+      'IA local desligada: somente análise estática. Ative a IA local nas configurações para classificar com um modelo local.'
     );
   }
   if (settings.provider !== 'ollama') {
