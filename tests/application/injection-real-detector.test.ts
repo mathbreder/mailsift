@@ -371,7 +371,9 @@ describe('real detector: faixa de bloqueio (30 ou mais)', () => {
     expect(String(history[0].error)).toContain('Prompt injection attempt detected');
     const profiles = await base.storage.local.get('sender_profiles');
     expect(profiles.sender_profiles).toBeUndefined();
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify.mock.calls[0][1].title).toContain('iniciada');
+    expect(notificationMessages().join('\n')).toContain('Prompt injection');
     expect(notificationMessages().join('\n')).not.toContain(INJECTION_WARNING_NOTE);
   });
 });
