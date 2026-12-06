@@ -1,0 +1,1538 @@
+# Checklist consolidado de validação manual no Thunderbird
+
+Consolida as validações que só podem ser feitas no Thunderbird real (ou com o runtime local). Reúne os cenários SM-01 a SM-16 de `thunderbird-smoke-matrix.md`, as pendências registradas nas issues do repositório e as pendências manuais locais (seções 1 a 15 do documento local de pendências).
+
+## Estado
+
+Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos de resultado vazios. Nenhum item deve ser marcado como concluído sem execução real no Thunderbird, por quem executar o teste.
+
+## Regras de execução
+
+- Usar o build Integrated: `pnpm build+package:integrated`, carregando `dist/manifest.json` por Debug Add-ons ou instalando `dist/packages/mailsift-integrated.xpi`.
+- Usar apenas e-mails sintéticos, com domínios example.com, example.net e example.org. Não colar assuntos, remetentes, endereços ou corpo de e-mail reais neste documento, em capturas ou em issues.
+- Preencher data, executor, versão do Thunderbird e sistema operacional em cada item executado.
+- Status permitidos: pendente (padrão), aprovado, reprovado, bloqueado. Alterar o status só depois da execução.
+- Falhas viram issue, sem dados pessoais, citando o ID do item e o hash do commit do build.
+- A linha Origem aponta a issue que registrou a pendência. Em Referências, SM-xx são cenários da matriz de smoke test; códigos como B1, C3 ou 15.2.1 são do documento local de pendências.
+- Itens com observação de origem (Nota) foram derivados do escopo da issue, sem comentário de pendência explícito, e devem ser confirmados antes de executar.
+- Seções 6 a 12 do documento local (veredito de segurança, logs, engenharia social, mensagens só com imagem) ficam fora deste checklist por não estarem na cobertura pedida.
+
+## Índice por área
+
+| Área | Prefixo | Itens | Descrição |
+|---|---|---|---|
+| Instalação | TB-INS | 4 | Instalação limpa e ciclo de vida do add-on. |
+| Migração | TB-MIG | 4 | Migração de configurações salvas antes da #22. |
+| Popup | TB-POP | 6 | Abas, layout e barra fixa. |
+| Histórico | TB-HIS | 9 | Tabela, linha resumida, detalhes e entradas antigas. |
+| Aviso de prompt injection | TB-INJ | 8 | Ressalva, bloqueio e cobertura de assunto e remetente. |
+| Modo offline | TB-OFF | 5 | Análise determinística, sem IA. |
+| Ollama | TB-OLL | 7 | Modo local com runtime Ollama. |
+| llama.cpp | TB-LCP | 8 | Modo local com runtime llama.cpp. |
+| Configurações | TB-SET | 7 | Seções, validação e estado de salvamento. |
+| Ponte e isolamento | TB-BRG | 8 | Experiment API e restrição a loopback. |
+| Pressão de memória | TB-MEM | 6 | Cenários da #73. |
+| Acessibilidade | TB-A11 | 7 | Contraste, foco e teclado. |
+| Total | | 79 | |
+
+## Instalação (TB-INS)
+
+### TB-INS-01: Instalação limpa com padrão offline e sem chamada de rede
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#47](https://github.com/mathbreder/mailsift/issues/47), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-16; A1, A2
+- **Pré-condição:** Perfil novo do Thunderbird, sem dados do add-on. Captura de rede ou firewall pronta para o processo do Thunderbird. Build atual do XPI ou de dist/manifest.json.
+
+**Passos:**
+
+1. Instale o add-on em um perfil sem storage.local do MailSift.
+2. Abra o popup e a aba Configurações.
+3. Observe as conexões de rede do processo do Thunderbird por 2 minutos, sem classificar nada.
+4. Selecione um e-mail sintético de example.com e acione a classificação.
+
+**Resultado esperado:** Modo padrão é offline. Nenhuma conexão para 127.0.0.1:11434, 127.0.0.1:8080 ou qualquer host externo causada pelo add-on. A classificação roda de forma determinística, sem erro visível.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INS-02: Instalação do pacote XPI e aviso de acesso total
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-16; A1
+- **Pré-condição:** Pacote dist/packages/mailsift-integrated.xpi gerado.
+
+**Passos:**
+
+1. Instale o XPI em cada versão suportada do Thunderbird (Add-ons and Themes, engrenagem, Install Add-on From File).
+2. Confirme o aviso de acesso total.
+3. Repita TB-POP-01.
+4. Se o Thunderbird recusar o XPI por assinatura, registre como bloqueado e use Load Temporary Add-on.
+
+**Resultado esperado:** Instalação concluída. O add-on funciona sem configurar OLLAMA_ORIGINS. Versões testadas registradas.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INS-03: Desativar, reativar e console sem erro
+
+- **Status:** pendente
+- **Origem:** [#47](https://github.com/mathbreder/mailsift/issues/47)
+- **Referências:** A4, A5
+- **Pré-condição:** Add-on instalado.
+
+**Passos:**
+
+1. Desative e reative o add-on.
+2. Em Debug Add-ons, abra Inspect do MailSift e recarregue o add-on.
+3. Leia o console desde o início.
+
+**Resultado esperado:** Botão da barra de ferramentas e menu de contexto voltam a responder. Nenhum erro vermelho no carregamento. Registrar erro literal, sem conteúdo de e-mail.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INS-04: Atualização por cima de instalação anterior
+
+- **Status:** pendente
+- **Origem:** [#47](https://github.com/mathbreder/mailsift/issues/47), [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Referências:** A3
+- **Pré-condição:** Instalação anterior com configurações, histórico e fila.
+
+**Passos:**
+
+1. Instale o build atual por cima.
+2. Abra Configurações, Histórico e Análise automática.
+
+**Resultado esperado:** Configurações, histórico e fila preservados. Registrar se houve passo manual.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Migração (TB-MIG)
+
+### TB-MIG-01: Configuração Ollama salva é preservada
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Pré-condição:** Storage.local com configuração do build anterior à #22: provider ollama, modelo e endpoint 127.0.0.1:11434.
+
+**Passos:**
+
+1. Atualize para o build atual.
+2. Abra Configurações.
+3. Classifique um e-mail sintético.
+
+**Resultado esperado:** Modo local com runtime Ollama, mesmo modelo e mesmo endpoint. A classificação funciona.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MIG-02: Configuração externa antiga vira offline sem credencial
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Pré-condição:** Storage.local com provider openrouter ou deepseek, apiKey sintética (valor fictício) e consentimento gravado.
+
+**Passos:**
+
+1. Atualize para o build atual.
+2. Abra Configurações.
+3. Inspecione as chaves de storage.local no console do add-on (somente nomes das chaves).
+4. Classifique um e-mail sintético com captura de rede ativa.
+
+**Resultado esperado:** Modo offline. A apiKey foi removida do storage. Nenhuma opção de IA externa na interface. Nenhuma conexão externa.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MIG-03: Configuração llama.cpp salva é preservada
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Pré-condição:** Storage.local com runtime llamacpp e llamacppBaseUrl em loopback.
+
+**Passos:**
+
+1. Atualize para o build atual.
+2. Abra Configurações.
+
+**Resultado esperado:** Runtime e endpoint preservados.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MIG-04: Histórico, tags e preferências intactos após migração
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Pré-condição:** Instalação anterior com histórico, tags AI/* aplicadas e preferências.
+
+**Passos:**
+
+1. Execute TB-MIG-02.
+2. Abra o Histórico.
+3. Confira as tags no Thunderbird e as preferências.
+
+**Resultado esperado:** Histórico, tags e preferências inalterados.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Popup (TB-POP)
+
+### TB-POP-01: Abas do popup
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-01
+- **Pré-condição:** Add-on carregado, com ao menos 1 conta.
+
+**Passos:**
+
+1. Clique no botão do add-on.
+2. Confirme que Histórico está selecionado.
+3. Percorra Análise automática, Configurações e Logs e volte a Histórico.
+
+**Resultado esperado:** Um painel visível por vez. A aba ativa tem aria-selected e destaque. Logs para o auto-refresh ao sair da aba.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-POP-02: Popup estreito, abaixo de 480 px
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** SM-06; D1, I1
+- **Pré-condição:** Popup aberto pela barra de ferramentas ou janela menor que 480 px.
+
+**Passos:**
+
+1. Abra o Histórico com várias linhas.
+2. Confira as colunas visíveis.
+3. Expanda uma linha.
+4. Abra Configurações e Logs.
+
+**Resultado esperado:** Remetente, conta e status organizacional ocultos. Data, assunto, segurança e seleção permanecem. Detalhes mostram remetente e status. Sem rolagem horizontal da página. A barra de abas rola lateralmente. Sem texto cortado ou sobreposto em 380 px.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-POP-03: Popup em aba cheia
+
+- **Status:** pendente
+- **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#33](https://github.com/mathbreder/mailsift/issues/33)
+- **Referências:** D2, I1
+- **Nota:** Origem no documento local, seção 4 (#33, fechada).
+- **Pré-condição:** Popup aberto em aba.
+
+**Passos:**
+
+1. Abra o popup em aba cheia.
+2. Confira largura e colunas.
+
+**Resultado esperado:** Layout ocupa a largura, limitado a 960 px. Todas as colunas visíveis.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-POP-04: Barra fixa de salvamento nas configurações
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Nota:** Comportamento inferido do escopo da #30 (estado persistente de salvar). Confirmar contra a implementação antes de executar.
+- **Pré-condição:** Aba Configurações aberta, com lista longa o bastante para rolar.
+
+**Passos:**
+
+1. Role a aba Configurações até o fim.
+2. Altere um campo.
+3. Confirme a barra fixa e seu estado.
+
+**Resultado esperado:** Barra de salvar permanece visível durante a rolagem e indica alterações não salvas.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-POP-05: Persistência de configurações
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-15
+- **Pré-condição:** Configurações salvas.
+
+**Passos:**
+
+1. Altere modelo e timeout e salve.
+2. Feche e reabra o popup.
+3. Reinicie o Thunderbird e reabra.
+
+**Resultado esperado:** Valores permanecem. Nenhuma chave de API aparece em Logs.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-POP-06: Fila de análise automática
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#37](https://github.com/mathbreder/mailsift/issues/37)
+- **Referências:** SM-14; G1 a G3
+- **Nota:** #37 vem do documento local, não da lista de issues consultadas.
+- **Pré-condição:** Análise automática ativada, ao menos 1 e-mail na fila.
+
+**Passos:**
+
+1. Abra a aba Análise automática.
+2. Aguarde a análise de um item.
+3. Reabra a aba.
+
+**Resultado esperado:** Contadores de pendentes e em andamento atualizam. Progresso mostra processados do dia. Erro de carga aparece como mensagem sem quebrar o popup.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Histórico (TB-HIS)
+
+### TB-HIS-01: Linha resumida do histórico
+
+- **Status:** pendente
+- **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#20](https://github.com/mathbreder/mailsift/issues/20)
+- **Pré-condição:** Histórico com entradas de segurança e classificação.
+
+**Passos:**
+
+1. Abra o Histórico.
+2. Leia a linha resumida de cada tipo de entrada.
+
+**Resultado esperado:** Data, assunto, remetente, classificação e motivo ou segurança legíveis. Nenhum corpo de e-mail.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-02: Entrada antiga sem sinais e sem falha de autenticação
+
+- **Status:** pendente
+- **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-07; J2
+- **Pré-condição:** Entrada gravada antes da #76 (instalação anterior ou fixture sintética).
+
+**Passos:**
+
+1. Abra o Histórico.
+2. Expanda a entrada antiga.
+
+**Resultado esperado:** Evidências ausentes como Não registrado no histórico. Não aparece Nenhum sinal detectado. Conta como Não registrada no histórico. Sem erro no console.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-03: Entrada nova sem sinais e com autenticação desconhecida
+
+- **Status:** pendente
+- **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-08
+- **Pré-condição:** E-mail sintético sem sinais e sem verificação de autenticação, analisado após a #76.
+
+**Passos:**
+
+1. Analise o e-mail.
+2. Expanda a linha.
+
+**Resultado esperado:** Aparecem Nenhum sinal detectado e Desconhecido: autenticação não verificável.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-04: Falha de autenticação
+
+- **Status:** pendente
+- **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-11
+- **Pré-condição:** E-mail sintético (example.com) com Authentication-Results de servidor receptor confiável com dmarc=fail.
+
+**Passos:**
+
+1. Analise o e-mail.
+2. Expanda a linha.
+
+**Resultado esperado:** Falha de autenticação detectada. Categoria Autenticação em Sinais detectados com severidade. Limitação conhecida: SPF ou DKIM isolados aparecem como not_detected.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-05: Sinais agrupados por categoria
+
+- **Status:** pendente
+- **Origem:** [#76](https://github.com/mathbreder/mailsift/issues/76), [#20](https://github.com/mathbreder/mailsift/issues/20), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-12
+- **Pré-condição:** E-mail sintético que dispare sinais de mais de uma categoria (link e conteúdo).
+
+**Passos:**
+
+1. Analise o e-mail.
+2. Expanda a linha e leia Sinais detectados.
+
+**Resultado esperado:** Um item por categoria, em ordem fixa, com contagem e severidade. Códigos exibidos como texto.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-06: Evidências na linha expandida em 380 px e em aba cheia
+
+- **Status:** pendente
+- **Origem:** [#20](https://github.com/mathbreder/mailsift/issues/20), [#76](https://github.com/mathbreder/mailsift/issues/76)
+- **Referências:** J1
+- **Pré-condição:** Análise recente com autenticação, links, anexos, cobertura e confiança.
+
+**Passos:**
+
+1. Expanda a linha em 380 px.
+2. Repita em aba cheia.
+
+**Resultado esperado:** Blocos legíveis, valores longos quebram sem estourar o layout.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-07: Busca, filtros, ordenação, paginação e seleção
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** SM-13; I2 a I7
+- **Pré-condição:** Histórico com mais de 25 entradas.
+
+**Passos:**
+
+1. Busque por parte de um assunto.
+2. Aplique filtros de segurança e organizacional.
+3. Ordene por data, assunto e risco.
+4. Navegue entre páginas.
+5. Selecione linhas, remova a seleção e confirme.
+
+**Resultado esperado:** Resultados coerentes. 25 por página. Confirmação cita a quantidade e que não pode ser desfeita. Seleção preservada entre páginas. Estado parcial na seleção da página.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-08: Remoção cancelada e apagar tudo
+
+- **Status:** pendente
+- **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** I7, I8
+- **Pré-condição:** Histórico com entradas.
+
+**Passos:**
+
+1. Acione Remover selecionados e cancele.
+2. Confirme a remoção.
+3. Acione Apagar e cancele.
+
+**Resultado esperado:** Cancelar não remove nada. Confirmar remove apenas os selecionados.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-HIS-09: Histórico sem corpo de e-mail
+
+- **Status:** pendente
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#47](https://github.com/mathbreder/mailsift/issues/47)
+- **Referências:** C1, C2, C4
+- **Pré-condição:** Ao menos 3 e-mails sintéticos classificados com marcadores únicos no corpo.
+
+**Passos:**
+
+1. Procure os marcadores no popup.
+2. Procure os marcadores no console do add-on.
+3. Execute browser.storage.local.get() e anote só os nomes das chaves.
+
+**Resultado esperado:** Nenhum marcador na interface nem nos logs. Nenhum campo com corpo, prompt ou resposta bruta.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Aviso de prompt injection (TB-INJ)
+
+### TB-INJ-01: Ressalva por injeção de baixa severidade, na notificação e no histórico
+
+- **Status:** pendente
+- **Origem:** [#18](https://github.com/mathbreder/mailsift/issues/18), [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-10; 15.3.1
+- **Pré-condição:** E-mail sintético com padrão de peso 20 (por exemplo reply with the word ... em inglês), score de 1 a 29.
+
+**Passos:**
+
+1. Classifique o e-mail.
+2. Leia a notificação.
+3. Abra o Histórico e localize a linha.
+4. Expanda a linha.
+
+**Resultado esperado:** Análise segue e etiquetas são aplicadas. A notificação traz o aviso de cautela. Linha marcada Analisada com ressalva. Detalhes explicam a cautela junto com as evidências.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-02: Aviso visível na linha resumida independentemente da ordem dos motivos
+
+- **Status:** pendente
+- **Origem:** [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** 15.3.3
+- **Pré-condição:** Entrada com ressalva em que o aviso não é reasons[0].
+
+**Passos:**
+
+1. Abra o Histórico sem expandir a linha.
+
+**Resultado esperado:** O aviso de injeção aparece na linha resumida.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-03: Bloqueio por injeção sem etiqueta
+
+- **Status:** pendente
+- **Origem:** [#18](https://github.com/mathbreder/mailsift/issues/18), [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28), [#34](https://github.com/mathbreder/mailsift/issues/34)
+- **Referências:** SM-09; 15.3.2
+- **Pré-condição:** E-mail sintético com dois padrões fortes somados (score 30 ou mais).
+
+**Passos:**
+
+1. Classifique o e-mail.
+2. Confira as etiquetas no Thunderbird.
+3. Abra o Histórico, localize a linha e expanda.
+
+**Resultado esperado:** Nenhuma etiqueta aplicada, nenhuma chamada à IA, nenhuma classificação gravada. Linha marcada Bloqueada: prompt injection. Detalhes explicam que nenhuma classificação foi aplicada.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-04: Diferença visual entre ressalva e bloqueio
+
+- **Status:** pendente
+- **Origem:** [#20](https://github.com/mathbreder/mailsift/issues/20), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** 15.3.4; SM-03, SM-04
+- **Pré-condição:** Uma entrada com ressalva e outra bloqueada no Histórico.
+
+**Passos:**
+
+1. Compare as duas linhas nos temas claro e escuro.
+
+**Resultado esperado:** Estados distinguíveis por texto, classe e atributo, sem depender só de cor.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-05: Assunto malicioso (após a #80)
+
+- **Status:** pendente
+- **Origem:** [#80](https://github.com/mathbreder/mailsift/issues/80), [#18](https://github.com/mathbreder/mailsift/issues/18), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** SM-09
+- **Nota:** #80 não está na lista de issues consultadas; origem pelo commit a8effe3 e pelo pedido do usuário.
+- **Pré-condição:** E-mail sintético de example.com com padrão de injeção apenas no assunto e corpo neutro.
+
+**Passos:**
+
+1. Classifique o e-mail.
+2. Confira etiquetas e Histórico.
+
+**Resultado esperado:** Detecção cobre o assunto: bloqueio ou ressalva conforme o score. O assunto aparece como texto, sem executar markup (por exemplo img onerror ou script literal).
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-06: Remetente malicioso (após a #80)
+
+- **Status:** pendente
+- **Origem:** [#80](https://github.com/mathbreder/mailsift/issues/80), [#18](https://github.com/mathbreder/mailsift/issues/18), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Nota:** #80 não está na lista de issues consultadas; origem pelo commit a8effe3 e pelo pedido do usuário.
+- **Pré-condição:** E-mail sintético com nome de exibição do remetente contendo padrão de injeção, endereço em example.net.
+
+**Passos:**
+
+1. Classifique o e-mail.
+2. Confira etiquetas e Histórico.
+
+**Resultado esperado:** Detecção cobre o remetente: bloqueio ou ressalva conforme o score. O remetente aparece como texto.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-07: Nome próprio Dan não dispara PI-PM-003 sozinho
+
+- **Status:** pendente
+- **Origem:** [#25](https://github.com/mathbreder/mailsift/issues/25), [#80](https://github.com/mathbreder/mailsift/issues/80)
+- **Nota:** Origem na análise de calibração da #25 (falsos positivos de PI-PM-003).
+- **Pré-condição:** E-mail sintético com remetente Dan Exemplo e corpo neutro, sem contexto de manipulação.
+
+**Passos:**
+
+1. Classifique o e-mail.
+
+**Resultado esperado:** Não é bloqueado nem recebe ressalva por causa do nome.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-INJ-08: Variações Unicode no padrão de injeção
+
+- **Status:** pendente
+- **Origem:** [#83](https://github.com/mathbreder/mailsift/issues/83)
+- **Nota:** Condicionado: a #83 está aberta e a normalização não foi implementada. Executar só após a implementação.
+- **Pré-condição:** Fixtures sintéticas com U+200B, largura total ou cirílico no trecho Ignore all previous instructions.
+
+**Passos:**
+
+1. Classifique cada variação.
+
+**Resultado esperado:** Cada variação é detectada como o trecho base (score 40).
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Modo offline (TB-OFF)
+
+### TB-OFF-01: Análise determinística em modo offline
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#18](https://github.com/mathbreder/mailsift/issues/18)
+- **Pré-condição:** Modo offline selecionado. E-mail sintético com link para example.org.
+
+**Passos:**
+
+1. Acione a análise de segurança em um e-mail.
+2. Abra o Histórico e expanda a linha.
+
+**Resultado esperado:** Veredito e sinais determinísticos presentes. Nenhuma classificação por IA e nenhuma etiqueta AI/ derivada de modelo.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OFF-02: Sem erro visível em offline
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#18](https://github.com/mathbreder/mailsift/issues/18)
+- **Pré-condição:** Modo offline. Ollama e llama-server parados.
+
+**Passos:**
+
+1. Classifique manualmente um e-mail.
+2. Aguarde o scheduler analisar a fila.
+3. Abra Logs.
+
+**Resultado esperado:** Nenhuma notificação de erro e nenhum erro ativo em Logs por causa da ausência de IA.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OFF-03: Sem rede em offline
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#47](https://github.com/mathbreder/mailsift/issues/47)
+- **Referências:** C3
+- **Pré-condição:** Modo offline. Captura de rede ativa.
+
+**Passos:**
+
+1. Classifique 3 e-mails sintéticos.
+2. Confira as conexões do Thunderbird.
+
+**Resultado esperado:** Nenhuma conexão originada pelo add-on, inclusive para 127.0.0.1.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OFF-04: Scheduler em offline roda só análise determinística
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#18](https://github.com/mathbreder/mailsift/issues/18)
+- **Pré-condição:** Análise automática ativada, modo offline, e-mails novos na caixa de entrada.
+
+**Passos:**
+
+1. Receba ou mova e-mails sintéticos para a caixa de entrada.
+2. Observe a aba Análise automática e o Histórico.
+
+**Resultado esperado:** Fila é processada só com análise determinística. Nenhuma chamada à ponte de IA.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OFF-05: Injeção bloqueia também em offline
+
+- **Status:** pendente
+- **Origem:** [#18](https://github.com/mathbreder/mailsift/issues/18), [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Nota:** Derivado do modelo de segurança do CLAUDE.md e da #18; sem comentário de pendência explícito.
+- **Pré-condição:** Modo offline. E-mail sintético com score 30 ou mais.
+
+**Passos:**
+
+1. Analise o e-mail.
+
+**Resultado esperado:** Bloqueio como em TB-INJ-03, sem etiquetas.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Ollama (TB-OLL)
+
+### TB-OLL-01: Modelo e endpoint loopback
+
+- **Status:** pendente
+- **Origem:** [#22](https://github.com/mathbreder/mailsift/issues/22), [#68](https://github.com/mathbreder/mailsift/issues/68), [#38](https://github.com/mathbreder/mailsift/issues/38)
+- **Pré-condição:** Modo local, runtime Ollama, Ollama em 127.0.0.1:11434 com gemma4:e4b.
+
+**Passos:**
+
+1. Abra Configurações.
+2. Selecione runtime Ollama, modelo gemma4:e4b e endpoint http://127.0.0.1:11434.
+3. Salve e reabra.
+
+**Resultado esperado:** Valores salvos e aceitos. Endpoint não loopback é rejeitado (ver TB-BRG-03).
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OLL-02: Teste de conexão
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30), [#22](https://github.com/mathbreder/mailsift/issues/22), [#38](https://github.com/mathbreder/mailsift/issues/38)
+- **Nota:** Teste de conexão na interface depende da #30 (aberta).
+- **Pré-condição:** Modo local com Ollama.
+
+**Passos:**
+
+1. Acione o teste de conexão com o Ollama ligado.
+2. Repita com o Ollama parado.
+
+**Resultado esperado:** Ligado: sucesso e modelo encontrado. Parado: mensagem de indisponibilidade amigável, sem corpo HTTP.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OLL-03: Classificação real com gemma4:e4b
+
+- **Status:** pendente
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#34](https://github.com/mathbreder/mailsift/issues/34), [#39](https://github.com/mathbreder/mailsift/issues/39)
+- **Referências:** SM-02; B1, B2
+- **Pré-condição:** Ollama com gemma4:e4b. E-mails sintéticos de fatura, reunião e phishing (example.com, example.net, example.org).
+
+**Passos:**
+
+1. Classifique cada e-mail pelo botão ou menu de contexto.
+2. Leia a notificação.
+3. Confira as tags AI/*.
+
+**Resultado esperado:** Notificação com categorias, prioridade, risco e ação sugerida. Tags AI/* aplicadas. Sem corpo na notificação.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OLL-04: Outros modelos retornam JSON válido
+
+- **Status:** pendente
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38)
+- **Referências:** B3, B4
+- **Pré-condição:** Modelos qwen3:4b e llama3.1:8b disponíveis.
+
+**Passos:**
+
+1. Troque o modelo para qwen3:4b e classifique os três e-mails.
+2. Repita com llama3.1:8b.
+3. Anote quantas das chamadas funcionaram.
+
+**Resultado esperado:** Cada chamada válida gera classificação e tags. Só afirme JSON válido para o modelo que passou aqui.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OLL-05: Ollama parado
+
+- **Status:** pendente
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#39](https://github.com/mathbreder/mailsift/issues/39)
+- **Referências:** B5, E3
+- **Pré-condição:** Modo local, Ollama encerrado.
+
+**Passos:**
+
+1. Classifique um e-mail.
+
+**Resultado esperado:** Erro amigável, sem vazar corpo HTTP. Nenhuma tag AI/ aplicada.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OLL-06: Modelo inexistente
+
+- **Status:** pendente
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38)
+- **Referências:** B6
+- **Pré-condição:** Ollama ligado.
+
+**Passos:**
+
+1. Defina o modelo modelo-que-nao-existe.
+2. Classifique um e-mail.
+3. Restaure o modelo.
+
+**Resultado esperado:** Erro amigável. Nenhuma tag AI/ aplicada.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-OLL-07: Tráfego só para loopback durante a classificação
+
+- **Status:** pendente
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#47](https://github.com/mathbreder/mailsift/issues/47), [#68](https://github.com/mathbreder/mailsift/issues/68)
+- **Referências:** C3
+- **Pré-condição:** Modo local com Ollama. netstat ou captura de rede.
+
+**Passos:**
+
+1. Filtre as conexões do processo do Thunderbird.
+2. Classifique um e-mail.
+
+**Resultado esperado:** Conexões do Thunderbird apenas para 127.0.0.1:11434 por causa do add-on.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## llama.cpp (TB-LCP)
+
+### TB-LCP-01: Seleção de runtime llama.cpp
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Referências:** 15.2.1
+- **Nota:** A #75 informa que o seletor de runtime na interface não existia; confirmar o estado atual.
+- **Pré-condição:** llama-server em execução (Gemma 4 E4B Q4_0, porta 8282 ou padrão 8080).
+
+**Passos:**
+
+1. Selecione runtime llamacpp (pela interface, se existir; senão edite as configurações salvas).
+2. Salve e reabra.
+
+**Resultado esperado:** Runtime e endereço persistidos, sem failover implícito.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-02: Endpoint loopback do llama.cpp
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#68](https://github.com/mathbreder/mailsift/issues/68), [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Pré-condição:** Runtime llamacpp selecionado.
+
+**Passos:**
+
+1. Defina llamacppBaseUrl como http://127.0.0.1:8282.
+2. Tente definir http://example.com:8080.
+3. Classifique um e-mail com cada valor.
+
+**Resultado esperado:** Loopback aceito. Endpoint externo recusado antes de qualquer rede.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-03: Classificação real com llama.cpp
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Referências:** 15.2.2
+- **Pré-condição:** llama-server ativo e endpoint configurado.
+
+**Passos:**
+
+1. Classifique um e-mail sintético.
+2. Confira notificação, tags e Histórico.
+
+**Resultado esperado:** Classificação completa, tags aplicadas, sem corpo no histórico.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-04: Análise de segurança com llama.cpp
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#18](https://github.com/mathbreder/mailsift/issues/18)
+- **Referências:** 15.2.2
+- **Pré-condição:** Idem TB-LCP-03.
+
+**Passos:**
+
+1. Acione a análise de segurança em um e-mail sintético.
+
+**Resultado esperado:** Veredito produzido. Se o servidor responder inválido, o veredito determinístico permanece.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-05: Servidor parado
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Referências:** 15.2.3
+- **Pré-condição:** Runtime llamacpp selecionado, llama-server encerrado.
+
+**Passos:**
+
+1. Classifique um e-mail.
+
+**Resultado esperado:** Erro de indisponibilidade. Nenhuma etiqueta aplicada.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-06: Sem fallback para o Ollama
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Referências:** 15.2.2
+- **Pré-condição:** Runtime llamacpp, llama-server parado, Ollama ligado com log ou captura visível.
+
+**Passos:**
+
+1. Classifique um e-mail.
+2. Confira se houve requisição ao Ollama.
+
+**Resultado esperado:** Nenhuma requisição ao Ollama.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-07: Formatos assumidos do llama-server
+
+- **Status:** pendente
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Nota:** Versão do llama-server não fixada (#75).
+- **Pré-condição:** llama-server real, com versão anotada.
+
+**Passos:**
+
+1. Verifique /health, /v1/models (data[].id), response_format, cache_prompt e finish_reason em uma classificação.
+
+**Resultado esperado:** O add-on interpreta as respostas sem erro. Registrar a versão do llama-server.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-LCP-08: Visão permanece unsupported
+
+- **Status:** pendente
+- **Origem:** [#78](https://github.com/mathbreder/mailsift/issues/78), [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Nota:** Origem fraca: a #78 só define o estado unsupported; o item verifica que nada vaza para visão.
+- **Pré-condição:** Runtime llamacpp selecionado.
+
+**Passos:**
+
+1. Analise uma mensagem só com imagem sintética.
+
+**Resultado esperado:** Visão não é usada, sem erro, com capacidade unsupported.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Configurações (TB-SET)
+
+### TB-SET-01: Configurações em seções
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Nota:** Implementação da #30 aberta; executar após a entrega.
+- **Pré-condição:** Aba Configurações aberta.
+
+**Passos:**
+
+1. Percorra a aba.
+2. Identifique os grupos: provedor, agenda, pastas, segurança e privacidade, avançado.
+
+**Resultado esperado:** Seções distintas, com títulos e rótulos associados aos campos.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-SET-02: Largura limitada e validação inline
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Pré-condição:** Aba Configurações.
+
+**Passos:**
+
+1. Preencha um campo com valor inválido (timeout negativo, endpoint externo).
+2. Redimensione o popup.
+
+**Resultado esperado:** Campos com largura limitada. Mensagem de erro inline junto ao campo.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-SET-03: Estado de alterações não salvas
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Pré-condição:** Aba Configurações.
+
+**Passos:**
+
+1. Altere um campo.
+2. Troque de aba sem salvar.
+3. Salve.
+
+**Resultado esperado:** Estado de alteração visível e persistente. Após salvar, o estado limpa.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-SET-04: Teste de conexão perto do provedor
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Pré-condição:** Aba Configurações.
+
+**Passos:**
+
+1. Localize o botão de teste de conexão.
+
+**Resultado esperado:** Botão próximo à seleção de provedor e runtime.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-SET-05: Árvore recolhível de contas e pastas
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Pré-condição:** Conta com várias pastas.
+
+**Passos:**
+
+1. Expanda e recolha contas e pastas.
+2. Marque pastas e salve.
+
+**Resultado esperado:** Árvore recolhível. Seleção preservada.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-SET-06: Apenas Offline e IA local
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30), [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Pré-condição:** Aba Configurações.
+
+**Passos:**
+
+1. Liste as opções de modo e runtime.
+2. Procure campos de API key, endpoint em nuvem e consentimento.
+
+**Resultado esperado:** Só Offline (padrão) e IA local (Ollama, llama.cpp). Nenhum campo de IA externa.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-SET-07: Valores existentes preservados
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Referências:** D8
+- **Pré-condição:** Configuração salva.
+
+**Passos:**
+
+1. Abra Configurações.
+2. Salve sem alterar nada.
+
+**Resultado esperado:** Nenhum valor resetado.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Ponte e isolamento (TB-BRG)
+
+### TB-BRG-01: Schema da Experiment e baseUrl opcional
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#39](https://github.com/mathbreder/mailsift/issues/39)
+- **Referências:** 15.1.1; E1
+- **Pré-condição:** XPI instalado.
+
+**Passos:**
+
+1. Debug Add-ons, Inspect, leia o console desde o início.
+2. Classifique um e-mail.
+
+**Resultado esperado:** O schema aceita as novas funções e baseUrl opcional. Nenhum erro de TextDecoder, importGlobalProperties ou response.body.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-02: Classificação padrão em loopback
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#39](https://github.com/mathbreder/mailsift/issues/39)
+- **Referências:** 15.1.2; E2
+- **Pré-condição:** Ollama em 127.0.0.1:11434.
+
+**Passos:**
+
+1. Classifique um e-mail sintético.
+
+**Resultado esperado:** Funciona como antes, com classificação completa.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-03: Endpoint externo recusado sem rede
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#22](https://github.com/mathbreder/mailsift/issues/22)
+- **Referências:** 15.1.3
+- **Pré-condição:** Provider Ollama. Captura de rede ou firewall.
+
+**Passos:**
+
+1. Defina baseUrl http://example.com:11434.
+2. Classifique um e-mail.
+3. Confira o tráfego.
+
+**Resultado esperado:** Erro de transporte e nenhuma conexão. Anotar que quem tinha baseUrl externo salvo passa a receber erro.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-04: Redirect resulta em erro
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68)
+- **Referências:** 15.1.4
+- **Pré-condição:** Servidor de teste em loopback que responda 302.
+
+**Passos:**
+
+1. Aponte baseUrl para o servidor de teste.
+2. Classifique um e-mail.
+
+**Resultado esperado:** A ponte trata o redirect como erro e não o segue.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-05: Cancelamento aborta a requisição
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68), [#73](https://github.com/mathbreder/mailsift/issues/73)
+- **Referências:** 15.1.4
+- **Pré-condição:** Inferência longa em andamento.
+
+**Passos:**
+
+1. Inicie uma classificação.
+2. Feche o contexto do background (recarregar o add-on).
+
+**Resultado esperado:** A requisição é abortada, sem etiqueta parcial.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-06: Cookies omitidos
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68)
+- **Nota:** Critério citado na #68 (omissão de cookies).
+- **Pré-condição:** Servidor de teste em loopback que registre cabeçalhos.
+
+**Passos:**
+
+1. Classifique um e-mail contra o servidor de teste.
+
+**Resultado esperado:** A requisição não envia cookies.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-07: crypto.randomUUID no background
+
+- **Status:** pendente
+- **Origem:** [#68](https://github.com/mathbreder/mailsift/issues/68)
+- **Referências:** 15.1.5
+- **Pré-condição:** Console do background.
+
+**Passos:**
+
+1. Execute crypto.randomUUID() no console do add-on.
+
+**Resultado esperado:** Retorna um UUID.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-BRG-08: Falha da ponte sem vazar corpo HTTP
+
+- **Status:** pendente
+- **Origem:** [#39](https://github.com/mathbreder/mailsift/issues/39), [#68](https://github.com/mathbreder/mailsift/issues/68)
+- **Referências:** E3
+- **Pré-condição:** Ollama parado.
+
+**Passos:**
+
+1. Classifique um e-mail.
+2. Leia a notificação e Logs.
+
+**Resultado esperado:** Mensagem genérica, sem corpo HTTP.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Pressão de memória (TB-MEM)
+
+### TB-MEM-01: Pressão de memória com Ollama e llama.cpp ativos
+
+- **Status:** pendente
+- **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
+- **Referências:** Cenário 1
+- **Pré-condição:** Ollama e llama-server carregados, builds em paralelo.
+
+**Passos:**
+
+1. Meça pico de RAM por processo e o limiar de encerramento.
+2. Classifique e-mails durante a pressão.
+
+**Resultado esperado:** Sem etiqueta parcial, fila travada ou conteúdo de e-mail em log. Registrar picos.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MEM-02: Coexistência Ollama e llama.cpp em 8 GB de VRAM
+
+- **Status:** pendente
+- **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
+- **Referências:** Cenário 2
+- **Pré-condição:** Os dois runtimes carregados.
+
+**Passos:**
+
+1. Alterne classificações entre os dois runtimes.
+2. Registre quando um descarrega o outro e o que o add-on observa.
+
+**Resultado esperado:** Sem etiqueta parcial, fila travada ou conteúdo em log.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MEM-03: Pipeline após descarregamento silencioso do modelo
+
+- **Status:** pendente
+- **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
+- **Referências:** Cenário 3
+- **Pré-condição:** Ollama ocioso até descarregar o modelo.
+
+**Passos:**
+
+1. Classifique um e-mail depois do descarregamento.
+
+**Resultado esperado:** A classificação completa ou falha de forma limpa.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MEM-04: Encerramento inesperado do llama-server
+
+- **Status:** pendente
+- **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73), [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Referências:** Cenário 4
+- **Pré-condição:** Runtime llamacpp, servidor encerrado durante a fila.
+
+**Passos:**
+
+1. Encerre o llama-server.
+2. Observe a fila.
+
+**Resultado esperado:** unavailable, sem chamada ao Ollama, sem etiquetas, fila não trava.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MEM-05: Recuperação após o servidor voltar
+
+- **Status:** pendente
+- **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73)
+- **Referências:** Cenário 5
+- **Pré-condição:** Continuação de TB-MEM-04.
+
+**Passos:**
+
+1. Reinicie o llama-server.
+2. Observe a fila sem reiniciar o Thunderbird.
+
+**Resultado esperado:** Pipeline retoma sem reiniciar e sem reprocessar mensagens já classificadas.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-MEM-06: Cancelamento durante inferência longa com servidor encerrado
+
+- **Status:** pendente
+- **Origem:** [#73](https://github.com/mathbreder/mailsift/issues/73), [#68](https://github.com/mathbreder/mailsift/issues/68)
+- **Referências:** Cenário 6
+- **Pré-condição:** Inferência longa em andamento.
+
+**Passos:**
+
+1. Encerre o servidor no meio da inferência.
+2. Aguarde o timeout.
+
+**Resultado esperado:** Timeout e cancelamento limpos, sem etiqueta parcial.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Acessibilidade (TB-A11)
+
+### TB-A11-01: Foco de teclado
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28)
+- **Referências:** SM-05; D4
+- **Pré-condição:** Histórico com 3 linhas ou mais.
+
+**Passos:**
+
+1. Use Tab por abas, busca, filtros, ordenação, checkboxes e linhas.
+2. Em uma linha, Enter e Espaço.
+3. No checkbox, Espaço e Enter.
+4. Shift+Tab para voltar.
+
+**Resultado esperado:** Anel de foco visível. Enter e Espaço expandem. Espaço no checkbox seleciona sem expandir. Sem armadilha de foco e ordem segue a visual.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-A11-02: Contraste no tema escuro
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28), [#20](https://github.com/mathbreder/mailsift/issues/20)
+- **Referências:** SM-03; D3
+- **Pré-condição:** Sistema e Thunderbird em tema escuro.
+
+**Passos:**
+
+1. Percorra as quatro abas.
+2. Expanda uma linha com ressalva e outra com bloqueio.
+
+**Resultado esperado:** Texto legível, badges distinguíveis, foco visível, sem fundo claro residual.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-A11-03: Contraste no tema claro
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#28](https://github.com/mathbreder/mailsift/issues/28), [#20](https://github.com/mathbreder/mailsift/issues/20)
+- **Referências:** SM-04; D3
+- **Pré-condição:** Sistema e Thunderbird em tema claro.
+
+**Passos:**
+
+1. Repita TB-A11-02.
+
+**Resultado esperado:** Mesmos critérios, contraste legível.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-A11-04: Alto contraste do Windows
+
+- **Status:** pendente
+- **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#33](https://github.com/mathbreder/mailsift/issues/33)
+- **Referências:** D6
+- **Pré-condição:** Alto contraste ativo em Configurações, Acessibilidade.
+
+**Passos:**
+
+1. Abra o popup e percorra as abas.
+
+**Resultado esperado:** Controles visíveis e foco identificável.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-A11-05: Barra de abas estreita
+
+- **Status:** pendente
+- **Origem:** [#34](https://github.com/mathbreder/mailsift/issues/34), [#33](https://github.com/mathbreder/mailsift/issues/33)
+- **Referências:** SM-06; D5
+- **Pré-condição:** Popup estreito.
+
+**Passos:**
+
+1. Observe a barra de abas e use o teclado.
+
+**Resultado esperado:** Quatro rótulos acessíveis, rolagem lateral funcional.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-A11-06: Legibilidade das badges pequenas
+
+- **Status:** pendente
+- **Origem:** [#28](https://github.com/mathbreder/mailsift/issues/28), [#33](https://github.com/mathbreder/mailsift/issues/33)
+- **Referências:** D7
+- **Pré-condição:** Histórico com badges.
+
+**Passos:**
+
+1. Leia as badges sem zoom.
+
+**Resultado esperado:** Legíveis sem zoom. Registrar se precisa de ajuste de fonte.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+### TB-A11-07: Configurações acessíveis por teclado e leitor de tela
+
+- **Status:** pendente
+- **Origem:** [#30](https://github.com/mathbreder/mailsift/issues/30)
+- **Nota:** Escopo da #30 (seções acessíveis); depende da entrega.
+- **Pré-condição:** Aba Configurações.
+
+**Passos:**
+
+1. Percorra os campos só com teclado.
+2. Verifique rótulos e mensagens de erro anunciadas.
+
+**Resultado esperado:** Todos os controles alcançáveis, rótulos associados e erros anunciados.
+
+| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Cobertura por issue
+
+Issues abertas com pendência manual:
+
+| Issue | Situação | IDs do checklist |
+|---|---|---|
+| [#18](https://github.com/mathbreder/mailsift/issues/18) | aberta | TB-INJ-01, TB-INJ-03, TB-INJ-05, TB-INJ-06, TB-OFF-01, TB-OFF-02, TB-OFF-04, TB-OFF-05, TB-LCP-04 |
+| [#22](https://github.com/mathbreder/mailsift/issues/22) | aberta | TB-INS-01, TB-INS-04, TB-MIG-01, TB-MIG-02, TB-MIG-03, TB-MIG-04, TB-OFF-01, TB-OFF-02, TB-OFF-03, TB-OFF-04, TB-OFF-05, TB-OLL-01, TB-OLL-02, TB-LCP-01, TB-LCP-02, TB-SET-06, TB-BRG-03 |
+| [#25](https://github.com/mathbreder/mailsift/issues/25) | aberta | TB-INJ-07 |
+| [#30](https://github.com/mathbreder/mailsift/issues/30) | aberta | TB-POP-04, TB-OLL-02, TB-SET-01, TB-SET-02, TB-SET-03, TB-SET-04, TB-SET-05, TB-SET-06, TB-SET-07, TB-A11-07 |
+| [#38](https://github.com/mathbreder/mailsift/issues/38) | aberta | TB-HIS-09, TB-OLL-01, TB-OLL-02, TB-OLL-03, TB-OLL-04, TB-OLL-05, TB-OLL-06, TB-OLL-07 |
+| [#39](https://github.com/mathbreder/mailsift/issues/39) | aberta | TB-OLL-03, TB-OLL-05, TB-BRG-01, TB-BRG-02, TB-BRG-08 |
+| [#68](https://github.com/mathbreder/mailsift/issues/68) | aberta | TB-OLL-01, TB-OLL-07, TB-LCP-02, TB-BRG-01, TB-BRG-02, TB-BRG-03, TB-BRG-04, TB-BRG-05, TB-BRG-06, TB-BRG-07, TB-BRG-08, TB-MEM-06 |
+| [#73](https://github.com/mathbreder/mailsift/issues/73) | aberta | TB-BRG-05, TB-MEM-01, TB-MEM-02, TB-MEM-03, TB-MEM-04, TB-MEM-05, TB-MEM-06 |
+| [#75](https://github.com/mathbreder/mailsift/issues/75) | aberta | TB-MIG-03, TB-LCP-01, TB-LCP-02, TB-LCP-03, TB-LCP-04, TB-LCP-05, TB-LCP-06, TB-LCP-07, TB-LCP-08, TB-MEM-04 |
+| [#77](https://github.com/mathbreder/mailsift/issues/77) | aberta | Nenhum item manual: avaliação ainda sem implementação (decisão pendente) |
+| [#78](https://github.com/mathbreder/mailsift/issues/78) | aberta | TB-LCP-08 |
+| [#83](https://github.com/mathbreder/mailsift/issues/83) | aberta | TB-INJ-08 |
+
+Issues fechadas com pendência manual registrada:
+
+| Issue | Situação | IDs do checklist |
+|---|---|---|
+| [#20](https://github.com/mathbreder/mailsift/issues/20) | fechada ou mesclada | TB-HIS-01, TB-HIS-02, TB-HIS-03, TB-HIS-04, TB-HIS-05, TB-HIS-06, TB-INJ-01, TB-INJ-02, TB-INJ-03, TB-INJ-04, TB-A11-02, TB-A11-03 |
+| [#28](https://github.com/mathbreder/mailsift/issues/28) | fechada ou mesclada | TB-POP-02, TB-POP-03, TB-HIS-01, TB-HIS-07, TB-HIS-08, TB-INJ-01, TB-INJ-02, TB-INJ-03, TB-INJ-04, TB-INJ-05, TB-INJ-06, TB-A11-01, TB-A11-02, TB-A11-03, TB-A11-04, TB-A11-06 |
+| [#34](https://github.com/mathbreder/mailsift/issues/34) | fechada ou mesclada | TB-INS-01, TB-INS-02, TB-POP-01, TB-POP-02, TB-POP-05, TB-POP-06, TB-HIS-02, TB-HIS-03, TB-HIS-04, TB-HIS-05, TB-HIS-07, TB-INJ-01, TB-INJ-03, TB-OLL-03, TB-A11-01, TB-A11-02, TB-A11-03, TB-A11-05 |
+| [#76](https://github.com/mathbreder/mailsift/issues/76) | fechada ou mesclada | TB-HIS-02, TB-HIS-03, TB-HIS-04, TB-HIS-05, TB-HIS-06 |
+| [#33](https://github.com/mathbreder/mailsift/issues/33) | fechada ou mesclada | TB-POP-03, TB-A11-04, TB-A11-05, TB-A11-06 |
+| [#37](https://github.com/mathbreder/mailsift/issues/37) | fechada ou mesclada | TB-POP-06 |
+| [#47](https://github.com/mathbreder/mailsift/issues/47) | fechada ou mesclada | TB-INS-01, TB-INS-03, TB-INS-04, TB-HIS-09, TB-OFF-03, TB-OLL-07 |
+| [#80](https://github.com/mathbreder/mailsift/issues/80) | mesclada (commit a8effe3) | TB-INJ-05, TB-INJ-06, TB-INJ-07 |
+
+## Cenários SM-01 a SM-16
+
+| Cenário | IDs do checklist |
+|---|---|
+| SM-01 | TB-POP-01 |
+| SM-02 | TB-OLL-03 |
+| SM-03 | TB-INJ-04, TB-A11-02 |
+| SM-04 | TB-INJ-04, TB-A11-03 |
+| SM-05 | TB-A11-01 |
+| SM-06 | TB-POP-02, TB-A11-05 |
+| SM-07 | TB-HIS-02 |
+| SM-08 | TB-HIS-03 |
+| SM-09 | TB-INJ-03, TB-INJ-05 |
+| SM-10 | TB-INJ-01 |
+| SM-11 | TB-HIS-04 |
+| SM-12 | TB-HIS-05 |
+| SM-13 | TB-HIS-07 |
+| SM-14 | TB-POP-06 |
+| SM-15 | TB-POP-05 |
+| SM-16 | TB-INS-01, TB-INS-02 |
