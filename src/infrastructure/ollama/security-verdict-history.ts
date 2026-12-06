@@ -17,6 +17,10 @@ import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 import type { AnalysisConfidence, AnalysisCoverage } from '../../domain/analysis-coverage.js';
 import type { AiComplementStatus } from '../../domain/security-verdict.js';
+import type {
+  AuthenticationFailureState,
+  HistorySignal,
+} from '../../domain/security-history-evidence.js';
 
 const log = logger.scoped('history');
 
@@ -55,6 +59,13 @@ export interface SecurityHistoryEntry {
   analysisConfidence?: AnalysisConfidence;
   /** Coverage of the analysis (MS-16). Absent on older entries. */
   coverage?: AnalysisCoverage;
+  /**
+   * Detected signals reduced to registry code, category and severity (#76).
+   * Never labels, explanations or message text. Absent on older entries.
+   */
+  signals?: readonly HistorySignal[];
+  /** Authentication failure state (#76). Absent on older entries. */
+  authenticationFailure?: AuthenticationFailureState;
   summary?: string;
   reasons?: readonly string[];
 

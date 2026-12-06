@@ -14,7 +14,7 @@ import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
 import { INJECTION_STATE_EXPLANATIONS, INJECTION_STATE_LABELS } from './injection-state.js';
 import { latestEntry, type HistoryTableGroup } from './history-table.js';
-import { buildEvidenceView, EVIDENCE_NOT_RECORDED_TEXT } from './security-evidence-view.js';
+import { buildEvidenceView, buildSignalEvidenceView, EVIDENCE_NOT_RECORDED_TEXT, NO_SIGNALS_TEXT } from './security-evidence-view.js';
 import {
   organizationalStatusText,
   securityStatusText,
@@ -137,18 +137,35 @@ function appendSecurityDetails(doc: RenderDocument, container: HTMLElement, entr
 /**
  * Structured evidence, one row per kind. Every value comes from the stored
  * `coverage` and `analysisConfidence`; a missing or malformed value is shown as
- * "Não registrado no histórico". Signals are not stored in the history yet, so
- * that row always shows the same text.
+ * "Não registrado no histórico". Signals are grouped by category from the stored
+ * codes, categories and severities; entries saved before they were recorded show
+ * the not-recorded text. Everything is set through `textContent`.
  */
 function appendEvidenceDetails(doc: RenderDocument, container: HTMLElement, entry: SecurityHistoryEntry): void {
   const view = buildEvidenceView(entry);
+  const signalView = buildSignalEvidenceView(entry);
   container.appendChild(el(doc, 'div', 'detail__block-label', 'Evidências de segurança'));
   container.appendChild(detailRow(doc, 'Autenticação', view.authentication));
   container.appendChild(detailRow(doc, 'Links', view.links));
   container.appendChild(detailRow(doc, 'Anexos', view.attachments));
-  container.appendChild(detailRow(doc, 'Sinais detectados', EVIDENCE_NOT_RECORDED_TEXT));
+  container.appendChild(detailRow(doc, 'Falha de autenticação', signalView.authenticationFailure));
+  container.appendChild(detailRow(doc, 'Sinais detectados', signalGroupsValue(doc, signalView.signalGroups)));
   container.appendChild(detailRow(doc, 'Cobertura da análise', view.coverageLevel));
   container.appendChild(detailRow(doc, 'Confiança da análise', view.analysisConfidence));
+}
+
+function signalGroupsValue(
+  doc: RenderDocument,
+  groups: ReturnType<typeof buildSignalEvidenceView>['signalGroups']
+): string | HTMLElement {
+  if (!groups) return EVIDENCE_NOT_RECORDED_TEXT;
+  if (groups.length === 0) return NO_SIGNALS_TEXT;
+  const list = el(doc, 'ul', 'detail__list');
+  for (const group of groups) {
+    const codes = group.items.map((item) => item.code + ' (' + item.severity + ')').join(', ');
+    list.appendChild(el(doc, 'li', undefined, group.label + ' (' + group.count + '): ' + codes));
+  }
+  return list;
 }
 
 function appendRunHistory(doc: RenderDocument, container: HTMLElement, group: HistoryTableGroup): void {

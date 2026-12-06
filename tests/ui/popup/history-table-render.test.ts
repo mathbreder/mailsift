@@ -431,3 +431,67 @@ describe('renderHistoryRow: structured security evidence', () => {
     expect(detailText(details)).toContain('Evidências de segurança');
   });
 });
+
+describe('renderHistoryRow: signal categories and authentication failure', () => {
+  const COVERAGE = {
+    level: 'unknown',
+    authentication: 'unverified',
+    links: { total: 0, analyzed: 0 },
+    attachments: { total: 0, inspected: 0 },
+  };
+
+  function render(overrides: Partial<SecurityHistoryEntry>) {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({ coverage: COVERAGE, analysisConfidence: 'low', ...overrides })],
+    };
+    return setup(group);
+  }
+
+  it('shows signals grouped by category with severity and the failure state', () => {
+    const { details } = render({
+      signals: [
+        { code: 'link_shortener', category: 'link', severity: 'medium' },
+        { code: 'link_text_mismatch', category: 'link', severity: 'high' },
+        { code: 'credential_request', category: 'content', severity: 'high' },
+      ],
+      authenticationFailure: 'failed',
+    });
+    const text = details.textContent;
+
+    expect(text).toContain('Falha de autenticação');
+    expect(text).toContain('Falha de autenticação detectada');
+    expect(text).toContain('Link (2): link_shortener (média), link_text_mismatch (alta)');
+    expect(text).toContain('Conteúdo (1): credential_request (alta)');
+  });
+
+  it('distinguishes no signals detected from not recorded', () => {
+    const empty = render({ signals: [], authenticationFailure: 'unknown' }).details.textContent;
+    expect(empty).toContain('Nenhum sinal detectado');
+    expect(empty).toContain('Desconhecido: autenticação não verificável');
+
+    const old = render({}).details.textContent;
+    expect(old).not.toContain('Nenhum sinal detectado');
+    expect(old).toContain('Não registrado no histórico');
+  });
+
+  it('renders stored values through textContent only, ignoring malformed items', () => {
+    const payload = '<img src=x onerror="alert(1)">';
+    const { doc, details, summary } = render({
+      signals: [
+        { code: payload, category: 'link', severity: 'low' },
+        { code: 'link_shortener', category: payload, severity: 'low' },
+        { code: 'link_shortener', category: 'link', severity: payload },
+        { code: 'link_shortener', category: 'link', severity: 'low' },
+      ] as unknown as SecurityHistoryEntry['signals'],
+      authenticationFailure: payload as unknown as SecurityHistoryEntry['authenticationFailure'],
+    });
+    const everything = [...summary.walk(), ...details.walk()];
+
+    expect(everything.reduce((total, node) => total + node.innerHtmlWrites, 0)).toBe(0);
+    expect(doc.created).not.toContain('img');
+    expect(details.textContent).not.toContain('onerror');
+    expect(details.textContent).toContain('Link (1): link_shortener (baixa)');
+  });
+});
