@@ -27,6 +27,7 @@ import {
   EXPECTED_CONTENT_TYPES,
   GENERIC_CONTENT_TYPES,
   MACRO_CAPABLE_EXTENSIONS,
+  PASSWORD_PROTECTED_NAME_TOKENS,
 } from './attachment-lists.js';
 
 export type Finding = 'detected' | 'possible' | 'not_detected' | 'unknown';
@@ -54,6 +55,8 @@ export interface AttachmentMetadataAssessment {
   readonly macroCapable: Finding;
   /** Bidi controls are present in the complete name. */
   readonly bidiControls: Finding;
+  /** The complete name says the file is password protected. Never verified. */
+  readonly passwordProtectedName: Finding;
   /** Distinct bidi control code points, as `U+XXXX`, in order of appearance. */
   readonly bidiControlCodePoints: readonly string[];
   /** Truncated, sanitized form of the complete name, for display only. */
@@ -165,6 +168,19 @@ export function detectBidiControls(filename: string | null | undefined): Finding
 }
 
 /**
+ * Flags a name whose tokens include a password marker such as `senha` or
+ * `password`. Returns `possible` only: the password is not checked, the file
+ * is not opened, and a name can contain these words without protection.
+ */
+export function detectPasswordProtectedName(filename: string | null | undefined): Finding {
+  const analysis = analyzeName(filename);
+  if (analysis.status !== 'analyzed') return 'unknown';
+
+  const tokens = analysis.name.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  return tokens.some((token) => PASSWORD_PROTECTED_NAME_TOKENS.has(token)) ? 'possible' : 'not_detected';
+}
+
+/**
  * Runs every rule over one file part and returns the results together. Inputs
  * that are not strings are treated as missing, so the result is unknown rather
  * than an exception or a false positive.
@@ -187,6 +203,7 @@ export function assessAttachmentMetadata(
     contentTypeMismatch: detectExtensionContentTypeMismatch(filename, contentType),
     macroCapable: detectMacroCapability(filename),
     bidiControls: detectBidiControls(filename),
+    passwordProtectedName: detectPasswordProtectedName(filename),
     bidiControlCodePoints: codePoints,
     displayFilename: displayFilename(typeof filename === 'string' ? filename : undefined),
   };
