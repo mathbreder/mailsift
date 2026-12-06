@@ -2,8 +2,8 @@
  * Approximate confusable folding for brand comparison. This is a limited
  * subset of the UTS #39 confusables data (Cyrillic, Greek, dotless i,
  * small roman numerals and a few Latin look-alikes), not the full table, and
- * it does not implement the whole UTS #39 skeleton algorithm. Multi-character
- * confusables such as "rn" / "m" are intentionally not folded.
+ * it does not implement the whole UTS #39 skeleton algorithm. The only
+ * multi-character confusable folded is "rn" to "m" (see `foldRnToM`).
  *
  * Pure: no I/O, no Node built-ins, no Thunderbird API.
  */
@@ -83,6 +83,15 @@ export function foldDigitLookalikes(label: string): string {
     output += DIGIT_LOOKALIKE_TO_LETTER.get(char) ?? char;
   }
   return output;
+}
+
+/**
+ * Maps the two-character visual look-alike "rn" to "m" ("arnazon" for
+ * "amazon"). Only this pair is folded; "vv" and "w" are not, because they
+ * are not part of the reviewed table.
+ */
+export function foldRnToM(label: string): string {
+  return label.replace(/rn/g, 'm');
 }
 
 /**

@@ -8,8 +8,8 @@ import {
   CONTENT_PATTERNS,
   DANGEROUS_EXTENSIONS,
   KNOWN_BRANDS,
-  KNOWN_SHORTENERS,
 } from '../../../src/domain/security-signal-detector';
+import { SHORTENER_REGISTRABLE_DOMAINS } from '../../../src/domain/url-risk/reference-lists';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 
@@ -33,9 +33,9 @@ describe('seed catalogs match the data hard-coded in the detectors', () => {
       .toEqual(KNOWN_BRANDS.map((brand) => ({ keyword: brand.keyword, realDomains: [...brand.realDomains] })));
   });
 
-  it('shorteners catalog mirrors KNOWN_SHORTENERS in order', () => {
+  it('shorteners catalog mirrors SHORTENER_REGISTRABLE_DOMAINS in order', () => {
     const catalog = readCatalog('shorteners');
-    expect(catalog.entries.map((entry) => entry.domain)).toEqual([...KNOWN_SHORTENERS]);
+    expect(catalog.entries.map((entry) => entry.domain)).toEqual([...SHORTENER_REGISTRABLE_DOMAINS]);
   });
 
   it('extensions catalog mirrors DANGEROUS_EXTENSIONS in order', () => {

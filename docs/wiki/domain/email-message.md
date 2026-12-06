@@ -57,6 +57,10 @@ Truncates the body preserving the beginning:
 - If ≤ 6,000 chars → returned as-is
 - If > 6,000 chars → cut at 5,997 chars with `...` appended
 
+## Text status
+
+`textStatus?: 'available' | 'absent' | 'truncated' | 'malformed'` is set by the reader on successful reads. `resolveTextStatus` derives it from the text, the HTML input truncation, and the MIME validity. See [ThunderbirdEmailReader](../infrastructure/email-reader.md#status-da-extração-de-texto-textstatus).
+
 ## Relationships
 
 - Created by: [ThunderbirdEmailReader](../infrastructure/email-reader.md)

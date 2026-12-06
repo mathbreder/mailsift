@@ -22,10 +22,11 @@
 - [AuthenticationEvidence](domain/authentication-evidence.md) — trusted SPF/DKIM/DMARC evidence, unknown vs. not detected, alignment and forwarding
 - [SenderProfile](domain/sender-profile.md) - bounded sender reputation baseline, deduplication, and storage limits
 - [SocialEngineeringSignals](domain/social-engineering.md) — bilingual lexical signals for credential requests, threats, urgency, secrecy, authority and risky actions
-- [AttachmentMetadata](domain/attachment-metadata.md) — metadata-only attachment rules: dangerous and double extensions, type mismatch, macro-capable formats, bidi controls
+- [AttachmentMetadata](domain/attachment-metadata.md) — metadata-only attachment rules: dangerous and double extensions, type mismatch, macro-capable formats, bidi controls, password markers, and named signals
 - [BrandImpersonation](domain/brand-impersonation.md) — typosquat, homoglyph, and TLD-swap similarity signals against protected brands (advisory, offline)
 - [URL Risk](domain/url-risk.md) — static URL signals (visible vs. destination, IP, shorteners, embedded and rewritten targets); no redirect resolution
 - [EvidenceCorrelation](domain/evidence-correlation.md) — correlation keys (sender and link registrable domains, message), per-key deduplication with bounded occurrences, and the credential + impersonation composite rule
+- [ImageReferences](domain/image-references.md) — image references (img, srcset, background, static CSS url) extracted through the inert HTML parser; bounded, redacted for display, no resolution or fetch
 - [VerdictPolicy](domain/verdict-policy.md) — risk, classification, coverage and confidence as separate readings; trust never cancels critical evidence; unknown coverage never yields a safety claim alone; provisional thresholds and how to test them
 
 ### Application Layer

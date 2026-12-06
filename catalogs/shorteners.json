@@ -7,47 +7,7 @@
     {
       "id": "bit.ly",
       "domain": "bit.ly",
-      "source": "src/domain/security-signal-detector.ts",
-      "license": "MIT",
-      "status": "unverified-seed",
-      "verifiedAt": null
-    },
-    {
-      "id": "tinyurl.com",
-      "domain": "tinyurl.com",
-      "source": "src/domain/security-signal-detector.ts",
-      "license": "MIT",
-      "status": "unverified-seed",
-      "verifiedAt": null
-    },
-    {
-      "id": "t.co",
-      "domain": "t.co",
-      "source": "src/domain/security-signal-detector.ts",
-      "license": "MIT",
-      "status": "unverified-seed",
-      "verifiedAt": null
-    },
-    {
-      "id": "goo.gl",
-      "domain": "goo.gl",
-      "source": "src/domain/security-signal-detector.ts",
-      "license": "MIT",
-      "status": "unverified-seed",
-      "verifiedAt": null
-    },
-    {
-      "id": "is.gd",
-      "domain": "is.gd",
-      "source": "src/domain/security-signal-detector.ts",
-      "license": "MIT",
-      "status": "unverified-seed",
-      "verifiedAt": null
-    },
-    {
-      "id": "ow.ly",
-      "domain": "ow.ly",
-      "source": "src/domain/security-signal-detector.ts",
+      "source": "src/domain/url-risk/reference-lists.ts",
       "license": "MIT",
       "status": "unverified-seed",
       "verifiedAt": null
@@ -55,7 +15,55 @@
     {
       "id": "buff.ly",
       "domain": "buff.ly",
-      "source": "src/domain/security-signal-detector.ts",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "cutt.ly",
+      "domain": "cutt.ly",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "goo.gl",
+      "domain": "goo.gl",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "is.gd",
+      "domain": "is.gd",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "lnkd.in",
+      "domain": "lnkd.in",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "ow.ly",
+      "domain": "ow.ly",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "rb.gy",
+      "domain": "rb.gy",
+      "source": "src/domain/url-risk/reference-lists.ts",
       "license": "MIT",
       "status": "unverified-seed",
       "verifiedAt": null
@@ -63,7 +71,63 @@
     {
       "id": "rebrand.ly",
       "domain": "rebrand.ly",
-      "source": "src/domain/security-signal-detector.ts",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "s.id",
+      "domain": "s.id",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "shorturl.at",
+      "domain": "shorturl.at",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "t.co",
+      "domain": "t.co",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "tiny.cc",
+      "domain": "tiny.cc",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "tinyurl.com",
+      "domain": "tinyurl.com",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "tr.im",
+      "domain": "tr.im",
+      "source": "src/domain/url-risk/reference-lists.ts",
+      "license": "MIT",
+      "status": "unverified-seed",
+      "verifiedAt": null
+    },
+    {
+      "id": "v.gd",
+      "domain": "v.gd",
+      "source": "src/domain/url-risk/reference-lists.ts",
       "license": "MIT",
       "status": "unverified-seed",
       "verifiedAt": null

@@ -23,6 +23,7 @@ export {
   foldAccents,
   foldConfusables,
   foldDigitLookalikes,
+  foldRnToM,
   hasConfusableCharacter,
   isMixedLatinAndCyrillicOrGreek,
 } from './skeleton.js';

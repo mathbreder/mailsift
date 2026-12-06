@@ -72,20 +72,43 @@
           <div id="historyPastContent">
             <div class="history__toolbar">
               <input id="historySearch" class="history__search" type="search" placeholder="Buscar por assunto, remetente ou classificação" aria-label="Buscar no histórico" />
+              <div class="history__filters">
+                <select id="historySecurityFilter" class="history__select" aria-label="Filtrar por status de segurança"></select>
+                <select id="historyOrgFilter" class="history__select" aria-label="Filtrar por status organizacional"></select>
+              </div>
+            </div>
+            <div class="history__bulk">
+              <span id="historySelectionCount" class="history__selection-count" role="status"></span>
+              <button id="historyBulkDeleteBtn" class="btn btn--small btn--danger" disabled>Remover selecionados</button>
             </div>
             <table class="history-table">
-              <caption class="visually-hidden">Análises anteriores: data, assunto, remetente, classificação e motivo. Clique em uma linha para ver os detalhes.</caption>
+              <caption class="visually-hidden">Análises anteriores: data, assunto, status de segurança, remetente, conta e status organizacional. Clique em uma linha para ver os detalhes.</caption>
               <thead>
                 <tr>
-                  <th scope="col">Data</th>
-                  <th scope="col">Assunto</th>
-                  <th scope="col">Remetente</th>
-                  <th scope="col">Classificação</th>
-                  <th scope="col">Motivo</th>
+                  <th scope="col" class="history-table__select">
+                    <input id="historySelectPage" type="checkbox" aria-label="Selecionar todas as análises desta página" />
+                  </th>
+                  <th scope="col" class="history-table__date">
+                    <button type="button" class="history-table__sort" data-history-sort="date"><span>Data</span><span class="history-table__sort-indicator" aria-hidden="true"></span></button>
+                  </th>
+                  <th scope="col" class="history-table__subject">
+                    <button type="button" class="history-table__sort" data-history-sort="subject"><span>Assunto</span><span class="history-table__sort-indicator" aria-hidden="true"></span></button>
+                  </th>
+                  <th scope="col" class="history-table__security">
+                    <button type="button" class="history-table__sort" data-history-sort="risk"><span>Status de segurança</span><span class="history-table__sort-indicator" aria-hidden="true"></span></button>
+                  </th>
+                  <th scope="col" class="history-table__col--secondary">Remetente</th>
+                  <th scope="col" class="history-table__col--secondary">Conta</th>
+                  <th scope="col" class="history-table__col--secondary">Status organizacional</th>
                 </tr>
               </thead>
               <tbody id="historyTableBody"></tbody>
             </table>
+            <div id="historyPager" class="history__pager" hidden>
+              <button id="historyPrevPage" class="btn btn--small" type="button">Anterior</button>
+              <span id="historyPageLabel" class="history__page-label" role="status"></span>
+              <button id="historyNextPage" class="btn btn--small" type="button">Próxima</button>
+            </div>
           </div>
         </section>
       </div>

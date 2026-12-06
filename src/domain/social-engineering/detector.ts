@@ -56,6 +56,14 @@ const QUOTE_CHARACTERS: ReadonlySet<string> = new Set(['"', '“', '”', '«', 
 
 const SENTENCE_BOUNDARY = /[.!?;]/;
 
+/**
+ * Domain names such as `example.org` are blanked, keeping their length, before
+ * the educational cue check. Otherwise a cue word inside a domain (for example,
+ * `example` in a documentation domain) would suppress a real request in the same
+ * sentence, and the dots inside the domain would split that sentence.
+ */
+const DOMAIN_NAME_PATTERN = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)+\b/g;
+
 export interface SocialEngineeringInput {
   readonly subject?: string;
   readonly body?: string;
@@ -196,7 +204,8 @@ function suppressionFor(
     return 'quoted';
   }
 
-  const sentence = sentenceAroundMatch(line, offset, offset + length);
+  const cueLine = line.replace(DOMAIN_NAME_PATTERN, (domain) => ' '.repeat(domain.length));
+  const sentence = sentenceAroundMatch(cueLine, offset, offset + length);
   if (EDUCATIONAL_CUE_PATTERN.test(sentence)) {
     return 'educational';
   }
@@ -222,6 +231,13 @@ function levelFor(score: number, groupCount: number): SocialEngineeringLevel {
  * Detects bilingual social engineering signals in a message. Missing, non-string
  * or malformed fields are treated as empty; this function does not throw on
  * input shape.
+ *
+ * Language evidence alone never justifies a `trusted` verdict or a high-score
+ * `suspicious` verdict. This result is supporting evidence only. The verdict
+ * layer consumes it as `credentialEvidence` in `security-signal-detector.ts`,
+ * and that evidence only counts next to an impersonation signal (brand,
+ * Unicode or link text). Trust still requires the user's explicit mark
+ * (`constrainClassification` in `security-signal-detector.ts`).
  */
 export function detectSocialEngineering(input: SocialEngineeringInput): SocialEngineeringResult {
   const subject = boundedText(input.subject);

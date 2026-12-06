@@ -23,6 +23,30 @@ O HTML é analisado como uma árvore de dados. O leitor não executa scripts, n�
 
 Ambos preservam o início do conteúdo e acrescentam `...` quando truncados. Linhas decorativas são removidas do texto simples antes dos limites serem aplicados.
 
+## Status da extração de texto (`textStatus`)
+
+Cada leitura bem-sucedida preenche `textStatus` em `EmailMessage`, com um dos valores:
+
+| Valor | Quando ocorre |
+| --- | --- |
+| `available` | Há texto e ele cabe nos limites. |
+| `absent` | Não há texto a extrair, por exemplo corpo só com imagem HTML, mensagem só com anexo ou corpo em branco. |
+| `truncated` | Há texto, mas ele foi cortado no `SECURITY_BODY_LIMIT` (20.000 caracteres) ou a entrada HTML passou de `MAX_HTML_INPUT_LENGTH` (200.000) antes do parse. |
+| `malformed` | A árvore MIME é inválida (por exemplo `multipart/*` sem `parts`, nó que não é objeto, ou `getFull` sem objeto) e nenhum texto foi recuperado. |
+
+A regra é definida por `resolveTextStatus` no domínio: texto recuperado de uma árvore malformada é reportado como `available` ou `truncated`. `malformed` só aparece quando não há texto.
+
+O leitor aceita a opção `getSelectedEmail(messageId, { allowMissingText: true })`. Com ela, `absent` e `malformed` devolvem sucesso com `textBody` e `securityBodyText` vazios, e os metadados, cabeçalhos, `attachmentNames` e a extração HTML limitada (`links`, `formActions`, senha) continuam preenchidos. Sem a opção (padrão), esses dois estados falham com `EmptyMessageError`, como antes. Isso mantém o comportamento de quem já consome o leitor: classificação organizacional, verificação de threat intel e análise de segurança.
+
+Anexos continuam não lidos. A extração nunca acessa `body` de uma parte de anexo nem de partes aninhadas abaixo dela, e nenhuma API de bytes de anexo é chamada. Imagens remotas não são carregadas, e nenhuma requisição de rede é feita.
+
+**Limitações**
+
+- `textStatus` descreve o `securityBodyText` (20.000). O corte do `textBody` do classificador em 6.000 caracteres não muda o status; ele continua indicado apenas pelo `...` final do texto.
+- Um `multipart/*` sem `parts` em um nó que tem texto recuperável é reportado como `available`. O status `malformed` não descreve, portanto, toda estrutura inválida, só a ausência de texto.
+- Imagens só HTML ainda não geram sinal de análise. Esta mudança só deixa a mensagem chegar ao pipeline de segurança; o uso do estado `absent` fica para a integração com o caso de uso de análise de segurança (ver "Integração pendente").
+- A busca de corpo em `findBodyByType` segue recursiva e sem limite de profundidade, como antes. Ela é protegida por `try/catch` no leitor, mas não é limitada como o walker MIME (`MIME_MAX_DEPTH`).
+
 ## Extração inerte de HTML e URLs
 
 Do HTML, o leitor também extrai âncoras como `links` (`text` e `href`), destinos `action` de `<form>` e `formaction` de `<button>` e `<input>`, além da presença e quantidade de `<input type="password">` (sem diferenciar maiúsculas de minúsculas no valor de `type`).
@@ -43,10 +67,10 @@ Os valores permanecem em memória para análise. Nenhum corpo, endereço ou URL 
 | --- | --- |
 | Não há aba de e-mail | `NoMailTabError` |
 | Não há mensagem selecionada | `NoMessageSelectedError` |
-| Corpo vazio | `EmptyMessageError` |
+| Corpo vazio ou MIME malformado, sem `allowMissingText` | `EmptyMessageError` |
 
 ## Relações
 
 - Cria: [EmailMessage](../domain/email-message.md)
-- Chamado por: [ClassifySelectedEmailUseCase](../application/classify-use-case.md) e pelo caso de uso de análise de segurança
+- Chamado por: [ClassifySelectedEmailUseCase](../application/classify-use-case.md), pelo caso de uso de análise de segurança e pelo de threat intel
 - Usa: APIs `mailTabs` e `messages` do Thunderbird e o parser inerte `parse5`
