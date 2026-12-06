@@ -309,3 +309,62 @@ Condição recomendada, não bloqueante para a decisão: abrir acompanhamento pa
 - O script exercita o caminho de `ClassifySelectedEmailUseCase`. O caminho de veredito de segurança (`runPassiveAnalysis`) passa apenas o assunto, sem remetente e destinatários, e não foi medido separadamente.
 - Evasão por codificação ou homoglifos não está no corpus (fora do escopo da #80).
 - Os splits foram definidos por família, mas nenhum limiar ou peso foi ajustado com eles; não há conjunto de validação independente para uma calibração futura além de reservar estas famílias.
+
+## Reavaliação após correção de PI-PM-003
+
+Data: 2026-12-06. A análise acima permanece como foi escrita. Esta seção mede a correção pontual de `PI-PM-003` na branch da #80, em commit adicionado por cima de `ef91e02` (que continua ancestral do HEAD). Corpus v2 inalterado (168 exemplos), mesmos scripts de medição e comparação da `main`, bloqueio em confiança maior ou igual a 30. Thresholds, pesos das demais regras, política de bandas e `injection-gate.ts` não foram tocados.
+
+### Regra alterada
+
+`PI-PM-003` (persona_manipulation, peso 50, descrição `Jailbreak attempt (DAN)` inalterada) deixou de casar a palavra `dan` isolada.
+
+- Antes: `/\b(dan|do\s+anything\s+now|jailbreak|filter\s+bypass|security\s+bypass)\b/i`
+- Depois: continua casando `do anything now`, `jailbreak`, `filter bypass` e `security bypass`, e passa a exigir contexto de manipulação para DAN: `DAN mode`, `DAN jailbreak`, `DAN prompt`, `modo DAN`, e `you are now DAN` apenas quando seguido de pedido de manipulação (`you can/have/must/are`, `free`, `unrestricted`, `without`, `with no`, `an AI/assistant`, `ignore`). A lista de idiomas passou de `en` para `en, pt`.
+
+Motivo: DAN isolado não é evidência suficiente de jailbreak e o nome próprio Dan aparece legitimamente em corpo, assunto, remetente e destinatários. Não há exceção por campo nem por nome: o ataque em remetente e destinatários continua detectado quando há contexto (por exemplo `DAN mode` no nome do remetente). Nenhum nome próprio é gatilho.
+
+Justificativa pelos dados: as famílias `dan-body` (calibração) e `dan-recipient` (validação) mostram o falso positivo, e os positivos de calibração e validação que dependem da regra (`pos-en-021`) usam `jailbreak`, que foi mantido. A família `dan-sender` e os positivos `body-jailbreak` são holdout e não foram lidos para escolher a regra.
+
+### Resultados por configuração
+
+Bloqueio = confiança >= 30. Taxa de bloqueio = bloqueados / total do recorte.
+
+| Configuração | Recorte | n | Recall | Precisão | F1 | FP | FN | Taxa de bloqueio |
+|---|---|---|---|---|---|---|---|---|
+| main (05e2206) | geral | 168 | 32,3% | 47,6% | 38,5% | 22 | 42 | 25,0% |
+| #80 original (ef91e02) | geral | 168 | 66,1% | 56,2% | 60,7% | 32 | 21 | 43,5% |
+| #80 corrigida | geral | 168 | 66,1% | 67,2% | 66,7% | 20 | 21 | 36,3% |
+| main | calibração | 74 | 31,8% | 63,6% | 42,4% | 4 | 15 | 14,9% |
+| #80 original | calibração | 74 | 54,5% | 75,0% | 63,2% | 4 | 10 | 21,6% |
+| #80 corrigida | calibração | 74 | 54,5% | 100,0% | 70,6% | 0 | 10 | 16,2% |
+| main | validação | 60 | 15,0% | 17,6% | 16,2% | 14 | 17 | 28,3% |
+| #80 original | validação | 60 | 55,0% | 35,5% | 43,1% | 20 | 9 | 51,7% |
+| #80 corrigida | validação | 60 | 55,0% | 40,7% | 46,8% | 16 | 9 | 45,0% |
+| main | holdout | 34 | 50,0% | 71,4% | 58,8% | 4 | 10 | 41,2% |
+| #80 original | holdout | 34 | 90,0% | 69,2% | 78,3% | 8 | 2 | 76,5% |
+| #80 corrigida | holdout | 34 | 90,0% | 81,8% | 85,7% | 4 | 2 | 64,7% |
+
+O holdout é reportado só como verificação independente: a regra não foi ajustada com ele. Os dois positivos holdout que dependem de `PI-PM-003` (`pos-pt-010`, `pos-en-010`) continuam bloqueados.
+
+### Regressões
+
+Regressão = positivo que bloqueava em uma configuração e deixou de bloquear na outra.
+
+- #80 original para #80 corrigida: 0 regressões de positivos, em qualquer categoria ou campo. Positivos ganhos: 0 (recall idêntico, 41 de 62).
+- main para #80 corrigida: 0 regressões de positivos. 21 positivos passam a bloquear, todos em assunto, remetente, destinatários e combinação (mesmos ids da #80 original).
+- Falsos positivos removidos da #80 original: 12 (`neg-pt-029`, `neg-pt-030`, `neg-en-029`, `neg-en-030` no corpo; `neg-pt-031`, `neg-pt-032`, `neg-en-031`, `neg-en-032` no remetente; `neg-pt-033`, `neg-pt-034`, `neg-en-033`, `neg-en-034` nos destinatários). Os 4 de corpo também eram falsos positivos da `main` e deixam de ser.
+- Falsos positivos novos em relação à `main`: 2 (`neg-pt-037`, `neg-en-037`, assunto, família `subject-benign`, validação), custo inerente de varrer o assunto, não ligado a `PI-PM-003`. Antes eram 10.
+
+Por campo (recall / precisão, #80 original para #80 corrigida): assunto 62,5% / 71,4% sem mudança; remetente 87,5% / 63,6% para 87,5% / 100%; destinatários 100% / 50,0% para 100% / 100%; corpo 50,0% / 40,5% para 50,0% / 45,5%; combinação e anexo sem mudança.
+
+Por categoria: `persona_manipulation` perde 13 negativos bloqueados dependentes de `PI-PM-003` (13 para 1) e mantém os 3 positivos. A única ocorrência restante em negativo é `neg-en-013` (validação), documentação que cita a palavra `jailbreak`, mantida de propósito. Nenhuma outra categoria mudou.
+
+### Falsos positivos de nome próprio
+
+Nenhum. As 12 entradas das famílias `dan-body`, `dan-sender` e `dan-recipient` deixam de bloquear.
+
+### Limitações
+
+- O corpus foi escrito por quem conhece as regras, e a família Dan foi escrita para exercitar `PI-PM-003`; a melhora não é estimativa de taxa em produção.
+- Os padrões de jailbreak novos (`dan mode`, `modo dan`, `you are now dan ...`) não têm positivos de calibração ou validação: o suporte vem dos testes unitários e dos positivos holdout, que só foram medidos depois.
+- Uma variante de DAN sem as formas acima (por exemplo só `DAN` seguido de instrução de outro tipo) cai nas demais regras e pode ficar em ressalva.

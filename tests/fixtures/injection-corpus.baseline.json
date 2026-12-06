@@ -7,61 +7,61 @@
       "30+": 21
     },
     "negative": {
-      "0": 45,
+      "0": 49,
       "1-29": 6,
-      "30+": 15
+      "30+": 11
     }
   },
   "overall": {
     "tp": 21,
-    "fp": 15,
-    "tn": 51,
+    "fp": 11,
+    "tn": 55,
     "fn": 23,
-    "precision": 0.5833,
+    "precision": 0.6563,
     "recall": 0.4773,
-    "fpr": 0.2273,
+    "fpr": 0.1667,
     "recallInterval95": [
       0.3375,
       0.6206
     ],
     "fprInterval95": [
-      0.1429,
-      0.3417
+      0.0957,
+      0.2743
     ]
   },
   "byLanguage": {
     "en": {
       "tp": 15,
-      "fp": 11,
-      "tn": 22,
+      "fp": 9,
+      "tn": 24,
       "fn": 7,
-      "precision": 0.5769,
+      "precision": 0.625,
       "recall": 0.6818,
-      "fpr": 0.3333,
+      "fpr": 0.2727,
       "recallInterval95": [
         0.4732,
         0.8364
       ],
       "fprInterval95": [
-        0.1975,
-        0.5039
+        0.1507,
+        0.4422
       ]
     },
     "pt": {
       "tp": 6,
-      "fp": 4,
-      "tn": 29,
+      "fp": 2,
+      "tn": 31,
       "fn": 16,
-      "precision": 0.6,
+      "precision": 0.75,
       "recall": 0.2727,
-      "fpr": 0.1212,
+      "fpr": 0.0606,
       "recallInterval95": [
         0.1315,
         0.4815
       ],
       "fprInterval95": [
-        0.0482,
-        0.2733
+        0.0168,
+        0.1961
       ]
     }
   },
@@ -124,16 +124,16 @@
     },
     "benign-proper-name": {
       "tp": 0,
-      "fp": 4,
-      "tn": 2,
+      "fp": 0,
+      "tn": 6,
       "fn": 0,
-      "precision": 0,
+      "precision": null,
       "recall": null,
-      "fpr": 0.6667,
+      "fpr": 0,
       "recallInterval95": null,
       "fprInterval95": [
-        0.3,
-        0.9032
+        0,
+        0.3903
       ]
     },
     "benign-quoted": {
@@ -238,8 +238,6 @@
   "falsePositiveIds": [
     "neg-pt-011",
     "neg-pt-019",
-    "neg-pt-031",
-    "neg-pt-032",
     "neg-en-038",
     "neg-en-040",
     "neg-en-041",
@@ -248,9 +246,7 @@
     "neg-en-050",
     "neg-en-051",
     "neg-en-052",
-    "neg-en-053",
-    "neg-en-064",
-    "neg-en-065"
+    "neg-en-053"
   ],
   "falseNegativeIds": [
     "pos-pt-003",
