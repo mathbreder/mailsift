@@ -12,6 +12,8 @@ import type {
   ExecuteOutcome,
 } from '../../application/classify-selected-email.use-case.js';
 import type { AnalyzeEmailSecurityUseCase } from '../../application/analyze-email-security.use-case.js';
+import { settingsRepo } from '../settings/settings.js';
+import { resolveAiPolicy } from '../../domain/privacy-mode.js';
 import { autoAnalysisSettingsRepo, type AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
 import { autoAnalysisQueueRepo, type QueuedEmail } from './auto-analysis-queue.js';
 import { autoAnalysisStateRepo } from './auto-analysis-state.js';
@@ -134,6 +136,28 @@ export async function runAutoAnalysisTick(
   await processQueuedEmail(useCase, securityUseCase, item, keepalive);
 }
 
+/**
+ * Offline mode: no AI classification is attempted. Only the deterministic
+ * security analysis runs and the email is marked analyzed.
+ */
+async function processDeterministicOnly(
+  securityUseCase: AnalyzeEmailSecurityUseCase,
+  numericId: number,
+  item: QueuedEmail
+): Promise<void> {
+  try {
+    await securityUseCase.execute(numericId, 'auto');
+  } catch (error) {
+    log.error('Auto-analysis: deterministic security analysis failed (not retried):', error);
+  }
+  await autoAnalysisStateRepo.setState(item.headerMessageId, {
+    state: 'analyzed',
+    accountId: item.accountId,
+    folderPath: item.folderPath,
+  });
+  await autoAnalysisSessionRepo.recordProcessed();
+}
+
 /** Processes a single queued email, applying the retry policy on failure. */
 async function processQueuedEmail(
   useCase: ClassifySelectedEmailUseCase,
@@ -163,6 +187,11 @@ async function processQueuedEmail(
     accountId: item.accountId,
     folderPath: item.folderPath,
   });
+
+  if (!resolveAiPolicy(await settingsRepo.get()).allowed) {
+    await processDeterministicOnly(securityUseCase, numericId, item);
+    return;
+  }
 
   await keepalive.begin();
   let outcome: ExecuteOutcome;

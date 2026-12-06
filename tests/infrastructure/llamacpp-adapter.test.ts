@@ -260,15 +260,15 @@ describe('explicit runtime selection without failover', () => {
   });
 
   it('factory defaults to Ollama and picks llama.cpp only on explicit runtime', () => {
-    expect(createOllamaClient({ ...DEFAULT_SETTINGS })).toBeInstanceOf(ExperimentOllamaClient);
-    expect(createOllamaClient({ ...DEFAULT_SETTINGS, runtime: undefined })).toBeInstanceOf(ExperimentOllamaClient);
-    expect(createOllamaClient({ ...DEFAULT_SETTINGS, runtime: 'llamacpp' })).toBeInstanceOf(LlamaCppClient);
+    expect(createOllamaClient({ ...DEFAULT_SETTINGS, privacyMode: 'local' })).toBeInstanceOf(ExperimentOllamaClient);
+    expect(createOllamaClient({ ...DEFAULT_SETTINGS, privacyMode: 'local', runtime: undefined })).toBeInstanceOf(ExperimentOllamaClient);
+    expect(createOllamaClient({ ...DEFAULT_SETTINGS, privacyMode: 'local', runtime: 'llamacpp' })).toBeInstanceOf(LlamaCppClient);
   });
 
   it('a failed llama.cpp call never reaches the Ollama bridge function', async () => {
     const chat = vi.fn();
     vi.stubGlobal('browser', { ollamaBridge: { chat } });
-    const client = createOllamaClient({ ...DEFAULT_SETTINGS, runtime: 'llamacpp', model: MODEL });
+    const client = createOllamaClient({ ...DEFAULT_SETTINGS, privacyMode: 'local', runtime: 'llamacpp', model: MODEL });
     const result = await client.chat({ model: MODEL, prompt: 'p' });
     expect(result.success).toBe(false);
     expect(chat).not.toHaveBeenCalled();
@@ -278,7 +278,7 @@ describe('explicit runtime selection without failover', () => {
   it('an unknown runtime value yields a failing client, not a fallback', async () => {
     const chat = vi.fn();
     vi.stubGlobal('browser', { ollamaBridge: { chat } });
-    const client = createOllamaClient({ ...DEFAULT_SETTINGS, runtime: 'vllm' as never });
+    const client = createOllamaClient({ ...DEFAULT_SETTINGS, privacyMode: 'local', runtime: 'vllm' as never });
     const result = await client.chat({ model: MODEL, prompt: 'p' });
     expect(result.success).toBe(false);
     expect(chat).not.toHaveBeenCalled();

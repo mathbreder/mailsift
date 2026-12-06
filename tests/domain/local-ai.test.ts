@@ -47,7 +47,7 @@ describe('selectLocalAiProvider', () => {
   });
 
   it('rejects unknown runtime values without falling back', () => {
-    for (const runtime of ['openrouter', 42, null, '__proto__', 'toString']) {
+    for (const runtime of ['remote', 42, null, '__proto__', 'toString']) {
       expect(selectLocalAiProvider({ runtime }, both)).toEqual({
         status: 'unavailable',
         runtime: null,

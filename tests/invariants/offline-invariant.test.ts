@@ -10,10 +10,8 @@ import { describe, expect, it } from 'vitest';
  * and must be reviewed against docs/wiki/security-overview.md.
  */
 const ALLOWED_NETWORK_FILES: readonly string[] = [
-  'src/infrastructure/ollama/generic-openai-client.ts',
   'src/infrastructure/threat-intel/urlscan-client.ts',
   'src/infrastructure/threat-intel/virustotal-client.ts',
-  'src/ui/popup/popup.ts',
 ];
 
 const NETWORK_PATTERN = /\bfetch\s*\(|\bXMLHttpRequest\b/;

@@ -48,6 +48,7 @@
 
 ### User Interface
 
+- [Security and privacy modes](domain/privacy-modes.md) — offline (default) and local AI
 - [History Popup](ui/popup.md) — classification history viewer
 
 ### Extension
