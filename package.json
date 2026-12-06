@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "bench:local-models": "tsx tools/benchmarks/local-models/run.ts",
     "bench:injection": "tsx scripts/bench-injection-detector.ts",
     "clean": "rm -rf dist"
   },

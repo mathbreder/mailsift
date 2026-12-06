@@ -1,0 +1,100 @@
+import type { ColdMethod, Enforcement, FitState, Scenario, ScenarioStatus } from './types';
+
+export interface ScenarioResult {
+  experimentId: string;
+  runtime: string;
+  runtimeVersion: string;
+  observedRuntimeVersion: string | null;
+  modelId: string;
+  modelRevision: string;
+  quantization: string;
+  contextTokens: number;
+  seed: number;
+  profileId: string;
+  settings: string;
+  ramCapMiB: number | null;
+  vramBudgetMiB: number | null;
+  ramMethod: string;
+  vramMethod: string;
+  swapDisabled: boolean;
+  ramEnforcement: Enforcement;
+  vramEnforcement: Enforcement;
+  budgetLabel: 'ENFORCED' | 'SIMULATED' | 'UNRESTRICTED';
+  status: ScenarioStatus;
+  statusReason: string;
+  fit: FitState;
+  coldMethod: ColdMethod;
+  repetitions: number;
+  requests: number;
+  successes: number;
+  retries: number;
+  failureRate: number | null;
+  schemaValidRate: number | null;
+  accuracy: number | null;
+  coldP50Ms: number | null;
+  coldP95Ms: number | null;
+  warmP50Ms: number | null;
+  warmP95Ms: number | null;
+  peakRamMiB: number | null;
+  peakVramMiB: number | null;
+  headroomMiB: number;
+  terminationCause: string | null;
+  staleSamples: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export function budgetLabelFor(ram: Enforcement, vram: Enforcement): ScenarioResult['budgetLabel'] {
+  if (ram === 'simulated' || vram === 'simulated') return 'SIMULATED';
+  if (ram === 'enforced') return 'ENFORCED';
+  return 'UNRESTRICTED';
+}
+
+export function makeEmptyResult(scenario: Scenario, status: ScenarioStatus, statusReason: string): ScenarioResult {
+  const { experiment: e, profile: p } = scenario;
+  const ramEnforcement: Enforcement = p.ramCapMiB === null ? 'unrestricted' : 'simulated';
+  const vramEnforcement: Enforcement = p.vramBudgetMiB === null ? 'unrestricted' : 'simulated';
+  return {
+    experimentId: e.id,
+    runtime: e.runtime,
+    runtimeVersion: e.runtimeVersion,
+    observedRuntimeVersion: null,
+    modelId: e.model.name,
+    modelRevision: e.model.revision,
+    quantization: e.model.quantization,
+    contextTokens: e.model.contextTokens,
+    seed: e.seed,
+    profileId: p.id,
+    settings: p.settings,
+    ramCapMiB: p.ramCapMiB,
+    vramBudgetMiB: p.vramBudgetMiB,
+    ramMethod: p.ramMethod,
+    vramMethod: p.vramMethod,
+    swapDisabled: p.swapDisabled,
+    ramEnforcement,
+    vramEnforcement,
+    budgetLabel: budgetLabelFor(ramEnforcement, vramEnforcement),
+    status,
+    statusReason,
+    fit: 'unknown',
+    coldMethod: 'first_request_unverified',
+    repetitions: e.repetitions,
+    requests: 0,
+    successes: 0,
+    retries: 0,
+    failureRate: null,
+    schemaValidRate: null,
+    accuracy: null,
+    coldP50Ms: null,
+    coldP95Ms: null,
+    warmP50Ms: null,
+    warmP95Ms: null,
+    peakRamMiB: null,
+    peakVramMiB: null,
+    headroomMiB: e.headroomMiB,
+    terminationCause: null,
+    staleSamples: 0,
+    startedAt: null,
+    finishedAt: null,
+  };
+}
