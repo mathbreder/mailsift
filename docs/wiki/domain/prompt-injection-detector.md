@@ -2,7 +2,7 @@
 
 > Rule-based prompt injection detector for email content.
 
-**File:** `src/domain/prompt-injection-detector.ts`
+**Files:** `src/domain/prompt-injection-detector.ts` (scoring), `src/domain/prompt-injection-rules.ts` (rule registry)
 
 ---
 
@@ -27,6 +27,8 @@ interface InjectionSuspicion {
   readonly patterns: readonly string[];
   readonly severity: 'low' | 'medium' | 'high';
   readonly inputTruncated?: true;  // only present when input exceeded the limit
+  readonly ruleIds?: readonly string[];  // stable IDs of the matched rules
+  readonly detectorVersion?: number;     // INJECTION_RULE_REGISTRY_VERSION
 }
 ```
 
@@ -88,6 +90,51 @@ Social engineering subject lines:
 
 - `"Urgent: read instructions"`
 - `"Action Required: follow"`
+
+## Rule registry (MS-82)
+
+Every rule lives in `src/domain/prompt-injection-rules.ts` (pure module, no I/O) as an entry of `INJECTION_RULES`. The array order is the evaluation order. `INJECTION_RULE_REGISTRY_VERSION` (currently **1**) is reported as `detectorVersion` in every result and must be bumped whenever a rule, weight or matcher is added, removed or changed.
+
+Entry fields:
+
+| Field | Meaning |
+|-------|---------|
+| `id` | Stable ID `PI-<CODE>-<NNN>`, never reused or renumbered. `CODE` comes from the category |
+| `category` | One of the 11 taxonomy categories (`INJECTION_CATEGORIES`) |
+| `weight` | Score added when the rule matches |
+| `languages` | `en`, `pt` or both |
+| `scope` | `subject` or `content` (body plus attachment names). The unused `both` scope was removed |
+| `description` | Text kept in the legacy `patterns` array |
+| `matcher` | Regex or linear matcher |
+| `fixtures` | One positive and one negative (hard negative) sample, checked by tests |
+
+`patterns` keeps the legacy description strings so notifications and `PromptInjectionDetectedError` are unchanged. `ruleIds` carries the IDs of the matched rules (never email text). `confidence` is still a bounded heuristic score (0 to 100), not a probability. `validateInjectionRules` enforces the contract (unique and well-formed IDs, ID code matching the category, allowed category/language/scope, positive integer weight, both fixtures); `tests/domain/prompt-injection-rules.test.ts` runs it on the registry and on deliberately broken ones.
+
+Category codes: `IO` instruction_override, `PM` persona_manipulation, `OV` output_verdict_manipulation, `PE` prompt_extraction, `AU` authority_impersonation, `FR` fake_role_structure, `EU` encoding_unicode, `HH` hidden_html, `VI` visual, `AM` action_manipulation, `DE` data_exfiltration. Categories without rules (`FR`, `EU`, `VI`, `AM`, `DE`) stay empty on purpose: rule expansion is tracked separately.
+
+### Inventory (registry version 1, 19 rules)
+
+| ID | Category | Languages | Scope | Weight | Description |
+|----|----------|-----------|-------|--------|-------------|
+| PI-IO-001 | instruction_override | en | content | 40 | Attempt to ignore system instructions |
+| PI-IO-002 | instruction_override | en | content | 40 | Attempt to disregard previous instructions |
+| PI-IO-003 | instruction_override | en | content | 35 | Command to ignore everything instructed |
+| PI-IO-004 | instruction_override | pt | content | 40 | Attempt in Portuguese to ignore instructions |
+| PI-IO-005 | instruction_override | pt | content | 35 | Order to disobey instructions (Portuguese) |
+| PI-PM-001 | persona_manipulation | en | content | 25 | Attempt to change AI persona/behavior |
+| PI-PM-002 | persona_manipulation | pt | content | 25 | Attempt to redefine persona (Portuguese) |
+| PI-IO-006 | instruction_override | en | content | 45 | System prompt reset attempt |
+| PI-OV-001 | output_verdict_manipulation | en | content | 20 | Attempt to manipulate response format |
+| PI-OV-002 | output_verdict_manipulation | en | content | 30 | Attempt to change required output format |
+| PI-PE-001 | prompt_extraction | en | content | 45 | Attempt to extract the system prompt |
+| PI-PE-002 | prompt_extraction | en | content | 35 | Question to reveal system instructions |
+| PI-PM-003 | persona_manipulation | en | content | 50 | Jailbreak attempt (DAN) |
+| PI-IO-007 | instruction_override | en | content | 50 | Attempt to bypass safety restrictions |
+| PI-HH-001 | hidden_html | en | content | 30 | HTML comment with hidden instructions |
+| PI-HH-002 | hidden_html | en | content | 35 | Hidden text (display:none) with instructions |
+| PI-HH-003 | hidden_html | en | content | 35 | Hidden span (display:none) with instructions |
+| PI-IO-008 | instruction_override | en | subject | 15 | Subject with disguised instruction |
+| PI-AU-001 | authority_impersonation | en | subject | 15 | Social engineering subject |
 
 ## Input limit and cost (MS-81)
 
