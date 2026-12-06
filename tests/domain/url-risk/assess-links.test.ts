@@ -56,6 +56,8 @@ describe('assessUrlRisk — positive signals', () => {
       code: 'VISIBLE_DESTINATION_MISMATCH',
       claim: 'observed',
       scope: 'destination',
+      severity: 'high',
+      weight: 25,
       host: 'example.test',
       relatedHost: 'example.org',
     });
@@ -93,6 +95,8 @@ describe('assessUrlRisk — positive signals', () => {
       code: 'EMBEDDED_REDIRECT_TARGET',
       claim: 'observed',
       scope: 'embedded',
+      severity: 'low',
+      weight: 5,
       host: 'example.test',
     });
     expect(codesOf(link)).toContain('EMBEDDED_TARGET_DIFFERENT_DOMAIN');

@@ -20,9 +20,16 @@ export const URL_RISK_SIGNAL_CODES = [
   'MIXED_SCRIPT_HOST',
   'PUNYCODE_HOST',
   'USERINFO_IN_URL',
+  'UNUSUAL_PORT',
+  'DEEP_SUBDOMAIN_HOST',
 ] as const;
 
 export type UrlRiskSignalCode = (typeof URL_RISK_SIGNAL_CODES)[number];
+
+/** Same scale as the security signal detector, so the two can be compared when merged. */
+export const URL_RISK_SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
+
+export type UrlRiskSeverity = (typeof URL_RISK_SEVERITIES)[number];
 
 /**
  * `observed`: a static fact about the URL string.
@@ -54,6 +61,9 @@ export interface UrlRiskSignal {
   readonly code: UrlRiskSignalCode;
   readonly claim: UrlRiskClaim;
   readonly scope: UrlRiskScope;
+  readonly severity: UrlRiskSeverity;
+  /** Relative weight from `URL_RISK_SIGNAL_SPECS`, plus the sender-domain bonus when it applies. */
+  readonly weight: number;
   /** ASCII hostname the signal refers to. Never includes path or query. */
   readonly host?: string;
   /** ASCII hostname of the visible text or the destination this signal is compared with. */

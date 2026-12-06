@@ -16,11 +16,12 @@ Sinal estático não é veredito. Uma divergência entre texto visível e destin
 ## Entrada e saída
 
 ```ts
-assessUrlRisk(links: readonly { href: string; visibleText?: string | null }[], lookup: PublicSuffixLookup): UrlRiskBatch
+assessUrlRisk(links: readonly { href: string; visibleText?: string | null }[], lookup: PublicSuffixLookup, options?: { senderDomain?: string | null }): UrlRiskBatch
 ```
 
 - O módulo não recebe corpo, cabeçalhos nem `EmailMessage`. Quem chama extrai os `href`s e o texto visível antes (o texto de URLs puras pode vir de `extractPlainTextUrls`, MS-06).
 - `lookup` é a porta de PSL (`PublicSuffixLookup`), implementada na infraestrutura (`lookupPublicSuffix`).
+- `options.senderDomain` (opcional) é o domínio do remetente. Quando é válido, achados observados sobre um host fora do domínio registrável do remetente recebem bônus de peso (`FOREIGN_SENDER_DOMAIN_WEIGHT_BONUS`). Sem ele, os pesos são os base.
 - A saída contém **somente hosts** (ASCII) em `destinationHost`, `visibleHost` e nos campos `host`/`relatedHost` dos sinais. Caminho, query e fragmento não são devolvidos.
 
 ### Sinais
@@ -40,8 +41,18 @@ assessUrlRisk(links: readonly { href: string; visibleText?: string | null }[], l
 | `MIXED_SCRIPT_HOST` | observed | Rótulo mistura letras latinas com cirílicas ou gregas |
 | `PUNYCODE_HOST` | observed | Algum rótulo ASCII começa com `xn--` |
 | `USERINFO_IN_URL` | observed | URL contém usuário ou senha |
+| `UNUSUAL_PORT` | observed | Porta explícita diferente da padrão do esquema (`https://host:8443`). O WHATWG já remove a porta padrão, então `https://host:443` não gera sinal, mas `http://host:443` gera |
+| `DEEP_SUBDOMAIN_HOST` | observed | Mais de `MAX_SUBDOMAIN_LABELS` (3) rótulos antes do domínio registrável, ou mais de `MAX_HOST_LABELS` (8) rótulos no total. IP literal nunca gera |
 
 `scope` indica se o sinal vem do destino do `href` (`destination`) ou de um destino embutido/decodificado (`embedded`).
+
+### Severidade e peso
+
+Cada sinal traz `severity` (`info` a `critical`, mesma escala do detector) e `weight`, ambos de `URL_RISK_SIGNAL_SPECS` em `signal-weights.ts`. O peso é uma ordenação interna do módulo, não uma probabilidade e não soma um veredito.
+
+- Achados só de forma (IP, punycode, script misto, credencial, porta, subdomínio profundo, encurtador, redirecionamento embutido) têm peso até `MAX_FORM_ONLY_WEIGHT` (15).
+- Achado observado sobre host **fora do domínio do remetente** recebe `FOREIGN_SENDER_DOMAIN_WEIGHT_BONUS` (20). Assim, o menor peso de um achado externo (25) fica acima do maior peso de forma (15). Testado em `tests/domain/url-risk/scope-coverage.test.ts`.
+- Sinais `expected_pattern` e `not_verified` nunca recebem o bônus.
 
 ### Exceções explícitas
 
@@ -61,7 +72,9 @@ assessUrlRisk(links: readonly { href: string; visibleText?: string | null }[], l
 | `invalid_url` | rejeitado pelo parser WHATWG |
 | `invalid_host` | host sem forma ASCII válida |
 
-Limites (`limits.ts`): 200 links por chamada (excedente em `omitted`/`truncated`), texto visível até 300 caracteres (acima disso é ignorado), 50 parâmetros por URL inspecionados, profundidade 2 de embutidos, 10 destinos embutidos por link. Entrada que não é array devolve lote vazio.
+Limites (`limits.ts`): 200 links por chamada (excedente em `omitted`/`truncated`), texto visível até 300 caracteres (acima disso é ignorado), 50 parâmetros por URL inspecionados, 10 destinos embutidos por link, 3 rótulos de subdomínio (`MAX_SUBDOMAIN_LABELS`) e 8 rótulos no total (`MAX_HOST_LABELS`).
+
+**Profundidade de redirecionamento aninhado:** `MAX_EMBEDDED_DEPTH` = 2. O destino do `href` é o nível 0. Um URL no parâmetro de redirecionamento é o nível 1 e um URL dentro dele é o nível 2. Níveis além disso não são coletados. (Antes desta revisão, o limite efetivo era 3 níveis, em desacordo com a documentação.) Entrada que não é array devolve lote vazio.
 
 ## Listas de referência
 
@@ -83,9 +96,14 @@ Os formatos das reescritas seguem a documentação pública de cada fornecedor e
 - **Listas são aproximadas e não exaustivas.** Novos encurtadores, rastreadores ou formatos de reescrita exigem revisão manual.
 - **Visível como domínio ou URL.** Só texto que é inteiramente uma URL http(s) ou um domínio com caminho opcional é interpretado. Frases com domínio embutido são ignoradas.
 
+## Relação com o detector de sinais
+
+`security-signal-detector.ts` já tem checagens de link próprias (`checkLink`): `link_shortener`, `ip_literal_link` e `link_text_mismatch`, além de `punycode_domain` para o domínio do remetente. Este módulo cobre os mesmos temas com códigos próprios e **não os substitui nem os duplica no detector**. A lista de encurtadores aqui (16 domínios) é maior que a `KNOWN_SHORTENERS` do detector (8). A consolidação das duas listas e dos dois conjuntos de sinais é trabalho posterior.
+
 ## Migração
 
-- Nenhum consumidor atual. O módulo é novo e não altera `security-signal-detector.ts` nem `src/domain/security-evidence/`.
+- Nenhum consumidor atual. O módulo não é chamado pelo caso de uso nem pelo pipeline e não altera `security-signal-detector.ts` nem `src/domain/security-evidence/`.
+- Os campos `severity` e `weight` são novos em `UrlRiskSignal`. Quem compara sinais por igualdade exata precisa considerá-los.
 - Integração futura (fora deste módulo): quem extrai links do e-mail (infraestrutura/aplicação) deve passar apenas `href` e texto visível, e persistir somente os códigos de sinal e hosts, nunca as URLs completas.
-- Ao adicionar um sinal: incluir o código em `URL_RISK_SIGNAL_CODES`, a `claim` em `CLAIM_BY_CODE` (`assess-links.ts`) e um teste positivo. O teste de invariantes falha se um código fora da enumeração for emitido.
+- Ao adicionar um sinal: incluir o código em `URL_RISK_SIGNAL_CODES`, a `claim` em `CLAIM_BY_CODE` (`assess-links.ts`), severidade e peso em `URL_RISK_SIGNAL_SPECS` (`signal-weights.ts`) e um teste positivo. O teste de invariantes falha se um código fora da enumeração for emitido.
 - Ao alterar listas ou regras de reescrita: revisar a fonte documentada em `reference-lists.ts` e ajustar os testes de negativos (`tests/domain/url-risk/assess-links.test.ts`).

@@ -15,8 +15,18 @@ export const MAX_VISIBLE_TEXT_LENGTH = 300;
 /** Query parameters inspected per URL when looking for embedded destinations. */
 export const MAX_QUERY_PARAMETERS = 50;
 
-/** Nesting depth for destinations embedded inside destinations. */
+/**
+ * Levels of destinations embedded inside destinations that are collected. A
+ * level-1 target is a URL found in the link's own query; level 2 is a URL found
+ * inside that target. Anything deeper is not collected.
+ */
 export const MAX_EMBEDDED_DEPTH = 2;
+
+/** Labels before the registrable domain above which a host is flagged as a deep subdomain. */
+export const MAX_SUBDOMAIN_LABELS = 3;
+
+/** Total labels of a hostname above which it is flagged, regardless of its registrable domain. */
+export const MAX_HOST_LABELS = 8;
 
 /** Maximum number of embedded destinations collected per link. */
 export const MAX_EMBEDDED_TARGETS = 10;
