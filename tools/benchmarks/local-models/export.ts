@@ -77,6 +77,7 @@ export const CSV_COLUMNS = [
   'experimentId', 'runtime', 'runtimeVersion', 'observedRuntimeVersion', 'modelId', 'modelRevision', 'quantization', 'contextTokens', 'seed',
   'profileId', 'settings', 'ramCapMiB', 'vramBudgetMiB', 'ramMethod', 'vramMethod', 'ramEnforcement', 'vramEnforcement', 'budgetLabel',
   'status', 'statusReason', 'fit', 'coldMethod', 'repetitions', 'requests', 'successes', 'retries', 'failureRate', 'schemaValidRate', 'accuracy',
+  'explanationsEvaluated', 'jsonValidRate', 'schemaConformRate', 'ungroundedClaimRate', 'groundedRate', 'invalidComplementRejectionRate', 'validComplementAcceptanceRate', 'consistencyRate',
   'coldP50Ms', 'coldP95Ms', 'warmP50Ms', 'warmP95Ms', 'peakRamMiB', 'peakVramMiB', 'headroomMiB', 'terminationCause', 'staleSamples',
 ] as const;
 

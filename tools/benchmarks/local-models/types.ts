@@ -55,6 +55,7 @@ export interface Experiment {
   readonly seed: number;
   readonly staleSampleMs: number;
   readonly unloadBetweenTrials: boolean;
+  readonly explanations: boolean;
   readonly gates: Gates;
 }
 
