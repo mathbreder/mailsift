@@ -7,6 +7,7 @@ import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysi
 import { logger } from '../shared/logger.js';
 import { EmailMessage } from '../domain/email-message.js';
 import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
+import { injectionGate } from '../domain/injection-gate.js';
 import { EmailClassification } from '../domain/email-classification.js';
 import { ORGANIZATIONAL_CONTRACT_V1 } from '../domain/ai-contracts/index.js';
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
@@ -45,7 +46,7 @@ export type ExecuteOutcome =
  *
  * Main flow:
  * 1. Read selected email via Thunderbird
- * 2. Detect prompt injection attempts in the content
+ * 2. Detect prompt injection attempts in the content and apply `injectionGate`
  * 3. Build classification prompt
  * 4. Send to Ollama
  * 5. Validate JSON response
@@ -115,14 +116,16 @@ export class ClassifySelectedEmailUseCase {
         email.attachmentNames
       );
 
-      if (injectionCheck.detected) {
-        // Medium/high severity — block completely
+      const gateDecision = injectionGate(injectionCheck?.confidence);
+
+      if (gateDecision === 'block') {
+        const patterns = Array.isArray(injectionCheck?.patterns) ? injectionCheck.patterns : [];
         log.warn(
-          `Prompt injection detected in email #${email.id}. Patterns: ${injectionCheck.patterns.join(', ')}`
+          `Prompt injection gate blocked email #${email.id}. Patterns: ${patterns.join(', ')}`
         );
         const injectionError = new PromptInjectionDetectedError(
-          [...injectionCheck.patterns],
-          injectionCheck.severity
+          [...patterns],
+          injectionCheck?.severity ?? 'high'
         );
 
         await this.saveHistory(
@@ -218,7 +221,7 @@ export class ClassifySelectedEmailUseCase {
       const silentSuccess = trigger === 'auto';
       await this.notificationService.showClassificationResult(
         classification,
-        injectionCheck.patterns.length > 0 ? injectionCheck : undefined,
+        gateDecision === 'warn' && injectionCheck.patterns.length > 0 ? injectionCheck : undefined,
         { silent: silentSuccess }
       );
 
