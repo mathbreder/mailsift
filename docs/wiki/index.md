@@ -40,6 +40,7 @@
 - [Local runtime bridge](infrastructure/local-runtime-bridge.md) — fixed-route privileged bridge, loopback endpoint isolation, limits and lifecycle
 - [llama.cpp text adapter](infrastructure/llamacpp-text-adapter.md) — optional explicit llama.cpp runtime for text: envelope validation, outcomes, limits and what is unverified
 - [OllamaHistory](infrastructure/ollama-history.md) — classification history
+- [SecurityVerdictHistory](infrastructure/security-verdict-history.md) — security verdict history and recorded evidence
 - [ClassificationPrompt](infrastructure/classification-prompt.md) — safe prompt engineering
 - [ThunderbirdEmailReader](infrastructure/email-reader.md) — email reading
 - [ThunderbirdTagService](infrastructure/tag-service.md) — tag management
