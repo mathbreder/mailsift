@@ -11,6 +11,13 @@ import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-
 import { resolveAiPolicy, type PrivacyMode } from '../../domain/privacy-mode.js';
 import { settingsRepo, type AiSettings } from '../../infrastructure/settings/settings.js';
 import {
+  validateBaseUrl,
+  validateBatchLimit,
+  validateInterval,
+  validateMyEmail,
+  validateTimeout,
+} from './settings-validation.js';
+import {
   autoAnalysisSettingsRepo,
   type AutoAnalysisSettings,
   type MonitoredFolder,
@@ -1051,8 +1058,12 @@ function addMyEmail(): void {
     triggerAutoSave();
   }
   myEmailInputEl.value = '';
+  showFieldError(myEmailInputEl, null);
 }
 
+myEmailInputEl.addEventListener('input', () => {
+  showFieldError(myEmailInputEl, validateMyEmail(myEmailInputEl.value));
+});
 addMyEmailBtn.addEventListener('click', addMyEmail);
 myEmailInputEl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
@@ -1138,6 +1149,7 @@ function applySettings(settings: AiSettings): void {
   privacyModeEl.value = policy.mode;
   updatePrivacyModeUi();
   currentSettings = settings;
+  validateAiFields();
   if (policy.mode === 'local') {
     fetchOllamaModels();
   }
@@ -1148,7 +1160,28 @@ function showSaveStatus(type: 'success' | 'error', msg: string): void {
   saveStatusEl.className = 'settings__status settings__status--' + type;
 }
 
+function showPendingStatus(): void {
+  saveStatusEl.textContent = 'Alterações não salvas…';
+  saveStatusEl.className = 'settings__status settings__status--pending';
+}
+
+function showFieldError(input: HTMLInputElement, message: string | null): void {
+  const errorEl = document.getElementById(input.id + 'Error');
+  if (errorEl) errorEl.textContent = message ?? '';
+  if (message) {
+    input.setAttribute('aria-invalid', 'true');
+  } else {
+    input.removeAttribute('aria-invalid');
+  }
+}
+
+function validateAiFields(): void {
+  showFieldError(baseUrlEl, validateBaseUrl(baseUrlEl.value));
+  showFieldError(timeoutEl, validateTimeout(timeoutEl.value));
+}
+
 function triggerAutoSave(): void {
+  showPendingStatus();
   if (saveTimeoutId) clearTimeout(saveTimeoutId);
   saveTimeoutId = setTimeout(async () => {
     const values = getFormValues();
@@ -1163,6 +1196,7 @@ function triggerAutoSave(): void {
 }
 
 baseUrlEl.addEventListener('input', () => {
+  validateAiFields();
   triggerAutoSave();
 });
 
@@ -1172,7 +1206,10 @@ privacyModeEl.addEventListener('change', () => {
 });
 
 modelEl.addEventListener('input', triggerAutoSave);
-timeoutEl.addEventListener('input', triggerAutoSave);
+timeoutEl.addEventListener('input', () => {
+  validateAiFields();
+  triggerAutoSave();
+});
 
 // ── Export / Import / Save ──────────────────────────────────
 
@@ -1385,10 +1422,14 @@ async function renderFolderTree(selectedFolders: readonly MonitoredFolder[]): Pr
   const inboxRefs = getInboxFolders(accounts);
 
   for (const account of accounts) {
-    const accountLabel = document.createElement('div');
+    const group = document.createElement('details');
+    group.className = 'auto-analysis__folder-group';
+    group.open = true;
+    const accountLabel = document.createElement('summary');
     accountLabel.className = 'auto-analysis__folder-item auto-analysis__folder-item--account';
     accountLabel.textContent = account.name;
-    autoAnalysisFolderTreeEl.appendChild(accountLabel);
+    group.appendChild(accountLabel);
+    autoAnalysisFolderTreeEl.appendChild(group);
 
     for (const folder of flattenFolders(getAccountFolders(account))) {
       const isInbox = inboxRefs.some(
@@ -1418,7 +1459,7 @@ async function renderFolderTree(selectedFolders: readonly MonitoredFolder[]): Pr
 
       item.appendChild(checkbox);
       item.appendChild(text);
-      autoAnalysisFolderTreeEl.appendChild(item);
+      group.appendChild(item);
     }
   }
 }
@@ -1431,6 +1472,8 @@ function applyAutoAnalysisSettings(settings: AutoAnalysisSettings): void {
   autoAnalysisEndTimeEl.value = settings.endTime;
   autoAnalysisBatchLimitEl.value = String(settings.batchLimitPerRun);
   autoAnalysisIntervalEl.value = String(settings.intervalBetweenAnalysesSeconds);
+  showFieldError(autoAnalysisBatchLimitEl, validateBatchLimit(autoAnalysisBatchLimitEl.value));
+  showFieldError(autoAnalysisIntervalEl, validateInterval(autoAnalysisIntervalEl.value));
   setSelectedDays(settings.activeDays);
   renderFolderTree(settings.folders);
 }
@@ -1448,6 +1491,7 @@ function getAutoAnalysisFormValues(): AutoAnalysisSettings {
 }
 
 function triggerAutoAnalysisAutoSave(): void {
+  showPendingStatus();
   if (autoAnalysisSaveTimeoutId) clearTimeout(autoAnalysisSaveTimeoutId);
   autoAnalysisSaveTimeoutId = setTimeout(async () => {
     const values = getAutoAnalysisFormValues();
@@ -1469,8 +1513,14 @@ autoAnalysisEnabledEl.addEventListener('change', () => {
 });
 autoAnalysisStartTimeEl.addEventListener('input', triggerAutoAnalysisAutoSave);
 autoAnalysisEndTimeEl.addEventListener('input', triggerAutoAnalysisAutoSave);
-autoAnalysisBatchLimitEl.addEventListener('input', triggerAutoAnalysisAutoSave);
-autoAnalysisIntervalEl.addEventListener('input', triggerAutoAnalysisAutoSave);
+autoAnalysisBatchLimitEl.addEventListener('input', () => {
+  showFieldError(autoAnalysisBatchLimitEl, validateBatchLimit(autoAnalysisBatchLimitEl.value));
+  triggerAutoAnalysisAutoSave();
+});
+autoAnalysisIntervalEl.addEventListener('input', () => {
+  showFieldError(autoAnalysisIntervalEl, validateInterval(autoAnalysisIntervalEl.value));
+  triggerAutoAnalysisAutoSave();
+});
 document
   .querySelectorAll('.auto-analysis__day')
   .forEach((cb) => cb.addEventListener('change', triggerAutoAnalysisAutoSave));
@@ -1532,6 +1582,7 @@ function getAutomaticActionsFormValues(): AutomaticActionsSettings {
 }
 
 function triggerAutomaticActionsAutoSave(): void {
+  showPendingStatus();
   if (autoActionsSaveTimeoutId) clearTimeout(autoActionsSaveTimeoutId);
   autoActionsSaveTimeoutId = setTimeout(async () => {
     const values = getAutomaticActionsFormValues();
@@ -1642,6 +1693,7 @@ threatIntelEnabledEl.addEventListener('change', async () => {
 });
 
 threatIntelApiKeyEl.addEventListener('input', () => {
+  showPendingStatus();
   if (threatIntelSaveTimeoutId) clearTimeout(threatIntelSaveTimeoutId);
   threatIntelSaveTimeoutId = setTimeout(async () => {
     try {

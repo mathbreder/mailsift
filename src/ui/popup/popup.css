@@ -615,6 +615,83 @@ body::-webkit-scrollbar-thumb {
   color: var(--danger);
 }
 
+.settings__section,
+.field--group {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.settings__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-7) var(--space-7);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.field--group {
+  padding: 0;
+  border: 0;
+}
+
+.settings__legend {
+  padding-inline: var(--space-2);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.settings .field__input:not(.field__input--short),
+.settings .field__select {
+  max-width: 28rem;
+}
+
+.field__error {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+
+.field__error:empty {
+  display: none;
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.settings__test {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.settings__savebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-5);
+  padding: var(--space-3) 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.settings__savebar .settings__status {
+  flex: 1;
+}
+
+.settings__savebar .settings__action-btn {
+  flex: 0 0 auto;
+}
+
+.settings__status--pending {
+  color: var(--text-secondary);
+}
+
 .settings__email-input-row {
   display: flex;
   gap: var(--space-2);
@@ -801,8 +878,19 @@ body::-webkit-scrollbar-thumb {
 }
 
 .auto-analysis__folder-item--account {
+  display: list-item;
+  cursor: pointer;
   font-weight: var(--fw-semibold);
   margin-top: var(--space-1);
+}
+
+.auto-analysis__folder-group > .auto-analysis__folder-item:not(.auto-analysis__folder-item--account) {
+  padding-inline-start: var(--space-7);
+}
+
+.auto-analysis__folder-item--account:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .auto-analysis__folder-item--disabled {

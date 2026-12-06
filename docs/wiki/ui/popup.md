@@ -29,7 +29,7 @@ The popup has four tabs, in this order:
 |-------------------------------------|------------|---------|
 | Histórico | `tabHistory` / `historySection` | Three groups of analyses (see History list) |
 | Análise automática | `tabQueue` / `queueSection` | Start/stop of automatic analysis, queue counters, session progress, and the automatic-analysis options |
-| Configurações | `tabSettings` / `settingsSection` | Security and privacy mode (Offline or Local AI; see [privacy modes](../domain/privacy-modes.md)), model, endpoint, timeout, sender profile, automatic actions, threat intel, authentication |
+| Configurações | `tabSettings` / `settingsSection` | Five sections: security and privacy, local model, automatic actions, external intelligence, data and diagnostics (see Settings tab) |
 | Logs | `tabLogs` / `logsSection` | Log viewer |
 
 The tab id `tabQueue` is kept from the earlier "Fila" tab; only the visible text and the `aria-label` changed.
@@ -37,6 +37,28 @@ The tab id `tabQueue` is kept from the earlier "Fila" tab; only the visible text
 The automatic-analysis status bar (`#autoAnalysisBar`, with the start/stop button) lives inside the Análise automática tab. The scheduling options (enabled, time window, active days, batch limit, interval and monitored folders) also live there, not in Configurações. Their form fields keep the same ids, so "Salvar tudo" in Configurações still saves them.
 
 Listings of analyses (in progress, pending and past) are not part of this tab. They are in the History tab.
+
+## Settings tab
+
+The tab is a sequence of `fieldset` groups, each with a `legend`, in this order (which is also the tab order):
+
+| Section | Fields (ids) |
+|---------|--------------|
+| Segurança e privacidade | `settingsPrivacyMode` (Offline or Local AI, status in `privacyModeStatus`), `authTrustedServers`, `settingsMyEmailInput` with `addMyEmailBtn` and `myEmailsList` |
+| Modelo local | `settingsBaseUrl`, `settingsModel` (+ `modelStatus`), `settingsTimeout`, `testConnectionBtn` with `testResult` |
+| Ações automáticas | `autoActionsMoveEnabled` and its classification group, `autoActionsMarkJunkEnabled` and its classification group |
+| Inteligência externa | `threatIntelEnabled`, `threatIntelApiKey` |
+| Dados e diagnósticos | `exportBtn`, `importBtn`, `exportLogsBtn` |
+
+A sticky bar at the bottom holds `saveStatus` (`role="status"`) and `saveBtn` ("Salvar tudo"). While a debounced autosave is waiting, the status reads "Alterações não salvas…"; it changes to "Salvo ✓" or "Erro ao salvar ✗" when the write finishes.
+
+No field id changed. The only element that moved is the connection test (now inside Modelo local, right after the endpoint, model and timeout fields), and the Meus e-mails and authentication fields moved into Segurança e privacidade. Saving and loading are unchanged: every field is read and written by the same code as before, and `tests/ui/popup/settings-roundtrip.test.ts` checks that `settingsRepo` returns what the form saved, including `runtime` and `llamacppBaseUrl`, which have no form control yet.
+
+Checkbox groups (active days, monitored folders, classifications that trigger an action) are `fieldset` elements with a `legend`. In the Análise automática tab the monitored folders are shown as one `details` per account, open by default and collapsible with the keyboard through its `summary`.
+
+Inline validation (`settings-validation.ts`) is advisory. It writes a message into the `<fieldId>Error` element, linked with `aria-describedby`, and sets `aria-invalid` on the field for: endpoint (http or https URL), timeout (30 to 600), batch limit (1 to 500), interval (1 to 3600) and the format of own emails. It never blocks a save or an add, and the stored values keep their previous fallbacks.
+
+Known gaps: there is no runtime selector (Ollama or llama.cpp), no llama.cpp endpoint field and no port field; both runtime settings stay in storage only. There is no notice for migrated retired OpenRouter or DeepSeek settings, because the migration (MS-20) leaves no flag to read. Contrast, focus ring and narrow-popup layout still need a manual check in Thunderbird.
 
 ## UI states
 
