@@ -179,8 +179,8 @@
             <input type="time" id="autoAnalysisEndTime" class="field__input field__input--short" />
           </div>
 
-          <div class="field">
-            <label class="field__label">Dias ativos</label>
+          <fieldset class="field field--group">
+            <legend class="field__label">Dias ativos</legend>
             <div class="auto-analysis__days">
               <label><input type="checkbox" class="auto-analysis__day" value="0" />Dom</label>
               <label><input type="checkbox" class="auto-analysis__day" value="1" />Seg</label>
@@ -190,25 +190,27 @@
               <label><input type="checkbox" class="auto-analysis__day" value="5" />Sex</label>
               <label><input type="checkbox" class="auto-analysis__day" value="6" />Sáb</label>
             </div>
-          </div>
+          </fieldset>
 
           <div class="field">
             <label class="field__label" for="autoAnalysisBatchLimit">Limite de e-mails por execução</label>
-            <input type="number" id="autoAnalysisBatchLimit" class="field__input field__input--short" min="1" max="500" />
+            <input type="number" id="autoAnalysisBatchLimit" class="field__input field__input--short" min="1" max="500" aria-describedby="autoAnalysisBatchLimitError" />
+            <p id="autoAnalysisBatchLimitError" class="field__error"></p>
           </div>
 
           <div class="field">
             <label class="field__label" for="autoAnalysisInterval">Intervalo entre análises (segundos)</label>
-            <input type="number" id="autoAnalysisInterval" class="field__input field__input--short" min="1" max="3600" />
+            <input type="number" id="autoAnalysisInterval" class="field__input field__input--short" min="1" max="3600" aria-describedby="autoAnalysisIntervalError" />
+            <p id="autoAnalysisIntervalError" class="field__error"></p>
           </div>
 
-          <div class="field">
-            <label class="field__label">Pastas monitoradas</label>
+          <fieldset class="field field--group">
+            <legend class="field__label">Pastas monitoradas</legend>
             <div id="autoAnalysisFolderTree" class="auto-analysis__folder-tree">
               <!-- Rendered by popup.ts -->
             </div>
-            <p class="field__hint">A Inbox de cada conta é sempre incluída e não pode ser desmarcada.</p>
-          </div>
+            <p class="field__hint">A Inbox de cada conta é sempre incluída e não pode ser desmarcada. Cada conta pode ser recolhida.</p>
+          </fieldset>
         </div>
       </div>
     </div>
@@ -241,129 +243,151 @@
     </div>
 
     <div id="settingsSection" class="tab-content settings" role="tabpanel" aria-labelledby="tabSettings" hidden>
-      <div class="field">
-        <label class="field__label" for="settingsPrivacyMode">Modo de segurança e privacidade</label>
-        <select id="settingsPrivacyMode" class="field__select">
-          <option value="offline">Offline (sem IA)</option>
-          <option value="local">IA local (Ollama ou llama.cpp)</option>
-        </select>
-        <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="settingsBaseUrl">Endpoint (Base URL)</label>
-        <input type="url" id="settingsBaseUrl" class="field__input" placeholder="http://localhost:11434" />
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="settingsModel">Modelo</label>
-        <input id="settingsModel" class="field__input" list="modelList" placeholder="llama3.1:8b" />
-        <datalist id="modelList">
-          <option value="llama3.1:8b"></option>
-          <option value="llama3.2:3b"></option>
-          <option value="mistral:7b"></option>
-          <option value="gemma3:12b"></option>
-          <option value="qwen2.5:7b"></option>
-        </datalist>
-        <div id="modelStatus" class="settings__model-status" role="status"></div>
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="settingsTimeout">Timeout (segundos)</label>
-        <input type="number" id="settingsTimeout" class="field__input field__input--short" min="30" max="600" value="120" />
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="settingsMyEmailInput">Meus e-mails</label>
-        <div class="settings__email-input-row">
-          <input type="email" id="settingsMyEmailInput" class="field__input" placeholder="voce@dominio.com" />
-          <button type="button" id="addMyEmailBtn" class="btn btn--secondary">Adicionar</button>
-        </div>
-        <div id="myEmailsList" class="settings__email-list"></div>
-        <p class="field__hint">Usado para informar à IA se o e-mail foi endereçado diretamente a você (em vez de, por exemplo, uma lista de e-mails).</p>
-      </div>
-
-      <div class="field">
-        <label class="field__label">
-          <input type="checkbox" id="autoActionsMoveEnabled" />
-          Mover e-mails suspeitos para a pasta Junk
-        </label>
-      </div>
-
-      <div id="autoActionsMoveFields" class="auto-analysis" hidden>
+      <fieldset class="settings__section">
+        <legend class="settings__legend">Segurança e privacidade</legend>
         <div class="field">
-          <label class="field__label">Classificações que disparam a ação</label>
-          <div class="auto-analysis__days">
-            <label><input type="checkbox" class="automatic-actions__move-classification" value="trusted" />Confiável</label>
-            <label><input type="checkbox" class="automatic-actions__move-classification" value="probably_safe" />Provavelmente seguro</label>
-            <label><input type="checkbox" class="automatic-actions__move-classification" value="suspicious" />Suspeito</label>
-            <label><input type="checkbox" class="automatic-actions__move-classification" value="possible_phishing" />Possível phishing</label>
-            <label><input type="checkbox" class="automatic-actions__move-classification" value="spam" />Spam</label>
-            <label><input type="checkbox" class="automatic-actions__move-classification" value="needs_manual_review" />Precisa revisão manual</label>
-          </div>
+          <label class="field__label" for="settingsPrivacyMode">Modo de segurança e privacidade</label>
+          <select id="settingsPrivacyMode" class="field__select" aria-describedby="privacyModeStatus">
+            <option value="offline">Offline (sem IA)</option>
+            <option value="local">IA local (Ollama ou llama.cpp)</option>
+          </select>
+          <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
         </div>
-      </div>
 
-      <div class="field">
-        <label class="field__label">
-          <input type="checkbox" id="autoActionsMarkJunkEnabled" />
-          Marcar e-mails suspeitos como Junk
-        </label>
-      </div>
-
-      <div id="autoActionsMarkJunkFields" class="auto-analysis" hidden>
         <div class="field">
-          <label class="field__label">Classificações que disparam a ação</label>
-          <div class="auto-analysis__days">
-            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="trusted" />Confiável</label>
-            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="probably_safe" />Provavelmente seguro</label>
-            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="suspicious" />Suspeito</label>
-            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="possible_phishing" />Possível phishing</label>
-            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="spam" />Spam</label>
-            <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="needs_manual_review" />Precisa revisão manual</label>
-          </div>
+          <label class="field__label" for="authTrustedServers">Servidores de autenticação confiáveis (authserv-id)</label>
+          <input type="text" id="authTrustedServers" class="field__input" placeholder="ex.: mx.google.com, outlook.com" aria-describedby="authTrustedServersHint" />
+          <p id="authTrustedServersHint" class="field__hint">
+            Usado para verificar DMARC. Só os cabeçalhos Authentication-Results desses servidores
+            são considerados. Para descobrir o seu: abra o código-fonte de um e-mail recebido pelo
+            seu provedor e copie o primeiro nome logo após "Authentication-Results:". Vazio desativa a verificação.
+          </p>
         </div>
+
+        <div class="field">
+          <label class="field__label" for="settingsMyEmailInput">Meus e-mails</label>
+          <div class="settings__email-input-row">
+            <input type="email" id="settingsMyEmailInput" class="field__input" placeholder="voce@dominio.com" aria-describedby="settingsMyEmailHint settingsMyEmailError" />
+            <button type="button" id="addMyEmailBtn" class="btn btn--secondary">Adicionar</button>
+          </div>
+          <p id="settingsMyEmailError" class="field__error"></p>
+          <div id="myEmailsList" class="settings__email-list"></div>
+          <p id="settingsMyEmailHint" class="field__hint">Usado para informar à IA se o e-mail foi endereçado diretamente a você (em vez de, por exemplo, uma lista de e-mails).</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings__section">
+        <legend class="settings__legend">Modelo local</legend>
+        <div class="field">
+          <label class="field__label" for="settingsBaseUrl">Endpoint (Base URL)</label>
+          <input type="url" id="settingsBaseUrl" class="field__input" placeholder="http://localhost:11434" aria-describedby="settingsBaseUrlError" />
+          <p id="settingsBaseUrlError" class="field__error"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="settingsModel">Modelo</label>
+          <input id="settingsModel" class="field__input" list="modelList" placeholder="llama3.1:8b" aria-describedby="modelStatus" />
+          <datalist id="modelList">
+            <option value="llama3.1:8b"></option>
+            <option value="llama3.2:3b"></option>
+            <option value="mistral:7b"></option>
+            <option value="gemma3:12b"></option>
+            <option value="qwen2.5:7b"></option>
+          </datalist>
+          <div id="modelStatus" class="settings__model-status" role="status"></div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="settingsTimeout">Timeout (segundos)</label>
+          <input type="number" id="settingsTimeout" class="field__input field__input--short" min="30" max="600" value="120" aria-describedby="settingsTimeoutError" />
+          <p id="settingsTimeoutError" class="field__error"></p>
+        </div>
+
+        <div class="settings__test">
+          <button type="button" id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
+          <div id="testResult" class="settings__test-result" role="status"></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings__section">
+        <legend class="settings__legend">Ações automáticas</legend>
+        <div class="field">
+          <label class="field__label">
+            <input type="checkbox" id="autoActionsMoveEnabled" />
+            Mover e-mails suspeitos para a pasta Junk
+          </label>
+        </div>
+
+        <div id="autoActionsMoveFields" class="auto-analysis" hidden>
+          <fieldset class="field field--group">
+            <legend class="field__label">Classificações que disparam a ação de mover</legend>
+            <div class="auto-analysis__days">
+              <label><input type="checkbox" class="automatic-actions__move-classification" value="trusted" />Confiável</label>
+              <label><input type="checkbox" class="automatic-actions__move-classification" value="probably_safe" />Provavelmente seguro</label>
+              <label><input type="checkbox" class="automatic-actions__move-classification" value="suspicious" />Suspeito</label>
+              <label><input type="checkbox" class="automatic-actions__move-classification" value="possible_phishing" />Possível phishing</label>
+              <label><input type="checkbox" class="automatic-actions__move-classification" value="spam" />Spam</label>
+              <label><input type="checkbox" class="automatic-actions__move-classification" value="needs_manual_review" />Precisa revisão manual</label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="field">
+          <label class="field__label">
+            <input type="checkbox" id="autoActionsMarkJunkEnabled" />
+            Marcar e-mails suspeitos como Junk
+          </label>
+        </div>
+
+        <div id="autoActionsMarkJunkFields" class="auto-analysis" hidden>
+          <fieldset class="field field--group">
+            <legend class="field__label">Classificações que disparam a ação de marcar como Junk</legend>
+            <div class="auto-analysis__days">
+              <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="trusted" />Confiável</label>
+              <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="probably_safe" />Provavelmente seguro</label>
+              <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="suspicious" />Suspeito</label>
+              <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="possible_phishing" />Possível phishing</label>
+              <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="spam" />Spam</label>
+              <label><input type="checkbox" class="automatic-actions__markjunk-classification" value="needs_manual_review" />Precisa revisão manual</label>
+            </div>
+          </fieldset>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings__section">
+        <legend class="settings__legend">Inteligência externa</legend>
+        <div class="field">
+          <label class="field__label">
+            <input type="checkbox" id="threatIntelEnabled" aria-describedby="threatIntelHint" />
+            Inteligência externa (VirusTotal/urlscan.io)
+          </label>
+          <p id="threatIntelHint" class="field__hint">
+            Envia domínios/URLs de um e-mail específico para verificação de reputação, só
+            quando você aciona "Verificar domínios externamente" no menu de contexto daquele
+            e-mail. Nenhum dado é enviado automaticamente.
+          </p>
+        </div>
+
+        <div id="threatIntelFields" class="field" hidden>
+          <label class="field__label" for="threatIntelApiKey">Chave API do VirusTotal (opcional)</label>
+          <input type="password" id="threatIntelApiKey" class="field__input" placeholder="sua chave gratuita do VirusTotal" aria-describedby="threatIntelApiKeyHint" />
+          <p id="threatIntelApiKeyHint" class="field__hint">urlscan.io não precisa de chave. Sem chave do VirusTotal, só o urlscan.io é consultado.</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings__section">
+        <legend class="settings__legend">Dados e diagnósticos</legend>
+        <div class="settings__actions">
+          <button type="button" id="exportBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">📤</span> Exportar</button>
+          <button type="button" id="importBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">📥</span> Importar</button>
+          <button type="button" id="exportLogsBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">🧾</span> Exportar logs</button>
+        </div>
+      </fieldset>
+
+      <div class="settings__savebar">
+        <div id="saveStatus" class="settings__status" role="status"></div>
+        <button type="button" id="saveBtn" class="btn btn--small settings__action-btn settings__action-btn--save"><span aria-hidden="true">💾</span> Salvar tudo</button>
       </div>
-
-      <div class="field">
-        <label class="field__label">
-          <input type="checkbox" id="threatIntelEnabled" />
-          Inteligência externa (VirusTotal/urlscan.io)
-        </label>
-        <p class="field__hint">
-          Envia domínios/URLs de um e-mail específico para verificação de reputação, só
-          quando você aciona "Verificar domínios externamente" no menu de contexto daquele
-          e-mail. Nenhum dado é enviado automaticamente.
-        </p>
-      </div>
-
-      <div id="threatIntelFields" class="field" hidden>
-        <label class="field__label" for="threatIntelApiKey">Chave API do VirusTotal (opcional)</label>
-        <input type="password" id="threatIntelApiKey" class="field__input" placeholder="sua chave gratuita do VirusTotal" />
-        <p class="field__hint">urlscan.io não precisa de chave. Sem chave do VirusTotal, só o urlscan.io é consultado.</p>
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="authTrustedServers">Servidores de autenticação confiáveis (authserv-id)</label>
-        <input type="text" id="authTrustedServers" class="field__input" placeholder="ex.: mx.google.com, outlook.com" />
-        <p class="field__hint">
-          Usado para verificar DMARC. Só os cabeçalhos Authentication-Results desses servidores
-          são considerados. Para descobrir o seu: abra o código-fonte de um e-mail recebido pelo
-          seu provedor e copie o primeiro nome logo após "Authentication-Results:". Vazio desativa a verificação.
-        </p>
-      </div>
-
-      <div class="settings__actions">
-        <button id="saveBtn" class="btn btn--small settings__action-btn settings__action-btn--save"><span aria-hidden="true">💾</span> Salvar tudo</button>
-        <button id="exportBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">📤</span> Exportar</button>
-        <button id="importBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">📥</span> Importar</button>
-        <button id="exportLogsBtn" class="btn btn--small settings__action-btn"><span aria-hidden="true">🧾</span> Exportar logs</button>
-      </div>
-
-      <div id="saveStatus" class="settings__status" role="status"></div>
-
-      <button id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
-      <div id="testResult" class="settings__test-result" role="status"></div>
     </div>
   </div>
 

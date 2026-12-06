@@ -297,3 +297,110 @@ describe('popup.html history table controls', () => {
     expect(secondary.map(textOf)).toEqual(['Remetente', 'Conta', 'Status organizacional']);
   });
 });
+
+describe('popup.html settings sections', () => {
+  const settingsSection = byId('settingsSection');
+  const sections = elements.filter(
+    (el) =>
+      el.tagName === 'fieldset' &&
+      (attr(el, 'class') ?? '').split(' ').includes('settings__section') &&
+      isInside(el, settingsSection)
+  );
+  const legendOf = (fieldset: Element): string => {
+    const legend = elements.find((el) => el.tagName === 'legend' && el.parentNode === fieldset);
+    return legend ? textOf(legend) : '';
+  };
+
+  it('groups the settings in labelled sections in a logical order', () => {
+    expect(sections.map(legendOf)).toEqual([
+      'Segurança e privacidade',
+      'Modelo local',
+      'Ações automáticas',
+      'Inteligência externa',
+      'Dados e diagnósticos',
+    ]);
+  });
+
+  it.each([
+    ['Segurança e privacidade', ['settingsPrivacyMode', 'authTrustedServers', 'settingsMyEmailInput', 'addMyEmailBtn']],
+    ['Modelo local', ['settingsBaseUrl', 'settingsModel', 'settingsTimeout', 'testConnectionBtn', 'testResult']],
+    ['Ações automáticas', ['autoActionsMoveEnabled', 'autoActionsMarkJunkEnabled']],
+    ['Inteligência externa', ['threatIntelEnabled', 'threatIntelApiKey']],
+    ['Dados e diagnósticos', ['exportBtn', 'importBtn', 'exportLogsBtn']],
+  ])('puts the expected controls in %s', (title, ids) => {
+    const section = sections.find((fieldset) => legendOf(fieldset) === title) as Element;
+    for (const id of ids) {
+      expect(isInside(byId(id), section), `#${id} in ${title}`).toBe(true);
+    }
+  });
+
+  it('keeps the connection test next to the model settings, before the save bar', () => {
+    const order = elements.map((el) => attr(el, 'id'));
+    expect(order.indexOf('testConnectionBtn')).toBeGreaterThan(order.indexOf('settingsModel'));
+    expect(order.indexOf('testConnectionBtn')).toBeLessThan(order.indexOf('saveBtn'));
+  });
+
+  it('keeps the save button and its status together and last in tab order', () => {
+    const interactive = elements
+      .filter((el) => isInside(el, settingsSection) && ['button', 'input', 'select'].includes(el.tagName))
+      .map((el) => attr(el, 'id'));
+    expect(interactive[interactive.length - 1]).toBe('saveBtn');
+    expect(attr(byId('saveStatus'), 'role')).toBe('status');
+    expect(isInside(byId('saveStatus'), byId('saveBtn').parentNode as Element)).toBe(true);
+    expect(elements.some((el) => (attr(el, 'tabindex') ?? '0') !== '0' && isInside(el, settingsSection))).toBe(false);
+  });
+
+  it('wraps every checkbox group in a fieldset with a legend instead of an orphan label', () => {
+    const groups = elements.filter((el) => (attr(el, 'class') ?? '').split(' ').includes('auto-analysis__days'));
+    expect(groups).toHaveLength(3);
+    for (const group of groups) {
+      const parent = group.parentNode as Element;
+      expect(parent.tagName).toBe('fieldset');
+      expect(elements.some((el) => el.tagName === 'legend' && el.parentNode === parent)).toBe(true);
+    }
+    const orphanLabels = elements.filter((el) => el.tagName === 'label' && attr(el, 'for') === undefined && !elements.some((i) => i.tagName === 'input' && isInside(i, el)));
+    expect(orphanLabels.map(textOf)).toEqual([]);
+  });
+
+  it('wraps the monitored folders tree in a fieldset', () => {
+    const parent = byId('autoAnalysisFolderTree').parentNode as Element;
+    expect(parent.tagName).toBe('fieldset');
+  });
+
+  it('points described fields at existing elements', () => {
+    const ids = new Set(elements.map((el) => attr(el, 'id')));
+    const described = elements.filter((el) => attr(el, 'aria-describedby') !== undefined);
+    expect(described.length).toBeGreaterThan(5);
+    for (const el of described) {
+      for (const ref of (attr(el, 'aria-describedby') as string).split(/\s+/)) {
+        expect(ids.has(ref), `aria-describedby ${ref}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the ids that popup.ts reads', () => {
+    const ts = readFileSync(
+      fileURLToPath(new URL('../../../src/ui/popup/popup.ts', import.meta.url)),
+      'utf8'
+    );
+    const used = [...ts.matchAll(/\$\('([A-Za-z]+)'\)/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(20);
+    for (const id of used) expect(elements.some((el) => attr(el, 'id') === id), `#${id}`).toBe(true);
+  });
+});
+
+describe('popup.css settings focus and tokens', () => {
+  const css = readFileSync(
+    fileURLToPath(new URL('../../../src/ui/popup/popup.css', import.meta.url)),
+    'utf8'
+  );
+
+  it('keeps a visible focus ring on collapsible account summaries', () => {
+    expect(css).toMatch(/\.auto-analysis__folder-item--account:focus-visible\s*\{[^}]*outline:/);
+  });
+
+  it('marks invalid fields and keeps the save bar sticky', () => {
+    expect(css).toMatch(/\.field__input\[aria-invalid='true'\]/);
+    expect(css).toMatch(/\.settings__savebar\s*\{[^}]*position:\s*sticky/);
+  });
+});
