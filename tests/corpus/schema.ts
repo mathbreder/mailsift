@@ -446,13 +446,14 @@ function isOneOf<T extends string>(values: readonly T[], value: unknown): value 
   return typeof value === 'string' && (values as readonly string[]).includes(value);
 }
 
-export const OFFICIAL_REVIEW_STATUSES: readonly ReviewStatus[] = ['agent-reviewed', 'human-reviewed'];
+export const OFFICIAL_REVIEW_STATUSES: readonly ReviewStatus[] = ['human-reviewed'];
 
 /**
  * Official metrics use only cases with a ground-truth label that is not
- * indeterminate and whose review is either agent-reviewed (blind, two
- * reviewers plus generator agreement) or human-reviewed. Agent-authored,
- * disputed and rejected cases are provisional and never official.
+ * indeterminate and whose review is human-reviewed. Agent-reviewed,
+ * agent-authored, disputed and rejected cases are provisional: they may be
+ * used for exploratory analysis, never as definitive evidence of efficacy,
+ * and must not justify automatic threshold changes.
  */
 export function isOfficialMetricEligible(item: CorpusCase): boolean {
   return (

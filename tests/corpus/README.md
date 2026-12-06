@@ -133,7 +133,7 @@ This section supersedes the earlier "validation by agent" wording. Nothing here 
 - Similarity was checked with token Jaccard, not semantic embeddings. Test `flags text-similar pairs across calibration and holdout` blocks cross-split pairs at 0.5 or more, except the documented pair `auth-019` / `auth-005` (0.53), kept until a human confirms whether the templates are truly shared.
 - The 120 legacy cases carry no ground truth, so they cannot be scored. They are exploratory only.
 
-**Eligibility for official metrics** (`isOfficialMetricEligible`): ground truth present, nature not `indeterminate`, and state `agent-reviewed` or `human-reviewed`. Currently 233 cases. Metrics must be reported per message and per family, so large families do not dominate.
+**Eligibility for official metrics** (`isOfficialMetricEligible`): ground truth present, nature not `indeterminate`, and state `human-reviewed` only. Agent-reviewed cases are provisional: they support exploratory analysis and never definitive evidence of efficacy, and must not justify automatic threshold changes. Currently **0 cases are official**, because no human has reviewed any label. Metrics must be reported per message and per family, so large families do not dominate.
 
 **Sets:** development and regression use all cases; calibration and holdout are the two `split` values (kept family-disjoint). Provisional results on any set must be labelled as provisional and must not justify automatic threshold changes.
 

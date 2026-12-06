@@ -87,9 +87,12 @@ describe('agent review records (MS-22 provisional)', () => {
 });
 
 describe('official metric eligibility (MS-22)', () => {
-  it('excludes legacy, agent-authored, disputed and indeterminate cases', () => {
+  it('excludes legacy, agent-authored, agent-reviewed, disputed and indeterminate cases', () => {
     const legacy = corpus.find((item) => item.groundTruth === undefined);
     expect(legacy && isOfficialMetricEligible(legacy)).toBe(false);
+    for (const item of corpus.filter((c) => c.provenance?.reviewStatus === 'agent-reviewed')) {
+      expect(isOfficialMetricEligible(item), item.id).toBe(false);
+    }
     for (const item of corpus.filter((c) => c.provenance?.reviewStatus === 'disputed')) {
       expect(isOfficialMetricEligible(item), item.id).toBe(false);
     }
@@ -98,11 +101,11 @@ describe('official metric eligibility (MS-22)', () => {
     }
   });
 
-  it('admits only agent-reviewed or human-reviewed labelled cases', () => {
+  it('admits only human-reviewed labelled cases; none exist yet, so the official set is empty', () => {
     const eligible = corpus.filter(isOfficialMetricEligible);
-    expect(eligible.length).toBeGreaterThan(0);
+    expect(eligible).toHaveLength(0);
     for (const item of eligible) {
-      expect(['agent-reviewed', 'human-reviewed']).toContain(item.provenance?.reviewStatus);
+      expect(item.provenance?.reviewStatus).toBe('human-reviewed');
       expect(item.groundTruth?.nature).not.toBe('indeterminate');
     }
   });
