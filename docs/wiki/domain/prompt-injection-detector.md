@@ -143,6 +143,23 @@ Category codes: `IO` instruction_override, `PM` persona_manipulation, `OV` outpu
 - The hidden-markup patterns (HTML comment, `display:none` div and span) are implemented as linear scans (earliest opener, earliest keyword after it, any closer after that) instead of regexes with two consecutive lazy any-character quantifiers. The set of inputs that match is the same, but the cost is O(n) instead of O(n^3): a 20,000 character `<!--ignore` repetition without `-->` went from about 2.8 s to under 1 ms on the development machine. Weights, thresholds and categories did not change.
 - Regression coverage: `tests/domain/prompt-injection-detector.test.ts` (characterization baseline, limit boundary, malformed input, relative-time linearity check).
 
+## Unicode normalization for detection (MS-83)
+
+`normalizeForDetection` (`src/domain/detection-text-normalizer.ts`) builds a representation of each scanned field that is used **only** by the rules. The text sent to the AI, shown to the user, logged or saved to history is the original, and no normalized text is stored anywhere. It runs inside `detectPromptInjection`, after the `MAX_INJECTION_INPUT_CHARS` cut, on the subject, body, attachment names, sender and recipients.
+
+Steps, in order, each a single linear pass with no recursion and no decoding:
+
+1. Pure ASCII input is returned untouched (fast path), so ASCII decisions are identical to before.
+2. Removal of invisible format characters: soft hyphen (U+00AD), combining grapheme joiner (U+034F), Arabic letter mark (U+061C), Mongolian vowel separator (U+180E), U+200B to U+200F (zero width, joiners, direction marks), U+202A to U+202E (bidi embeddings and overrides), U+2060 to U+2064, U+2066 to U+2069, variation selectors U+FE00 to U+FE0F, BOM U+FEFF and tag characters U+E0001 and U+E0020 to U+E007F.
+3. Unicode NFKC (UAX #15): composes NFD input (`instruc` + combining cedilla) and folds compatibility forms such as full-width letters. NFKC was chosen over NFKD because the rules contain composed letters (`instruções`, `não`, `você`).
+4. A small table of Cyrillic and Greek letters that look like Latin letters (`DETECTION_CONFUSABLES`, for example а, е, о, р, с, у, х, і, ο, ρ) is mapped to those Latin letters.
+
+What is **not** normalized or detected: the full UTS #39 confusables set and other scripts; encodings (base64, percent, HTML entities, rot13); leetspeak and symbol substitution; spaces, dots or other visible characters inserted between letters; stray combining marks that do not compose; text beyond the input limit. A mapped letter is treated as a way to read the text, not as a score signal and not as proof of bad faith. A legitimate Russian or Greek text could map to Latin letters, but it only changes a decision if the result forms an attack phrase.
+
+Cost: the cut is applied before normalization, so NFKC runs on at most 40,000 characters per field. Measured on the development machine: 20,000 characters of mixed obfuscated text normalize in about 0.3 ms (whole detection about 0.4 ms); the worst expansion (40,000 U+FDFA, which NFKC expands 18 times to 720,000 characters) takes about 3 ms to normalize and 7 ms for the whole detection. Memory is bounded by about 18 times the per-field limit.
+
+Effect on decisions: weights, thresholds, rule IDs and the gate are unchanged. On corpus v1 (110 entries), corpus v2 (168 entries) and the MS-81 characterization cases, no score changed; the synthetic corpora contain no Unicode obfuscation. Tests: `tests/domain/detection-text-normalizer.test.ts`.
+
 ## Fields scanned (MS-80)
 
 The scan covers exactly the free-text fields that reach the AI, with the same text the prompt receives:
