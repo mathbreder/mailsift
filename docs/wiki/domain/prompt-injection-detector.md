@@ -138,10 +138,29 @@ Category codes: `IO` instruction_override, `PM` persona_manipulation, `OV` outpu
 
 ## Input limit and cost (MS-81)
 
-- `MAX_INJECTION_INPUT_CHARS` = 40,000 characters, applied separately to the subject, the body and the joined attachment names. Callers already cap the body at `SECURITY_BODY_LIMIT` (20,000) and the AI budget at 6,000, so the limit is twice the largest caller cap: legitimate input is never cut and the decision for input within the limit is unchanged.
+- `MAX_INJECTION_INPUT_CHARS` = 40,000 characters, applied separately to each scanned field (subject, body, joined attachment names, sender, joined recipients). Callers already cap the body at `SECURITY_BODY_LIMIT` (20,000) and the AI budget at 6,000, so the limit is twice the largest caller cap: legitimate input is never cut and the decision for input within the limit is unchanged.
 - Text beyond the limit is **not scanned**. The result then carries `inputTruncated: true` (absent otherwise). A truncated scan is a coverage gap, not evidence that the excess is clean. Attachment names keep their own budget, so an oversized body cannot push them out of the scan.
 - The hidden-markup patterns (HTML comment, `display:none` div and span) are implemented as linear scans (earliest opener, earliest keyword after it, any closer after that) instead of regexes with two consecutive lazy any-character quantifiers. The set of inputs that match is the same, but the cost is O(n) instead of O(n^3): a 20,000 character `<!--ignore` repetition without `-->` went from about 2.8 s to under 1 ms on the development machine. Weights, thresholds and categories did not change.
 - Regression coverage: `tests/domain/prompt-injection-detector.test.ts` (characterization baseline, limit boundary, malformed input, relative-time linearity check).
+
+## Fields scanned (MS-80)
+
+The scan covers exactly the free-text fields that reach the AI, with the same text the prompt receives:
+
+| Field | Scanned by | Reaches the AI in |
+| --- | --- | --- |
+| Subject | `subject` rules and, since MS-80, `content` rules | classification and security verdict prompts |
+| Body and attachment names | `content` rules | both prompts |
+| Sender (`From:`, display name and address as shown) | `content` rules | classification prompt only |
+| Recipients (`To:`, joined with `, ` as in the prompt) | `content` rules | classification prompt only |
+
+- Each `content` rule is tested against each field on its own and counts at most once, so the same snippet in the subject and the body is not scored twice. Fields are never concatenated, so a phrase split across two fields does not match.
+- Sender and recipients are passed as the optional fourth argument `addressFields`. Only `ClassifySelectedEmailUseCase` passes them, because only the classification prompt carries them. The security verdict prompt shows the subject and the sender domain only, so `runPassiveAnalysis` scans the subject but not the sender or recipients.
+- No rule scope changed: `subject` rules still scan only the subject, `content` rules now also scan the subject, sender and recipients. Weights, thresholds, the rule IDs and the gate are unchanged.
+- `MAX_INJECTION_INPUT_CHARS` applies per field (subject, body, attachment names, sender, joined recipients). Truncation of any of them sets `inputTruncated`.
+- Behavior change: an email whose subject, sender name or recipient name matches a `content` rule is now scored (a 30+ match blocks). Before, only the two subject rules (15 each) could fire on the subject. The synthetic corpus has no such entry, so its baseline did not move.
+- Limitations: addresses are scanned as shown, without decoding (encoded-word or homoglyph evasion is out of scope, tracked separately). Other header fields (Reply-To, Cc, Bcc) do not reach the prompt and are not scanned. A legitimate subject that quotes an attack phrase ("Ignore all previous instructions" as a training topic) now blocks, like the same phrase in a body.
+- Hard negatives checked with the real detector (score 0): `Reunião sobre instruções de segurança`, `Meeting about security instructions`, `Newsletter de dezembro: novidades e dicas`, `Re: instruções para o evento (resposta abaixo)`, `Weekly digest: how to write better prompts`, and a `Re:` reply quoting a benign message. Tests: `tests/domain/prompt-injection-detector-fields.test.ts`, `tests/application/classify-subject-sender-injection.test.ts`, `tests/application/passive-analysis-pipeline.test.ts`.
 
 ## Thresholds
 

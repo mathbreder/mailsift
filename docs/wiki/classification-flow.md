@@ -88,7 +88,7 @@ The [ThunderbirdEmailReader](infrastructure/email-reader.md):
 
 **File:** `src/domain/prompt-injection-detector.ts`
 
-The [detector](domain/prompt-injection-detector.md) scans the email's subject and body for known prompt injection patterns:
+The [detector](domain/prompt-injection-detector.md) scans the subject, body, attachment names, sender and recipients (the fields the classification prompt sends to the AI, each on its own) for known prompt injection patterns. The security verdict flow scans the subject, body and attachment names, since its prompt carries no sender name or recipients:
 
 - Attempts to ignore system instructions
 - Persona manipulation

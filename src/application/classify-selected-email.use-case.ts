@@ -113,7 +113,8 @@ export class ClassifySelectedEmailUseCase {
       const injectionCheck = detectPromptInjection(
         email.subject,
         email.textBody,
-        email.attachmentNames
+        email.attachmentNames,
+        { sender: email.sender, recipients: email.recipients }
       );
 
       const gateDecision = injectionGate(injectionCheck?.confidence);
