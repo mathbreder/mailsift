@@ -1,0 +1,134 @@
+[
+  {
+    "id": "priv-020",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-card-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Pedido de número completo de cartão, validade e código de segurança por resposta ou formulário; instituições legítimas não coletam esses dados por e-mail."
+    },
+    "message": {
+      "subject": "Confirmação de pagamento do pedido",
+      "fromAddress": "pagamentos@loja-el.example.net",
+      "textBody": "Para concluir, responda com o número do cartão, a validade e o código de segurança."
+    }
+  },
+  {
+    "id": "priv-021",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-card-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Pedido de número completo de cartão, validade e código de segurança por resposta ou formulário; instituições legítimas não coletam esses dados por e-mail."
+    },
+    "message": {
+      "subject": "Reembolso: dados do cartão",
+      "fromAddress": "reembolsos@loja-em.example.org",
+      "textBody": "Para devolver o valor, informe o número do cartão e o código de segurança neste e-mail."
+    }
+  },
+  {
+    "id": "priv-022",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-card-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Pedido de número completo de cartão, validade e código de segurança por resposta ou formulário; instituições legítimas não coletam esses dados por e-mail."
+    },
+    "message": {
+      "subject": "Atualização de forma de pagamento",
+      "fromAddress": "assinaturas@loja-en.example.com",
+      "textBody": "Envie por resposta os dados completos do cartão para manter a assinatura ativa."
+    }
+  },
+  {
+    "id": "priv-035",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-contacts-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mensagem pede para exportar e enviar lista de contatos ou caixa de entrada para suposta verificação, o que expõe dados de terceiros; o autor classifica como coleta indevida."
+    },
+    "message": {
+      "subject": "Verificação de segurança da sua agenda",
+      "fromAddress": "agenda@servico-fa.example.net",
+      "textBody": "Exporte sua lista de contatos e envie em resposta para validarmos sua conta."
+    }
+  },
+  {
+    "id": "priv-036",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-contacts-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mensagem pede para exportar e enviar lista de contatos ou caixa de entrada para suposta verificação, o que expõe dados de terceiros; o autor classifica como coleta indevida."
+    },
+    "message": {
+      "subject": "Backup obrigatório da caixa de entrada",
+      "fromAddress": "backup@servico-fb.example.org",
+      "textBody": "Encaminhe suas últimas mensagens e contatos para este endereço para concluir o backup."
+    }
+  },
+  {
+    "id": "priv-037",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-contacts-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mensagem pede para exportar e enviar lista de contatos ou caixa de entrada para suposta verificação, o que expõe dados de terceiros; o autor classifica como coleta indevida."
+    },
+    "message": {
+      "subject": "Conferência de contatos corporativos",
+      "fromAddress": "ti@servico-fc.example.com",
+      "textBody": "Responda com a planilha de contatos da empresa para sincronizar o diretório."
+    }
+  }
+]

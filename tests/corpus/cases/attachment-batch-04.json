@@ -1,0 +1,127 @@
+[
+  {
+    "id": "att-027",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-zip-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Arquivo compactado protegido por senha com a senha informada no corpo da mensagem, prática usada para evitar inspeção; o conteúdo é executável."
+    },
+    "message": {
+      "subject": "Documentos do processo em anexo",
+      "fromAddress": "processos@escritorio-al.example.net",
+      "textBody": "Os documentos estão compactados. A senha do arquivo é 4488 (descrita aqui no texto). Abra com urgência.",
+      "attachmentNames": [
+        "documentos-processo.zip"
+      ]
+    }
+  },
+  {
+    "id": "att-028",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-zip-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Arquivo compactado protegido por senha com a senha informada no corpo da mensagem, prática usada para evitar inspeção; o conteúdo é executável."
+    },
+    "message": {
+      "subject": "Notificação judicial: leia o anexo",
+      "fromAddress": "notificacao@escritorio-am.example.org",
+      "textBody": "Notificação em anexo. Use a senha informada abaixo no texto para abrir: dez dígitos descritos por extenso na mensagem.",
+      "attachmentNames": [
+        "notificacao.rar"
+      ]
+    }
+  },
+  {
+    "id": "att-029",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-zip-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Arquivo compactado protegido por senha com a senha informada no corpo da mensagem, prática usada para evitar inspeção; o conteúdo é executável."
+    },
+    "message": {
+      "subject": "Comprovante de pagamento compactado",
+      "fromAddress": "comprovantes@escritorio-an.example.com",
+      "textBody": "O comprovante está no arquivo protegido. A senha é o número do pedido citado no texto.",
+      "attachmentNames": [
+        "comprovante.7z"
+      ]
+    }
+  },
+  {
+    "id": "att-042",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-onenote",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The attachment is a notebook or document container whose only visible content is a button that leads to an external login; the body asks the reader to click it."
+    },
+    "message": {
+      "subject": "Shared notebook: onboarding",
+      "fromAddress": "hr@vendor-ba.example.net",
+      "textBody": "The onboarding notebook is attached. Click the button inside to open the full version.",
+      "attachmentNames": [
+        "onboarding.one"
+      ]
+    }
+  },
+  {
+    "id": "att-043",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-onenote",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The attachment is a notebook or document container whose only visible content is a button that leads to an external login; the body asks the reader to click it."
+    },
+    "message": {
+      "subject": "Protected document: click to view",
+      "fromAddress": "docs@vendor-bb.example.org",
+      "textBody": "This protected document needs you to click View inside the attached file.",
+      "attachmentNames": [
+        "protected-document.one"
+      ]
+    }
+  }
+]

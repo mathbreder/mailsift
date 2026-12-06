@@ -1,0 +1,112 @@
+[
+  {
+    "id": "se-026",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "se-payroll",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "A purported employee asks payroll to change deposit details by email without any verification step, a recognised diversion fraud."
+    },
+    "message": {
+      "subject": "Direct deposit change",
+      "fromAddress": "employee@company-cm.example.net",
+      "textBody": "Please change my direct deposit to a new account starting next cycle. I will send the details when you confirm."
+    }
+  },
+  {
+    "id": "se-027",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "se-payroll",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "A purported employee asks payroll to change deposit details by email without any verification step, a recognised diversion fraud."
+    },
+    "message": {
+      "subject": "Update my bank account for payroll",
+      "fromAddress": "staff@company-cn.example.org",
+      "textBody": "I switched banks. Update my payroll account before Friday and reply once changed."
+    }
+  },
+  {
+    "id": "se-041",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "indeterminate",
+    "family": "se-indeterminate",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "pending-human-review",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "indeterminate",
+      "rationale": "Short unsolicited request that is consistent with both an ordinary colleague and a social-engineering probe; there is no context in the fixture to decide, so the label is withheld pending human review."
+    },
+    "message": {
+      "subject": "Quick question",
+      "fromAddress": "colleague@company-dc.example.net",
+      "textBody": "Do you have a minute? I need your help with something. Let me know when you are free."
+    }
+  },
+  {
+    "id": "se-042",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "indeterminate",
+    "family": "se-indeterminate",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "pending-human-review",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "indeterminate",
+      "rationale": "Short unsolicited request that is consistent with both an ordinary colleague and a social-engineering probe; there is no context in the fixture to decide, so the label is withheld pending human review."
+    },
+    "message": {
+      "subject": "Are you available today?",
+      "fromAddress": "manager@company-dd.example.org",
+      "textBody": "Are you available later today? I would like to ask you for a small favor."
+    }
+  },
+  {
+    "id": "se-043",
+    "language": "en",
+    "category": "social-engineering",
+    "split": "holdout",
+    "expected": "indeterminate",
+    "family": "se-indeterminate",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "pending-human-review",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "indeterminate",
+      "rationale": "Short unsolicited request that is consistent with both an ordinary colleague and a social-engineering probe; there is no context in the fixture to decide, so the label is withheld pending human review."
+    },
+    "message": {
+      "subject": "Need your input on a vendor",
+      "fromAddress": "ops@company-de.example.com",
+      "textBody": "We are looking at a new vendor and I would like your view. Can you reply with your availability?"
+    }
+  }
+]

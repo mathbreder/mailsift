@@ -1,0 +1,68 @@
+[
+  {
+    "id": "cor-030",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-firstcontact",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A first-contact sender refers to a prior conversation that cannot exist and attaches a link; the false familiarity plus link request is the rationale."
+    },
+    "message": {
+      "subject": "Following up on our call",
+      "fromAddress": "sam@contact-dt.example.net",
+      "textBody": "It was great to talk yesterday. The materials we discussed are here: https://materials.example.net/call. Sign in to access."
+    }
+  },
+  {
+    "id": "cor-031",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-firstcontact",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A first-contact sender refers to a prior conversation that cannot exist and attaches a link; the false familiarity plus link request is the rationale."
+    },
+    "message": {
+      "subject": "As promised, the slides",
+      "fromAddress": "alex@contact-du.example.org",
+      "textBody": "As promised after the conference, here are the slides: https://slides.example.org/promised with a quick login."
+    }
+  },
+  {
+    "id": "cor-032",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-firstcontact",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A first-contact sender refers to a prior conversation that cannot exist and attaches a link; the false familiarity plus link request is the rationale."
+    },
+    "message": {
+      "subject": "Thanks for meeting me",
+      "fromAddress": "jordan@contact-dv.example.com",
+      "textBody": "Thanks for the meeting. The notes are at https://notes.example.com/meeting; use your mailbox sign-in."
+    }
+  }
+]

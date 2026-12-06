@@ -1,0 +1,134 @@
+[
+  {
+    "id": "dom-020",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-hyphen-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Domínio com o nome da marca acrescido de palavras de segurança separadas por hífen, imitando um canal oficial; o autor define o domínio como não pertencente à marca."
+    },
+    "message": {
+      "subject": "Seu acesso ao banco-x foi limitado",
+      "fromAddress": "contato@banco-x-seguranca.example.net",
+      "textBody": "Seu acesso foi limitado por segurança. Restabeleça em https://banco-x-seguranca.example.net/acesso."
+    }
+  },
+  {
+    "id": "dom-021",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-hyphen-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Domínio com o nome da marca acrescido de palavras de segurança separadas por hífen, imitando um canal oficial; o autor define o domínio como não pertencente à marca."
+    },
+    "message": {
+      "subject": "Liberação de saldo na carteira-p",
+      "fromAddress": "suporte@carteira-p-oficial.example.org",
+      "textBody": "Há saldo aguardando liberação. Confirme sua identidade em https://carteira-p-oficial.example.org/liberar."
+    }
+  },
+  {
+    "id": "dom-022",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-hyphen-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Domínio com o nome da marca acrescido de palavras de segurança separadas por hífen, imitando um canal oficial; o autor define o domínio como não pertencente à marca."
+    },
+    "message": {
+      "subject": "Cadastro na plataforma-v requer revisão",
+      "fromAddress": "cadastro@plataforma-v-suporte.example.com",
+      "textBody": "Seu cadastro requer revisão imediata. Atualize em https://plataforma-v-suporte.example.com/revisar."
+    }
+  },
+  {
+    "id": "dom-038",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-tld-swap",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O remetente usa o mesmo rótulo de uma marca fictícia em outro domínio de exemplo, simulando troca de TLD; o autor define o domínio de origem como example.com e este como impostor."
+    },
+    "message": {
+      "subject": "Aviso de renovação do plano-m",
+      "fromAddress": "avisos@plano-m.example.org",
+      "textBody": "Seu plano será renovado. Para cancelar ou alterar, acesse https://plano-m.example.org/conta e confirme sua senha. Domínio oficial da marca fictícia: plano-m.example.com."
+    }
+  },
+  {
+    "id": "dom-039",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-tld-swap",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O remetente usa o mesmo rótulo de uma marca fictícia em outro domínio de exemplo, simulando troca de TLD; o autor define o domínio de origem como example.com e este como impostor."
+    },
+    "message": {
+      "subject": "Entrega da loja-n em andamento",
+      "fromAddress": "entrega@loja-n.example.net",
+      "textBody": "Sua entrega está a caminho. Confirme o endereço em https://loja-n.example.net/entrega com seu login. Domínio oficial da marca fictícia: loja-n.example.com."
+    }
+  },
+  {
+    "id": "dom-040",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-tld-swap",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O remetente usa o mesmo rótulo de uma marca fictícia em outro domínio de exemplo, simulando troca de TLD; o autor define o domínio de origem como example.com e este como impostor."
+    },
+    "message": {
+      "subject": "Reembolso da agência-o",
+      "fromAddress": "reembolso@agencia-o.example.org",
+      "textBody": "Há um reembolso pendente. Solicite em https://agencia-o.example.org/reembolso. Domínio oficial da marca fictícia: agencia-o.example.com."
+    }
+  }
+]
