@@ -171,7 +171,7 @@ Active error rule (`ACTIVE_ERROR_WINDOW_MS` and `isActiveError` in `src/shared/l
 
 Otherwise it is historical. A resolution is a user action ("Marcar como resolvido" on an active error). It covers occurrences up to the time of the action, so an error that happens again afterwards is active again. Resolutions are stored under `debug_log_resolutions` (at most 200 marks) and are removed by "Limpar". No other setting is touched.
 
-Export ("Exportar" in the Logs tab, and "Exportar logs" in Settings): the whole buffer, not only the filtered rows, passes through `buildLogExport` (`src/shared/redaction.ts`) before the file is written. The file is `mailsift-logs-<timestamp>.txt`, one line per entry in the stored format above, newline-terminated. Redaction reduces every URL to scheme and host, replaces email addresses, replaces Bearer tokens and API key assignments. No email body, prompt, raw AI response, or full URL is written. The export does not contain a summary header; counts are only in the UI.
+Export ("Exportar" in the Logs tab, and "Exportar logs" in Settings): the whole buffer, not only the filtered rows, passes through `buildLogExport` (`src/shared/redaction.ts`) before the file is written. The file is `mailsift-logs-<timestamp>.txt`, one line per entry in the stored format above, newline-terminated. Redaction reduces every URL to scheme and host, replaces email addresses, replaces `Authorization: Bearer` headers (and bare Bearer tokens) with `[redacted-credential]`, so the word `Bearer` never appears in the file, and replaces API key assignments. No email body, prompt, raw AI response, or full URL is written. The export does not contain a summary header; counts are only in the UI.
 
 Rendering: log text is untrusted (it can echo a server body). Every value is written with `textContent` through `createElement` (`src/ui/popup/logs-render.ts`). Markup such as `<script>` or `<img onerror>` is shown as text. Do not add `innerHTML` with log data.
 
@@ -181,7 +181,7 @@ Limitations:
 - Only ERROR groups are merged. Repeated WARN or INFO lines are listed one by one.
 - Resolution is manual. Nothing resolves an error automatically, so an error that stops happening stays active for 15 minutes and then remains active until someone marks it resolved.
 - Component names come from the call sites, so they are only as complete as the `logger.scoped` calls.
-- The Bearer check in the export is about tokens: the word `Bearer` followed by the replacement marker remains in the file.
+- The export removes the word `Bearer` together with the token, so it does not appear in the file in any letter case.
 - A message is single-line in storage: control characters, newlines included, become spaces.
 - Time ranges and "active" use the popup clock and the stored ISO timestamps, so a machine with a wrong clock sees different results.
 
