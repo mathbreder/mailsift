@@ -396,6 +396,8 @@ class FakeElement {
     return child;
   }
 
+  setAttribute(): void {}
+
   walk(): FakeElement[] {
     return [this, ...this.children.flatMap((child) => child.walk())];
   }
@@ -427,15 +429,15 @@ describe('propagação do aviso até a apresentação', () => {
     expect(items).toContain(INJECTION_WARNING_NOTE);
   });
 
-  it('a linha resumida da tabela mostra só o primeiro motivo; o aviso fica nos detalhes', async () => {
+  it('a linha resumida da tabela mostra o aviso mesmo quando ele é o último motivo', async () => {
     const { history } = await runCase(LOW_CASES[0]);
 
     const group: HistoryTableGroup = { key: `m:${MESSAGE_ID}`, orgEntries: [], securityEntries: history };
     const row = toHistoryTableRow(group);
 
     expect(history[0].reasons?.[history[0].reasons.length - 1]).toBe(INJECTION_WARNING_NOTE);
-    expect(row.reason).toBe(AI_REASON);
-    expect(row.reason).not.toContain(INJECTION_WARNING_NOTE);
+    expect(history[0].reasons?.[0]).toBe(AI_REASON);
+    expect(row.reason).toBe(INJECTION_WARNING_NOTE);
   });
 
   it('sem injeção, nem a notificação nem os detalhes trazem o aviso', async () => {
