@@ -5,9 +5,25 @@
  *
  * Storage key: `auto_analysis_state` -> Record<headerMessageId, EmailAnalysisRecord>
  *
+ * Two stages are tracked independently so that the security analysis never
+ * waits for, or depends on, the organizational classification (and so it
+ * keeps running when the local runtime is down):
+ *
+ * - organizational: the top-level `state`, `attempts` and `updatedAt`
+ *   (unchanged from earlier versions, so old records stay readable);
+ * - security: the optional `security` sub-record.
+ *
+ * Migration: a record without `security` is derived on read by
+ * `securityStageOf` (analyzed and ignored carry over, anything else is
+ * pending), and the derived value is written out on the next write so it
+ * cannot drift. Reads never mutate storage.
+ *
  * Messages never seen by discovery have no entry here — that absence
  * itself means "not analyzed yet, zero attempts", so the map is never
  * pre-populated with the whole mailbox backlog.
+ *
+ * Only identifiers, states, counters and timestamps are stored. Never
+ * email content, prompts or AI responses.
  */
 
 import { logger } from '../../shared/logger.js';
@@ -21,31 +37,202 @@ export type AnalysisState =
   | 'failed'
   | 'ignored';
 
+export type AnalysisStage = 'organizational' | 'security';
+
+/** State of one independent stage. */
+export interface StageRecord {
+  state: AnalysisState;
+  /** Attempts made so far (content errors only — see the retry policy in the scheduler). */
+  attempts: number;
+  /** ISO timestamp of the last state change of this stage. */
+  updatedAt: string;
+}
+
 export interface EmailAnalysisRecord {
+  /** Organizational stage state. */
   state: AnalysisState;
   accountId: string;
   folderPath: string;
-  /** Analysis attempts made so far (content errors only — see retry policy in the scheduler). */
+  /** Organizational stage attempts. */
   attempts: number;
-  /** ISO timestamp of the last state change. */
+  /** ISO timestamp of the last organizational state change. */
   updatedAt: string;
+  /** Security stage. Absent on records written before stages were tracked. */
+  security?: StageRecord;
 }
 
 /** States after which discovery and the queue never touch the email again. */
 export const TERMINAL_ANALYSIS_STATES: readonly AnalysisState[] = ['analyzed', 'failed', 'ignored'];
 
+const ANALYSIS_STATES: readonly AnalysisState[] = [
+  'not_analyzed',
+  'in_progress',
+  'analyzed',
+  'failed',
+  'ignored',
+];
+
 const STORAGE_KEY = 'auto_analysis_state';
+
+function isAnalysisState(value: unknown): value is AnalysisState {
+  return typeof value === 'string' && (ANALYSIS_STATES as readonly string[]).includes(value);
+}
+
+function isTerminalState(state: AnalysisState): boolean {
+  return TERMINAL_ANALYSIS_STATES.includes(state);
+}
+
+function asObject(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function safeAttempts(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function safeTimestamp(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function normalizeStage(value: unknown): StageRecord | undefined {
+  const raw = asObject(value);
+  if (!raw) return undefined;
+  return {
+    state: isAnalysisState(raw.state) ? raw.state : 'not_analyzed',
+    attempts: safeAttempts(raw.attempts),
+    updatedAt: safeTimestamp(raw.updatedAt),
+  };
+}
+
+function normalizeRecord(value: unknown): EmailAnalysisRecord | undefined {
+  const raw = asObject(value);
+  if (!raw) return undefined;
+  const record: EmailAnalysisRecord = {
+    state: isAnalysisState(raw.state) ? raw.state : 'not_analyzed',
+    accountId: typeof raw.accountId === 'string' ? raw.accountId : '',
+    folderPath: typeof raw.folderPath === 'string' ? raw.folderPath : '',
+    attempts: safeAttempts(raw.attempts),
+    updatedAt: safeTimestamp(raw.updatedAt),
+  };
+  const security = normalizeStage(raw.security);
+  if (security) record.security = security;
+  return record;
+}
+
+/**
+ * Security stage of a record, with the migration applied. A record that
+ * already carries `security` wins. For a legacy record, `analyzed` and
+ * `ignored` carry over (the backlog is never reprocessed); `failed`,
+ * `in_progress` and `not_analyzed` mean the security stage never completed,
+ * so it is pending with no attempts spent.
+ */
+export function securityStageOf(record: EmailAnalysisRecord): StageRecord {
+  if (record.security) return record.security;
+  const carried = record.state === 'analyzed' || record.state === 'ignored';
+  return {
+    state: carried ? record.state : 'not_analyzed',
+    attempts: 0,
+    updatedAt: record.updatedAt,
+  };
+}
+
+function organizationalStageOf(record: EmailAnalysisRecord): StageRecord {
+  return { state: record.state, attempts: record.attempts, updatedAt: record.updatedAt };
+}
+
+function stageOf(record: EmailAnalysisRecord, stage: AnalysisStage): StageRecord {
+  return stage === 'security' ? securityStageOf(record) : organizationalStageOf(record);
+}
+
+/**
+ * State shown for a record that still has work to do: `in_progress` when
+ * any stage is running, otherwise the state of the pending stage. When both
+ * stages are terminal it is the organizational state.
+ */
+export function openStateOf(record: EmailAnalysisRecord): AnalysisState {
+  const security = securityStageOf(record);
+  if (record.state === 'in_progress' || security.state === 'in_progress') return 'in_progress';
+  if (!isTerminalState(record.state)) return record.state;
+  if (!isTerminalState(security.state)) return security.state;
+  return record.state;
+}
 
 async function readAll(): Promise<Record<string, EmailAnalysisRecord>> {
   const result = await browser.storage.local.get(STORAGE_KEY);
-  const data = result[STORAGE_KEY];
-  return data && typeof data === 'object'
-    ? (data as Record<string, EmailAnalysisRecord>)
-    : {};
+  const data = asObject(result[STORAGE_KEY]);
+  if (!data) return {};
+  const records: Record<string, EmailAnalysisRecord> = {};
+  for (const [id, value] of Object.entries(data)) {
+    const record = normalizeRecord(value);
+    if (record) records[id] = record;
+  }
+  return records;
 }
 
 async function writeAll(records: Record<string, EmailAnalysisRecord>): Promise<void> {
   await browser.storage.local.set({ [STORAGE_KEY]: records });
+}
+
+let writeTail: Promise<unknown> = Promise.resolve();
+
+/**
+ * Serializes read-modify-write cycles so that concurrent manual and
+ * automatic writers never overwrite each other's update of the shared map.
+ */
+function mutate<T>(work: () => Promise<T>): Promise<T> {
+  const next = writeTail.then(work, work);
+  writeTail = next.catch(() => undefined);
+  return next;
+}
+
+interface StageUpdate {
+  state: AnalysisState;
+  attempts: number;
+}
+
+async function updateStage(
+  headerMessageId: string,
+  stage: AnalysisStage,
+  accountId: string,
+  folderPath: string,
+  compute: (current: StageRecord) => StageUpdate
+): Promise<StageUpdate> {
+  const all = await readAll();
+  const existing = all[headerMessageId];
+  const current = existing
+    ? stageOf(existing, stage)
+    : { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: '' };
+  const update = compute(current);
+  const now = new Date().toISOString();
+  const security: StageRecord =
+    stage === 'security'
+      ? { ...update, updatedAt: now }
+      : existing
+        ? securityStageOf(existing)
+        : { state: 'not_analyzed', attempts: 0, updatedAt: now };
+
+  all[headerMessageId] =
+    stage === 'security'
+      ? {
+          state: existing?.state ?? 'not_analyzed',
+          accountId,
+          folderPath,
+          attempts: existing?.attempts ?? 0,
+          updatedAt: existing?.updatedAt ?? now,
+          security,
+        }
+      : {
+          state: update.state,
+          accountId,
+          folderPath,
+          attempts: update.attempts,
+          updatedAt: now,
+          security,
+        };
+  await writeAll(all);
+  return update;
 }
 
 export const autoAnalysisStateRepo = {
@@ -69,70 +256,86 @@ export const autoAnalysisStateRepo = {
     }
   },
 
-  /** True when the message has a terminal state — discovery must skip it. */
+  /** Returns one stage of a message (migration applied), or undefined if never seen. */
+  async getStage(headerMessageId: string, stage: AnalysisStage): Promise<StageRecord | undefined> {
+    const record = await this.get(headerMessageId);
+    return record ? stageOf(record, stage) : undefined;
+  },
+
+  /** True when the given stage has a terminal state. */
+  async isStageTerminal(headerMessageId: string, stage: AnalysisStage): Promise<boolean> {
+    const current = await this.getStage(headerMessageId, stage);
+    return current !== undefined && isTerminalState(current.state);
+  },
+
+  /** True when every stage is terminal — discovery must skip the message. */
   async isTerminal(headerMessageId: string): Promise<boolean> {
     const record = await this.get(headerMessageId);
+    if (!record) return false;
     return (
-      record?.state === 'analyzed' ||
-      record?.state === 'failed' ||
-      record?.state === 'ignored'
+      isTerminalState(organizationalStageOf(record).state) &&
+      isTerminalState(securityStageOf(record).state)
     );
   },
 
-  /** Sets the record's state, preserving the existing attempt count. */
+  /** Sets one stage's state, preserving that stage's attempt count. */
+  async setStageState(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    fields: { state: AnalysisState; accountId: string; folderPath: string }
+  ): Promise<void> {
+    try {
+      await mutate(() =>
+        updateStage(headerMessageId, stage, fields.accountId, fields.folderPath, (current) => ({
+          state: fields.state,
+          attempts: current.attempts,
+        }))
+      );
+    } catch (error) {
+      log.error(`Failed to set ${stage} state for ${headerMessageId}:`, error);
+    }
+  },
+
+  /** Sets the organizational state, preserving the existing attempt count. */
   async setState(
     headerMessageId: string,
     fields: { state: AnalysisState; accountId: string; folderPath: string }
   ): Promise<void> {
-    try {
-      const all = await readAll();
-      const existing = all[headerMessageId];
-      all[headerMessageId] = {
-        state: fields.state,
-        accountId: fields.accountId,
-        folderPath: fields.folderPath,
-        attempts: existing?.attempts ?? 0,
-        updatedAt: new Date().toISOString(),
-      };
-      await writeAll(all);
-    } catch (error) {
-      log.error(`Failed to set analysis state for ${headerMessageId}:`, error);
-    }
+    await this.setStageState(headerMessageId, 'organizational', fields);
   },
 
   /**
-   * Increments the attempts counter after a content-error retry, setting
-   * the state back to `not_analyzed` (still eligible for a future retry).
-   * Returns the new attempt count so the caller can decide whether to
-   * mark it `failed` instead.
+   * Increments one stage's attempts counter after a content-error retry,
+   * setting that stage back to `not_analyzed` (still eligible for a future
+   * retry). Returns the new attempt count so the caller can decide whether
+   * to mark it `failed` instead.
    */
+  async incrementStageAttempts(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    accountId: string,
+    folderPath: string
+  ): Promise<number> {
+    try {
+      const update = await mutate(() =>
+        updateStage(headerMessageId, stage, accountId, folderPath, (current) => ({
+          state: 'not_analyzed',
+          attempts: current.attempts + 1,
+        }))
+      );
+      return update.attempts;
+    } catch (error) {
+      log.error(`Failed to increment ${stage} attempts for ${headerMessageId}:`, error);
+      return (await this.getStage(headerMessageId, stage))?.attempts ?? 0;
+    }
+  },
+
+  /** Organizational variant of `incrementStageAttempts`. */
   async incrementAttempts(
     headerMessageId: string,
     accountId: string,
     folderPath: string
   ): Promise<number> {
-    try {
-      const all = await readAll();
-      const existing = all[headerMessageId];
-      const attempts = (existing?.attempts ?? 0) + 1;
-      all[headerMessageId] = {
-        state: 'not_analyzed',
-        accountId,
-        folderPath,
-        attempts,
-        updatedAt: new Date().toISOString(),
-      };
-      await writeAll(all);
-      return attempts;
-    } catch (error) {
-      log.error(`Failed to increment analysis attempts for ${headerMessageId}:`, error);
-      // Try to safely read the current attempt count without persisting changes
-      try {
-        const all = await readAll();
-        return all[headerMessageId]?.attempts ?? 0;
-      } catch {
-        return 0;
-      }
-    }
+    return this.incrementStageAttempts(headerMessageId, 'organizational', accountId, folderPath);
   },
 };

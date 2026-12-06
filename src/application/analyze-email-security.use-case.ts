@@ -46,6 +46,8 @@ import { reconcileSuggestedAction } from '../domain/suggested-action.js';
 import { analysisConfidenceOf } from '../domain/analysis-coverage.js';
 import { authenticationFailureOf, toHistorySignals } from '../domain/security-history-evidence.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
+import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { runExclusive } from '../infrastructure/scheduling/analysis-stage-lock.js';
 
 const log = logger.scoped('security');
 
@@ -57,6 +59,31 @@ export interface AnalyzeEmailSecurityDeps {
   detectInjection?: InjectionDetector;
   createAiClient?: (settings: AiSettings) => OllamaClient;
   tagService?: Pick<ThunderbirdTagService, 'applySecurityVerdictTags'>;
+}
+
+/**
+ * Result of one security analysis run, used by the automatic scheduler to
+ * decide the security stage's retry behavior. The AI complement never makes
+ * a run fail: an unavailable runtime still yields `success` with the
+ * deterministic verdict.
+ *
+ * - `success`: verdict applied.
+ * - `skipped`: `shouldRun` declined (e.g. the stage was completed meanwhile).
+ * - `error` / `content`: read, tag or unexpected failure; worth a retry.
+ * - `error` / `blocked`: prompt-injection gate; deterministic, never retried.
+ */
+export type SecurityOutcome =
+  | { outcome: 'success'; messageId: number }
+  | { outcome: 'skipped' }
+  | { outcome: 'error'; errorKind: 'content' | 'blocked'; error: Error };
+
+/** Optional controls for one run. */
+export interface SecurityExecuteOptions {
+  /**
+   * Evaluated after any in-flight run on the same message finished and
+   * before anything is read. Returning false skips the run.
+   */
+  shouldRun?: () => Promise<boolean>;
 }
 
 /** Input the AI complement needs. Email text is passed only to the prompt builder. */
@@ -150,10 +177,11 @@ export function buildSenderObservation(
  * 8. Save to the security verdict history
  *
  * Never throws — every failure path logs and shows a friendly error
- * (silenced for `trigger: 'auto'`), matching
- * `ClassifySelectedEmailUseCase`'s conventions. It runs only as a
- * best-effort step after a successful organizational classification, never
- * retried on its own.
+ * (silenced for `trigger: 'auto'`) and returns a `SecurityOutcome`. It is an
+ * independent stage (MS-18): the scheduler runs it whether or not the
+ * organizational classification succeeded, tracks its own state and
+ * retries, and it succeeds with the deterministic verdict when the local
+ * runtime is down. Runs on the same message never overlap.
  */
 export class AnalyzeEmailSecurityUseCase {
   private readonly emailReader: ThunderbirdEmailReader;
@@ -179,11 +207,29 @@ export class AnalyzeEmailSecurityUseCase {
    * back to whatever is currently selected in the active mail tab.
    * @param trigger - `'manual'` (always notifies) or `'auto'` (notifies
    * only when `riskScore >= 61`; errors are logged but never popped up).
+   * @param options - see `SecurityExecuteOptions`.
    */
   async execute(
     messageId?: number,
-    trigger: 'manual' | 'auto' = 'manual'
-  ): Promise<void> {
+    trigger: 'manual' | 'auto' = 'manual',
+    options: SecurityExecuteOptions = {}
+  ): Promise<SecurityOutcome> {
+    const guarded = async (): Promise<SecurityOutcome> => {
+      if (options.shouldRun && !(await options.shouldRun())) {
+        return { outcome: 'skipped' };
+      }
+      return this.run(messageId, trigger);
+    };
+    if (messageId === undefined) {
+      return guarded();
+    }
+    return runExclusive(`security:${messageId}`, guarded);
+  }
+
+  private async run(
+    messageId: number | undefined,
+    trigger: 'manual' | 'auto'
+  ): Promise<SecurityOutcome> {
     const silentErrors = trigger === 'auto';
 
     try {
@@ -196,7 +242,7 @@ export class AnalyzeEmailSecurityUseCase {
       const emailResult = await this.emailReader.getSelectedEmail(messageId);
       if (!emailResult.success) {
         await this.notificationService.showError(emailResult.error, { silent: silentErrors });
-        return;
+        return { outcome: 'error', errorKind: 'content', error: emailResult.error };
       }
 
       const email = emailResult.value;
@@ -248,7 +294,7 @@ export class AnalyzeEmailSecurityUseCase {
           error: injectionError.message,
         });
         await this.notificationService.showError(injectionError, { silent: silentErrors });
-        return;
+        return { outcome: 'error', errorKind: 'blocked', error: injectionError };
       }
 
       const { signals, riskScore, coverage, injectionWarning } = passive;
@@ -292,7 +338,7 @@ export class AnalyzeEmailSecurityUseCase {
           reasons: verdict.reasons,
         });
         await this.notificationService.showError(tagResult.error, { silent: silentErrors });
-        return;
+        return { outcome: 'error', errorKind: 'content', error: tagResult.error };
       }
 
       await senderProfileRepo.upsert(
@@ -329,6 +375,12 @@ export class AnalyzeEmailSecurityUseCase {
         reasons: verdict.reasons,
       });
 
+      await autoAnalysisStateRepo.setStageState(email.headerMessageId, 'security', {
+        state: 'analyzed',
+        accountId: email.accountId,
+        folderPath: email.folderPath,
+      });
+
       await this.reconcileOrganizationalSuggestion(email.id, verdict.classification);
 
       const automaticActionsDecision = decideAutomaticActions(verdict.classification, automaticActionsSettings, verdict.riskScore);
@@ -344,6 +396,7 @@ export class AnalyzeEmailSecurityUseCase {
       await this.notificationService.showSecurityVerdict(verdict, { silent: silentSuccess });
 
       log.info('Security analysis completed successfully.');
+      return { outcome: 'success', messageId: email.id };
     } catch (error) {
       const err =
         error instanceof Error
@@ -351,6 +404,7 @@ export class AnalyzeEmailSecurityUseCase {
           : new Error('Unexpected error while analyzing email security.');
       log.error('Unexpected error in security use case:', error);
       await this.notificationService.showError(err, { silent: silentErrors });
+      return { outcome: 'error', errorKind: 'content', error: err };
     }
   }
 

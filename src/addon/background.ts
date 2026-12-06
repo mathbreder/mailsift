@@ -34,7 +34,7 @@ import { settingsRepo } from '../infrastructure/settings/settings.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
-import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES, openStateOf } from '../infrastructure/scheduling/auto-analysis-state.js';
 import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
 import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
@@ -228,12 +228,12 @@ function openRecords(
   stateRecords: Record<string, EmailAnalysisRecord>
 ): QueueStatusRecord[] {
   return Object.entries(stateRecords)
-    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(record.state))
+    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(openStateOf(record)))
     .map(([headerMessageId, record]) => ({
       headerMessageId,
       accountId: record.accountId,
       folderPath: record.folderPath,
-      state: record.state,
+      state: openStateOf(record),
       attempts: record.attempts,
       updatedAt: record.updatedAt,
     }));

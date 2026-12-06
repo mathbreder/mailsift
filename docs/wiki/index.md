@@ -46,6 +46,7 @@
 - [ThunderbirdEmailReader](infrastructure/email-reader.md) — email reading
 - [ThunderbirdTagService](infrastructure/tag-service.md) — tag management
 - [ThunderbirdNotificationService](infrastructure/notification-service.md) — notifications
+- [Automatic analysis stages](infrastructure/auto-analysis-stages.md) - independent security and organizational stages
 
 ### User Interface
 

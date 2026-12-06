@@ -1,0 +1,357 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../../support/browser-stub';
+import type {
+  ClassifySelectedEmailUseCase,
+  ExecuteOutcome,
+} from '../../../src/application/classify-selected-email.use-case';
+import type {
+  AnalyzeEmailSecurityUseCase,
+  SecurityOutcome,
+} from '../../../src/application/analyze-email-security.use-case';
+import { OllamaConnectionError } from '../../../src/shared/errors';
+
+const resolveMessageId = vi.fn<(id: string) => Promise<number | undefined>>();
+
+vi.mock('../../../src/infrastructure/scheduling/email-identity-resolver', () => ({
+  resolveMessageId: (id: string) => resolveMessageId(id),
+}));
+
+const { processQueuedEmail } = await import('../../../src/infrastructure/scheduling/auto-analysis-scheduler');
+const { autoAnalysisStateRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-state');
+const { autoAnalysisQueueRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-queue');
+const { autoAnalysisSessionRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-session');
+
+const ID = '<synthetic-sched-0001@example.com>';
+const WHERE = { accountId: 'account-synthetic', folderPath: '/Inbox' };
+const ITEM = { headerMessageId: ID, ...WHERE };
+const STATE_KEY = 'auto_analysis_state';
+
+let stub: BrowserStub;
+let calls: string[];
+let orgOutcome: ExecuteOutcome;
+let securityOutcome: SecurityOutcome | (() => never);
+let org: { execute: ReturnType<typeof vi.fn> };
+let security: { execute: ReturnType<typeof vi.fn> };
+let keepalive: { begin: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> };
+
+const ORG_OK: ExecuteOutcome = { outcome: 'success', messageId: 11 };
+const SEC_OK: SecurityOutcome = { outcome: 'success', messageId: 11 };
+const ORG_CONNECTION: ExecuteOutcome = { outcome: 'error', errorKind: 'connection', error: new OllamaConnectionError() };
+const ORG_CONTENT: ExecuteOutcome = { outcome: 'error', errorKind: 'content', error: new Error('bad content') };
+const SEC_CONTENT: SecurityOutcome = { outcome: 'error', errorKind: 'content', error: new Error('bad content') };
+const SEC_BLOCKED: SecurityOutcome = { outcome: 'error', errorKind: 'blocked', error: new Error('blocked') };
+
+async function setSettings(settings: Record<string, unknown>): Promise<void> {
+  await stub.storage.local.set({
+    ai_settings: { provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'm', timeout: 30, myEmails: [], ...settings },
+  });
+}
+
+async function run(item = ITEM): Promise<void> {
+  await processQueuedEmail(
+    org as unknown as ClassifySelectedEmailUseCase,
+    security as unknown as AnalyzeEmailSecurityUseCase,
+    item,
+    keepalive
+  );
+}
+
+async function stage(name: 'organizational' | 'security', id = ID) {
+  return autoAnalysisStateRepo.getStage(id, name);
+}
+
+beforeEach(async () => {
+  stub = installBrowserStub();
+  for (const level of ['info', 'warn', 'error'] as const) {
+    vi.spyOn(console, level).mockImplementation(() => undefined);
+  }
+  calls = [];
+  orgOutcome = ORG_OK;
+  securityOutcome = SEC_OK;
+  resolveMessageId.mockReset();
+  resolveMessageId.mockResolvedValue(11);
+  org = { execute: vi.fn(async () => { calls.push('org'); return orgOutcome; }) };
+  security = {
+    execute: vi.fn(async () => {
+      calls.push('security');
+      if (typeof securityOutcome === 'function') return securityOutcome();
+      return securityOutcome;
+    }),
+  };
+  keepalive = { begin: vi.fn(async () => undefined), end: vi.fn(async () => undefined) };
+  await setSettings({ privacyMode: 'local' });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  removeBrowserStub();
+});
+
+describe('independent stages: both succeed', () => {
+  it('runs organizational then security and marks both analyzed', async () => {
+    await run();
+
+    expect(calls).toEqual(['org', 'security']);
+    expect((await stage('organizational'))?.state).toBe('analyzed');
+    expect((await stage('security'))?.state).toBe('analyzed');
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
+    expect((await autoAnalysisSessionRepo.getCurrent()).processedCount).toBe(1);
+  });
+
+  it('brackets both stages in one keepalive when AI is allowed', async () => {
+    await run();
+    expect(keepalive.begin).toHaveBeenCalledTimes(1);
+    expect(keepalive.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the automatic trigger and a shouldRun guard to the security use case', async () => {
+    await run();
+    expect(security.execute).toHaveBeenCalledWith(11, 'auto', expect.objectContaining({ shouldRun: expect.any(Function) }));
+    expect(org.execute).toHaveBeenCalledWith(11, 'auto');
+  });
+});
+
+describe('offline mode', () => {
+  beforeEach(async () => {
+    await setSettings({ privacyMode: 'offline' });
+  });
+
+  it('runs only the security stage and never calls the organizational use case', async () => {
+    await run();
+
+    expect(calls).toEqual(['security']);
+    expect((await stage('security'))?.state).toBe('analyzed');
+    expect((await stage('organizational'))?.state).toBe('ignored');
+    expect(keepalive.begin).not.toHaveBeenCalled();
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+
+  it('a security failure in offline mode is retried instead of silently marked analyzed', async () => {
+    securityOutcome = SEC_CONTENT;
+    await run();
+
+    expect((await stage('security'))?.state).toBe('not_analyzed');
+    expect((await stage('security'))?.attempts).toBe(1);
+    expect(await autoAnalysisQueueRepo.getAll()).toEqual([ITEM]);
+  });
+});
+
+describe('security continues when the local runtime is unavailable', () => {
+  it.each(['ollama', 'llamacpp'])('%s: organizational connection error does not stop security', async (runtime) => {
+    await setSettings({ privacyMode: 'local', runtime });
+    orgOutcome = ORG_CONNECTION;
+
+    await run();
+
+    expect(calls).toEqual(['org', 'security']);
+    expect((await stage('security'))?.state).toBe('analyzed');
+    expect((await stage('organizational'))?.state).not.toBe('analyzed');
+    expect((await stage('organizational'))?.attempts ?? 0).toBe(0);
+    expect(await autoAnalysisQueueRepo.getAll()).toEqual([ITEM]);
+  });
+
+  it.each(['ollama', 'llamacpp'])('%s: the retry runs only the organizational stage', async (runtime) => {
+    await setSettings({ privacyMode: 'local', runtime });
+    orgOutcome = ORG_CONNECTION;
+    await run();
+    calls.length = 0;
+    orgOutcome = ORG_OK;
+
+    const requeued = await autoAnalysisQueueRepo.dequeue();
+    await run(requeued);
+
+    expect(calls).toEqual(['org']);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+
+  it('requeues the connection-failed item at the front of the queue', async () => {
+    await autoAnalysisQueueRepo.enqueue({ ...ITEM, headerMessageId: '<synthetic-other@example.com>' });
+    orgOutcome = ORG_CONNECTION;
+    await run();
+    expect((await autoAnalysisQueueRepo.getAll())[0]).toEqual(ITEM);
+  });
+});
+
+describe('retries per stage', () => {
+  it('organizational content error does not stop security and is requeued at the back', async () => {
+    await autoAnalysisQueueRepo.enqueue({ ...ITEM, headerMessageId: '<synthetic-other@example.com>' });
+    orgOutcome = ORG_CONTENT;
+
+    await run();
+
+    expect(calls).toEqual(['org', 'security']);
+    expect((await stage('security'))?.state).toBe('analyzed');
+    expect((await stage('organizational'))?.attempts).toBe(1);
+    const queue = await autoAnalysisQueueRepo.getAll();
+    expect(queue[queue.length - 1]).toEqual(ITEM);
+  });
+
+  it('security content errors burn only the security attempt budget and fail after three', async () => {
+    securityOutcome = SEC_CONTENT;
+
+    await run();
+    await run();
+    expect((await stage('security'))?.state).toBe('not_analyzed');
+    expect((await stage('security'))?.attempts).toBe(2);
+
+    await run();
+    expect((await stage('security'))?.state).toBe('failed');
+    expect((await stage('security'))?.attempts).toBe(3);
+    expect((await stage('organizational'))?.state).toBe('analyzed');
+    expect((await stage('organizational'))?.attempts ?? 0).toBe(0);
+  });
+
+  it('does not requeue once the security stage failed for good', async () => {
+    securityOutcome = SEC_CONTENT;
+    await run();
+    await run();
+    await autoAnalysisQueueRepo.dequeue();
+    await autoAnalysisQueueRepo.dequeue();
+    await run();
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
+  });
+
+  it('a blocked security outcome is terminal immediately and not retried', async () => {
+    securityOutcome = SEC_BLOCKED;
+    await run();
+
+    expect((await stage('security'))?.state).toBe('failed');
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
+  });
+
+  it('a throwing security use case counts as a content error', async () => {
+    securityOutcome = () => { throw new Error('unexpected'); };
+    await run();
+
+    expect((await stage('security'))?.attempts).toBe(1);
+    expect((await stage('security'))?.state).toBe('not_analyzed');
+    expect(keepalive.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('a retry after a security failure does not re-run an organizational stage that already succeeded', async () => {
+    securityOutcome = SEC_CONTENT;
+    await run();
+    calls.length = 0;
+    securityOutcome = SEC_OK;
+
+    await run(await autoAnalysisQueueRepo.dequeue());
+
+    expect(calls).toEqual(['security']);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+
+  it('a skipped security outcome (completed elsewhere) is not an error', async () => {
+    securityOutcome = { outcome: 'skipped' };
+    await run();
+    expect((await stage('security'))?.attempts ?? 0).toBe(0);
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
+  });
+});
+
+describe('idempotency, restart and migration', () => {
+  it('skips a message whose stages were both finished manually', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+
+    await run();
+
+    expect(calls).toEqual([]);
+    expect(resolveMessageId).not.toHaveBeenCalled();
+  });
+
+  it('runs only the security stage when the user already classified the message manually', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await run();
+    expect(calls).toEqual(['security']);
+  });
+
+  it('runs only the organizational stage when the user already ran the security analysis manually', async () => {
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+    await run();
+    expect(calls).toEqual(['org']);
+  });
+
+  it('resumes a stage left in_progress by a restart', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'in_progress', ...WHERE });
+
+    await run();
+
+    expect(calls).toEqual(['security']);
+    expect((await stage('security'))?.state).toBe('analyzed');
+  });
+
+  it('keeps attempts already spent before a restart', async () => {
+    await autoAnalysisStateRepo.incrementStageAttempts(ID, 'security', WHERE.accountId, WHERE.folderPath);
+    await autoAnalysisStateRepo.incrementStageAttempts(ID, 'security', WHERE.accountId, WHERE.folderPath);
+    securityOutcome = SEC_CONTENT;
+
+    await run();
+
+    expect((await stage('security'))?.state).toBe('failed');
+  });
+
+  it('a legacy analyzed record is not reprocessed', async () => {
+    await stub.storage.local.set({
+      [STATE_KEY]: { [ID]: { state: 'analyzed', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
+    });
+    await run();
+    expect(calls).toEqual([]);
+  });
+
+  it('a legacy failed record gets only the security stage', async () => {
+    await stub.storage.local.set({
+      [STATE_KEY]: { [ID]: { state: 'failed', ...WHERE, attempts: 3, updatedAt: '2026-01-01T00:00:00.000Z' } },
+    });
+    await run();
+    expect(calls).toEqual(['security']);
+    expect((await stage('organizational'))?.state).toBe('failed');
+  });
+});
+
+describe('message identity', () => {
+  it('drops an unresolvable message without writing state or running any stage', async () => {
+    resolveMessageId.mockResolvedValue(undefined);
+    await run();
+
+    expect(calls).toEqual([]);
+    expect(await autoAnalysisStateRepo.getAll()).toEqual({});
+  });
+
+  it('tracks stages by headerMessageId even when the numeric id changes between runs', async () => {
+    securityOutcome = SEC_CONTENT;
+    resolveMessageId.mockResolvedValue(11);
+    await run();
+    calls.length = 0;
+    securityOutcome = SEC_OK;
+    resolveMessageId.mockResolvedValue(9999);
+
+    await run(await autoAnalysisQueueRepo.dequeue());
+
+    expect(security.execute).toHaveBeenLastCalledWith(9999, 'auto', expect.anything());
+    expect((await stage('security'))?.attempts).toBe(1);
+    expect((await stage('security'))?.state).toBe('analyzed');
+  });
+
+  it('never lets one message state leak into another', async () => {
+    const other = { ...ITEM, headerMessageId: '<synthetic-sched-0002@example.com>' };
+    securityOutcome = SEC_BLOCKED;
+    await run(other);
+    securityOutcome = SEC_OK;
+
+    await run();
+
+    expect((await stage('security', other.headerMessageId))?.state).toBe('failed');
+    expect((await stage('security'))?.state).toBe('analyzed');
+  });
+});
+
+describe('privacy of the persisted stage state', () => {
+  it('stores only identifiers, states, counters and timestamps', async () => {
+    securityOutcome = SEC_CONTENT;
+    await run();
+    const stored = (await stub.storage.local.get(STATE_KEY))[STATE_KEY] as Record<string, Record<string, unknown>>;
+    expect(Object.keys(stored[ID]).sort()).toEqual(['accountId', 'attempts', 'folderPath', 'security', 'state', 'updatedAt']);
+    expect(Object.keys(stored[ID].security as object).sort()).toEqual(['attempts', 'state', 'updatedAt']);
+  });
+});

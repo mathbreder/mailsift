@@ -1,0 +1,206 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../../support/browser-stub';
+import {
+  autoAnalysisStateRepo,
+  openStateOf,
+  securityStageOf,
+  type EmailAnalysisRecord,
+} from '../../../src/infrastructure/scheduling/auto-analysis-state';
+
+const KEY = 'auto_analysis_state';
+const ID = '<synthetic-state-0001@example.com>';
+const OTHER_ID = '<synthetic-state-0002@example.com>';
+const WHERE = { accountId: 'account-synthetic', folderPath: '/Inbox' };
+
+let stub: BrowserStub;
+
+beforeEach(() => {
+  stub = installBrowserStub();
+});
+
+afterEach(() => {
+  removeBrowserStub();
+});
+
+async function seed(records: Record<string, unknown>): Promise<void> {
+  await stub.storage.local.set({ [KEY]: records });
+}
+
+function legacy(state: string, attempts = 0): Record<string, unknown> {
+  return { state, ...WHERE, attempts, updatedAt: '2026-01-01T00:00:00.000Z' };
+}
+
+describe('stage independence', () => {
+  it('a message never seen has no stage and is not terminal', async () => {
+    expect(await autoAnalysisStateRepo.getStage(ID, 'security')).toBeUndefined();
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+  });
+
+  it('writing the security stage leaves the organizational stage untouched', async () => {
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.state).toBe('analyzed');
+    expect((await autoAnalysisStateRepo.get(ID))?.state).toBe('not_analyzed');
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+  });
+
+  it('writing the organizational stage leaves the security stage untouched', async () => {
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+    await autoAnalysisStateRepo.setState(ID, { state: 'failed', ...WHERE });
+
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.state).toBe('analyzed');
+    expect((await autoAnalysisStateRepo.get(ID))?.state).toBe('failed');
+  });
+
+  it('the message is terminal only when both stages are terminal', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'failed', ...WHERE });
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+
+  it('in_progress is not terminal for either stage', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'in_progress', ...WHERE });
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+  });
+
+  it('keeps attempts per stage', async () => {
+    expect(await autoAnalysisStateRepo.incrementStageAttempts(ID, 'security', WHERE.accountId, WHERE.folderPath)).toBe(1);
+    expect(await autoAnalysisStateRepo.incrementStageAttempts(ID, 'security', WHERE.accountId, WHERE.folderPath)).toBe(2);
+    expect(await autoAnalysisStateRepo.incrementAttempts(ID, WHERE.accountId, WHERE.folderPath)).toBe(1);
+
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.attempts).toBe(2);
+    expect((await autoAnalysisStateRepo.get(ID))?.attempts).toBe(1);
+  });
+
+  it('setting a stage state preserves that stage attempt count', async () => {
+    await autoAnalysisStateRepo.incrementStageAttempts(ID, 'security', WHERE.accountId, WHERE.folderPath);
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'in_progress', ...WHERE });
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.attempts).toBe(1);
+  });
+
+  it('keys records by headerMessageId so different messages never share stages', async () => {
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+    expect(await autoAnalysisStateRepo.getStage(OTHER_ID, 'security')).toBeUndefined();
+  });
+});
+
+describe('migration of records written before stage tracking', () => {
+  it.each([
+    ['analyzed', 'analyzed'],
+    ['ignored', 'ignored'],
+    ['failed', 'not_analyzed'],
+    ['in_progress', 'not_analyzed'],
+    ['not_analyzed', 'not_analyzed'],
+  ])('legacy %s yields security %s', async (legacyState, expected) => {
+    await seed({ [ID]: legacy(legacyState, 2) });
+    const stage = await autoAnalysisStateRepo.getStage(ID, 'security');
+    expect(stage?.state).toBe(expected);
+  });
+
+  it('migrates without mutating storage on read', async () => {
+    await seed({ [ID]: legacy('analyzed') });
+    await autoAnalysisStateRepo.getStage(ID, 'security');
+    const stored = (await stub.storage.local.get(KEY))[KEY] as Record<string, EmailAnalysisRecord>;
+    expect(stored[ID].security).toBeUndefined();
+  });
+
+  it('materializes the migrated security stage on the next write so it cannot drift', async () => {
+    await seed({ [ID]: legacy('failed', 3) });
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    const stored = (await stub.storage.local.get(KEY))[KEY] as Record<string, EmailAnalysisRecord>;
+    expect(stored[ID].security?.state).toBe('not_analyzed');
+    expect(stored[ID].state).toBe('analyzed');
+  });
+
+  it('is idempotent: migrating twice gives the same stage', () => {
+    const record = legacy('analyzed') as unknown as EmailAnalysisRecord;
+    const once = securityStageOf(record);
+    const twice = securityStageOf({ ...record, security: once });
+    expect(twice).toEqual(once);
+  });
+
+  it('a legacy analyzed record stays terminal for discovery', async () => {
+    await seed({ [ID]: legacy('analyzed') });
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+
+  it('a legacy failed record becomes eligible again for the security stage only', async () => {
+    await seed({ [ID]: legacy('failed', 3) });
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
+  });
+});
+
+describe('malformed stored data', () => {
+  it('treats an unknown organizational state as not_analyzed', async () => {
+    await seed({ [ID]: legacy('exploded') });
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+  });
+
+  it('treats an unknown security state as not_analyzed and bad attempts as zero', async () => {
+    await seed({
+      [ID]: { ...legacy('analyzed'), security: { state: 'bogus', attempts: -4, updatedAt: 7 } },
+    });
+    const stage = await autoAnalysisStateRepo.getStage(ID, 'security');
+    expect(stage?.state).toBe('not_analyzed');
+    expect(stage?.attempts).toBe(0);
+  });
+
+  it.each([null, 'text', 42, ['x']])('ignores a non-object record (%j)', async (junk) => {
+    await seed({ [ID]: junk });
+    expect(await autoAnalysisStateRepo.getStage(ID, 'security')).toBeUndefined();
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+  });
+
+  it('recovers when the whole map is not an object', async () => {
+    await stub.storage.local.set({ [KEY]: 'corrupt' });
+    expect(await autoAnalysisStateRepo.getAll()).toEqual({});
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.state).toBe('analyzed');
+  });
+});
+
+describe('concurrent writers', () => {
+  it('loses no update when many writes race on different messages', async () => {
+    const ids = Array.from({ length: 25 }, (_, i) => `<synthetic-race-${i}@example.com>`);
+    await Promise.all(
+      ids.flatMap((id) => [
+        autoAnalysisStateRepo.setStageState(id, 'security', { state: 'analyzed', ...WHERE }),
+        autoAnalysisStateRepo.setState(id, { state: 'analyzed', ...WHERE }),
+      ])
+    );
+    for (const id of ids) {
+      expect(await autoAnalysisStateRepo.isTerminal(id)).toBe(true);
+    }
+  });
+
+  it('a manual and an automatic write on the same message keep both stages', async () => {
+    await Promise.all([
+      autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE }),
+      autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE }),
+    ]);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+});
+
+describe('openStateOf', () => {
+  const base = { ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' };
+
+  it('reports in_progress when either stage is running', () => {
+    expect(openStateOf({ ...base, state: 'analyzed', security: { state: 'in_progress', attempts: 0, updatedAt: base.updatedAt } })).toBe('in_progress');
+    expect(openStateOf({ ...base, state: 'in_progress' })).toBe('in_progress');
+  });
+
+  it('reports the pending stage when the other is terminal', () => {
+    expect(openStateOf({ ...base, state: 'analyzed', security: { state: 'not_analyzed', attempts: 1, updatedAt: base.updatedAt } })).toBe('not_analyzed');
+  });
+
+  it('reports a terminal state when both stages are terminal', () => {
+    expect(openStateOf({ ...base, state: 'analyzed', security: { state: 'analyzed', attempts: 0, updatedAt: base.updatedAt } })).toBe('analyzed');
+  });
+});
