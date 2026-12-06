@@ -156,9 +156,22 @@ Steps, in order, each a single linear pass with no recursion and no decoding:
 
 What is **not** normalized or detected: the full UTS #39 confusables set and other scripts; encodings (base64, percent, HTML entities, rot13); leetspeak and symbol substitution; spaces, dots or other visible characters inserted between letters; stray combining marks that do not compose; text beyond the input limit. A mapped letter is treated as a way to read the text, not as a score signal and not as proof of bad faith. A legitimate Russian or Greek text could map to Latin letters, but it only changes a decision if the result forms an attack phrase.
 
-Cost: the cut is applied before normalization, so NFKC runs on at most 40,000 characters per field. Measured on the development machine: 20,000 characters of mixed obfuscated text normalize in about 0.3 ms (whole detection about 0.4 ms); the worst expansion (40,000 U+FDFA, which NFKC expands 18 times to 720,000 characters) takes about 3 ms to normalize and 7 ms for the whole detection. Memory is bounded by about 18 times the per-field limit.
+Cost and limits: the input cut is applied before normalization and the normalized text is then capped again. Measured on the development machine: 20,000 characters of mixed obfuscated text take about 0.4 ms for the whole detection; the worst expansion (40,000 U+FDFA, which NFKC expands 18 times to 720,000 characters) takes about 3.7 ms.
 
-Effect on decisions: weights, thresholds, rule IDs and the gate are unchanged. On corpus v1 (110 entries), corpus v2 (168 entries) and the MS-81 characterization cases, no score changed; the synthetic corpora contain no Unicode obfuscation. Tests: `tests/domain/detection-text-normalizer.test.ts`.
+### Processing limits and coverage signals
+
+Two limits act on each scanned field (subject, body, joined attachment names, sender, joined recipients), each on its own:
+
+| Limit (`reason`) | Value | Where it acts | Signal |
+| --- | --- | --- | --- |
+| `input` | `MAX_INJECTION_INPUT_CHARS` = 40,000 | Original text, before normalization (unchanged since MS-81) | `inputTruncated: true` |
+| `normalization` | `MAX_NORMALIZED_INPUT_CHARS` = 4 x 40,000 = 160,000 | Normalized text, after invisible removal, NFKC and the confusables map | `normalizationTruncated: true` |
+
+When any limit acts, the result also carries `coverageLimits`, an array with one entry per limit that acted: `{ reason: 'input' | 'normalization', limit: <value in characters>, fields: [...] }`, where `fields` uses `subject`, `body`, `attachments`, `sender` and `recipients`. It carries no email text. All three properties are absent when nothing was cut, so there is no silent partial coverage. A truncated scan is a coverage gap, never evidence that the unscanned text is clean. The normalization cap only acts on expansion: ordinary text and obfuscation within 40,000 characters stay far below 160,000 (only characters such as U+FDFA, which expand more than 4x, reach it). The signals do not change score, severity, `detected` or the gate, and normalized text is still never stored or sent.
+
+Effect on decisions: weights, thresholds, rule IDs and the gate are unchanged. On corpus v1 (110 entries) and corpus v2 (168 entries) no score changed; `tests/fixtures/injection-corpus/scores.pre-ms83.json` holds the scores produced by the detector before MS-83 and the regression test compares against it. The MS-81 characterization cases are also unchanged.
+
+Fixtures: `tests/fixtures/injection-corpus/unicode-obfuscation.v1.json` holds 72 synthetic cases (no real email), labelled with `expected` (`detected` or `clean`), `language` (pt or en) and `family`. Detected families: zero-width, nfd, fullwidth, cyrillic-homoglyph, greek-homoglyph, invisible-format and combination. Clean families: benign-accents, benign-emoji, benign-names, benign-technical and benign-other-script (legitimate Russian, Greek and full-width text). The tests also check idempotency of `normalizeForDetection` on every fixture and time bounds (under 500 ms in CI, generous on purpose) for 20,000 obfuscated characters and the 40,000 x U+FDFA worst case, which must report `normalizationTruncated`. Tests: `tests/domain/detection-text-normalizer.test.ts` and `tests/domain/unicode-obfuscation-corpus.test.ts`.
 
 ## Fields scanned (MS-80)
 
