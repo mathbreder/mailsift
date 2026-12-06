@@ -67,6 +67,27 @@ export const MACRO_CAPABLE_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Lowercase name tokens (split on any non-letter, non-digit character) that
+ * say the file is protected by a password, for example `fatura-senha.pdf`.
+ * The name is the only evidence: the file is never opened, so a match is a
+ * possibility and never a confirmed protection.
+ */
+export const PASSWORD_PROTECTED_NAME_TOKENS: ReadonlySet<string> = new Set([
+  'senha',
+  'senhas',
+  'password',
+  'passwords',
+  'passwd',
+  'pwd',
+  'protegido',
+  'protegida',
+  'protected',
+  'criptografado',
+  'criptografada',
+  'encrypted',
+]);
+
+/**
  * Declared `Content-Type` values that are accepted for each extension that
  * the mismatch rule knows about. An extension missing from this map is
  * reported as unknown, never as a mismatch. Values are lowercase `type/subtype`.

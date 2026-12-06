@@ -189,6 +189,7 @@ describe('privacy invariants', () => {
         'finalExtension',
         'macroCapable',
         'nameStatus',
+        'passwordProtectedName',
       ].sort()
     );
   });
