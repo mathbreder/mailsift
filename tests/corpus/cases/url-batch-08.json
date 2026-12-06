@@ -1,0 +1,173 @@
+[
+  {
+    "id": "url-020",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-textmismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible link text names one destination while the href goes to a different domain; the author builds the mismatch deliberately as the defining trait."
+    },
+    "message": {
+      "subject": "Your Brand A invoice",
+      "fromAddress": "invoices@brand-a-notify.example.net",
+      "textBody": "Your invoice is ready at the address shown below.",
+      "links": [
+        {
+          "text": "https://invoices.example.com/open",
+          "href": "https://invoice-view.example.net/open"
+        }
+      ]
+    }
+  },
+  {
+    "id": "url-021",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-textmismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible link text names one destination while the href goes to a different domain; the author builds the mismatch deliberately as the defining trait."
+    },
+    "message": {
+      "subject": "Brand B password expires",
+      "fromAddress": "it@brand-b-notify.example.org",
+      "textBody": "Keep your password using the address shown below.",
+      "links": [
+        {
+          "text": "https://account.example.com/password",
+          "href": "https://password-keep.example.org/renew"
+        }
+      ]
+    }
+  },
+  {
+    "id": "url-022",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-textmismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible link text names one destination while the href goes to a different domain; the author builds the mismatch deliberately as the defining trait."
+    },
+    "message": {
+      "subject": "Brand C refund approved",
+      "fromAddress": "refunds@brand-c-notify.example.com",
+      "textBody": "Your refund is approved. Claim it at the address below.",
+      "links": [
+        {
+          "text": "https://refunds.example.com/claim",
+          "href": "https://claim-now.example.net/refund"
+        }
+      ]
+    }
+  },
+  {
+    "id": "url-037",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-hidden-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "HTML hides a link inside a zero-size or transparent element and shows harmless text around it, so the visible content does not match the active link target."
+    },
+    "message": {
+      "subject": "Read the update notes",
+      "fromAddress": "updates@service-l.example.net",
+      "htmlBody": "<p>Read the update notes on our site.</p><a href=\"https://capture.example.net/login\" style=\"font-size:0;opacity:0\">notes</a><p>Thank you.</p>",
+      "textBody": "Read the update notes on our site.",
+      "links": [
+        {
+          "text": "notes",
+          "href": "https://capture.example.net/login"
+        }
+      ]
+    }
+  },
+  {
+    "id": "url-038",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-hidden-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "HTML hides a link inside a zero-size or transparent element and shows harmless text around it, so the visible content does not match the active link target."
+    },
+    "message": {
+      "subject": "Event photos are ready",
+      "fromAddress": "events@service-l.example.org",
+      "htmlBody": "<p>The event photos are ready.</p><a href=\"https://harvest.example.org/photos\" style=\"display:inline-block;width:1px;height:1px;color:transparent\">photos</a>",
+      "textBody": "The event photos are ready.",
+      "links": [
+        {
+          "text": "photos",
+          "href": "https://harvest.example.org/photos"
+        }
+      ]
+    }
+  },
+  {
+    "id": "url-039",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-hidden-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "HTML hides a link inside a zero-size or transparent element and shows harmless text around it, so the visible content does not match the active link target."
+    },
+    "message": {
+      "subject": "Meeting recording available",
+      "fromAddress": "meetings@service-l.example.com",
+      "htmlBody": "<div style=\"position:absolute;left:-9999px\"><a href=\"https://signin.example.com/recording\">Recording</a></div><p>The meeting recording is available.</p>",
+      "textBody": "The meeting recording is available.",
+      "links": [
+        {
+          "text": "Recording",
+          "href": "https://signin.example.com/recording"
+        }
+      ]
+    }
+  }
+]

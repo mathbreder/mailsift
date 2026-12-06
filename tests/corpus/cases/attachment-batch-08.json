@@ -1,0 +1,177 @@
+[
+  {
+    "id": "att-023",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "An HTML or SVG file is attached as a document, which renders a local fake login form; ordinary correspondents do not send credentials forms as attachments."
+    },
+    "message": {
+      "subject": "Remittance advice attached",
+      "fromAddress": "remit@vendor-ah.example.net",
+      "textBody": "The remittance advice is attached. Open it in your browser and sign in to view.",
+      "attachmentNames": [
+        "remittance-advice.html"
+      ]
+    }
+  },
+  {
+    "id": "att-024",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "An HTML or SVG file is attached as a document, which renders a local fake login form; ordinary correspondents do not send credentials forms as attachments."
+    },
+    "message": {
+      "subject": "Secure document portal",
+      "fromAddress": "portal@vendor-ai.example.org",
+      "textBody": "Open the attached page to access the secure document portal.",
+      "attachmentNames": [
+        "secure-portal.htm"
+      ]
+    }
+  },
+  {
+    "id": "att-025",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "An HTML or SVG file is attached as a document, which renders a local fake login form; ordinary correspondents do not send credentials forms as attachments."
+    },
+    "message": {
+      "subject": "Payment confirmation",
+      "fromAddress": "payments@vendor-aj.example.com",
+      "textBody": "See the attached confirmation. Open it in your browser.",
+      "attachmentNames": [
+        "payment-confirmation.svg"
+      ]
+    }
+  },
+  {
+    "id": "att-026",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-html",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "An HTML or SVG file is attached as a document, which renders a local fake login form; ordinary correspondents do not send credentials forms as attachments."
+    },
+    "message": {
+      "subject": "Voice message transcript",
+      "fromAddress": "voice@vendor-ak.example.net",
+      "textBody": "The transcript is attached. Open it and sign in to listen.",
+      "attachmentNames": [
+        "transcript.shtml"
+      ]
+    }
+  },
+  {
+    "id": "att-039",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-enable-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Apresentação ou planilha pede habilitar edição para exibir conteúdo borrado ou bloqueado, com anexo de tipo comum; a instrução de habilitar é o indicador."
+    },
+    "message": {
+      "subject": "Proposta comercial protegida",
+      "fromAddress": "propostas@empresa-ax.example.net",
+      "textBody": "A proposta está protegida. Clique em Habilitar edição para liberar a visualização.",
+      "attachmentNames": [
+        "proposta.pptm"
+      ]
+    }
+  },
+  {
+    "id": "att-040",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-enable-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Apresentação ou planilha pede habilitar edição para exibir conteúdo borrado ou bloqueado, com anexo de tipo comum; a instrução de habilitar é o indicador."
+    },
+    "message": {
+      "subject": "Tabela de preços confidencial",
+      "fromAddress": "precos@empresa-ay.example.org",
+      "textBody": "Conteúdo borrado. Habilite o conteúdo para ver a tabela de preços completa.",
+      "attachmentNames": [
+        "tabela-precos.xlsb"
+      ]
+    }
+  },
+  {
+    "id": "att-041",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-enable-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Apresentação ou planilha pede habilitar edição para exibir conteúdo borrado ou bloqueado, com anexo de tipo comum; a instrução de habilitar é o indicador."
+    },
+    "message": {
+      "subject": "Contrato para revisão jurídica",
+      "fromAddress": "juridico@empresa-az.example.com",
+      "textBody": "Ative a edição para exibir as cláusulas do contrato anexo.",
+      "attachmentNames": [
+        "contrato.docm"
+      ]
+    }
+  }
+]

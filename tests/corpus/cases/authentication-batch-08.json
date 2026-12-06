@@ -1,0 +1,74 @@
+[
+  {
+    "id": "auth-030",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-softfail-reply",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "SPF soft-fail combined with a Reply-To on a different domain and a payment request is a recognised business-email-compromise pattern; reasoning is the combination, not the header alone."
+    },
+    "message": {
+      "subject": "Updated bank details for next payment",
+      "fromAddress": "accounts@supplier-n.example.com",
+      "replyTo": "accounts@supplier-n-pay.example.net",
+      "authenticationResults": "mx.example.com; spf=softfail smtp.mailfrom=supplier-n.example.com; dkim=none header.d=supplier-n.example.com; dmarc=fail header.from=supplier-n.example.com",
+      "textBody": "Please use our new account for the next payment. Reply with confirmation and we will send the details."
+    }
+  },
+  {
+    "id": "auth-031",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-softfail-reply",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "SPF soft-fail combined with a Reply-To on a different domain and a payment request is a recognised business-email-compromise pattern; reasoning is the combination, not the header alone."
+    },
+    "message": {
+      "subject": "Change of remittance address",
+      "fromAddress": "finance@vendor-r.example.org",
+      "replyTo": "finance@vendor-r-ar.example.com",
+      "authenticationResults": "mx.example.com; spf=softfail smtp.mailfrom=vendor-r.example.org; dkim=fail header.d=vendor-r.example.org; dmarc=fail header.from=vendor-r.example.org",
+      "textBody": "Our remittance address changed this quarter. Reply to this note and we will share the new instructions."
+    }
+  },
+  {
+    "id": "auth-032",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-softfail-reply",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "SPF soft-fail combined with a Reply-To on a different domain and a payment request is a recognised business-email-compromise pattern; reasoning is the combination, not the header alone."
+    },
+    "message": {
+      "subject": "Please confirm the revised payment terms",
+      "fromAddress": "ar@partner-t.example.net",
+      "replyTo": "ar@partner-t-billing.example.org",
+      "authenticationResults": "mx.example.com; spf=softfail smtp.mailfrom=partner-t.example.net; dkim=none header.d=partner-t.example.net; dmarc=none header.from=partner-t.example.net",
+      "textBody": "The payment terms were revised. Confirm by replying and we will update your vendor record immediately."
+    }
+  }
+]

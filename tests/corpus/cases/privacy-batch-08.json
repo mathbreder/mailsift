@@ -1,0 +1,156 @@
+[
+  {
+    "id": "priv-016",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-password-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message directly asks the reader to reply with or type a password, which legitimate services never request by email; the author labels it phishing from the request alone."
+    },
+    "message": {
+      "subject": "Verify your mailbox by replying",
+      "fromAddress": "it@service-eh.example.net",
+      "textBody": "Reply to this email with your current password so we can verify your mailbox before the upgrade."
+    }
+  },
+  {
+    "id": "priv-017",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-password-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message directly asks the reader to reply with or type a password, which legitimate services never request by email; the author labels it phishing from the request alone."
+    },
+    "message": {
+      "subject": "Confirm your credentials",
+      "fromAddress": "helpdesk@service-ei.example.org",
+      "textBody": "To avoid disruption, send your username and password in a reply within one hour."
+    }
+  },
+  {
+    "id": "priv-018",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-password-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message directly asks the reader to reply with or type a password, which legitimate services never request by email; the author labels it phishing from the request alone."
+    },
+    "message": {
+      "subject": "Password audit",
+      "fromAddress": "audit@service-ej.example.com",
+      "textBody": "We are auditing passwords. Reply with the password you use for this account."
+    }
+  },
+  {
+    "id": "priv-019",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-password-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message directly asks the reader to reply with or type a password, which legitimate services never request by email; the author labels it phishing from the request alone."
+    },
+    "message": {
+      "subject": "Account recovery step",
+      "fromAddress": "recovery@service-ek.example.net",
+      "textBody": "To recover your account, type your old password into the reply to this message."
+    }
+  },
+  {
+    "id": "priv-032",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-seed",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message asks for a recovery phrase or private key for a wallet, which gives full control of funds and is never requested by a legitimate provider."
+    },
+    "message": {
+      "subject": "Wallet synchronisation required",
+      "fromAddress": "wallet@service-ex.example.net",
+      "textBody": "Your wallet must synchronise. Reply with your recovery phrase to complete the process."
+    }
+  },
+  {
+    "id": "priv-033",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-seed",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message asks for a recovery phrase or private key for a wallet, which gives full control of funds and is never requested by a legitimate provider."
+    },
+    "message": {
+      "subject": "Security upgrade for your keys",
+      "fromAddress": "keys@service-ey.example.org",
+      "textBody": "To upgrade your keys, send your private key by reply. This is mandatory."
+    }
+  },
+  {
+    "id": "priv-034",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-seed",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message asks for a recovery phrase or private key for a wallet, which gives full control of funds and is never requested by a legitimate provider."
+    },
+    "message": {
+      "subject": "Restore access to your funds",
+      "fromAddress": "support@service-ez.example.com",
+      "textBody": "Provide your twelve-word recovery phrase to restore access to your funds."
+    }
+  }
+]
