@@ -275,10 +275,10 @@ export async function processQueuedEmail(
   item: QueuedEmail,
   keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
-  const organizationalPending = !(await autoAnalysisStateRepo.isStageTerminal(
-    item.headerMessageId,
-    'organizational'
-  ));
+  const aiAllowed = resolveAiPolicy(await settingsRepo.get()).allowed;
+  const organizationalPending =
+    aiAllowed &&
+    !(await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, 'organizational'));
   const securityPending = !(await autoAnalysisStateRepo.isStageTerminal(
     item.headerMessageId,
     'security'
@@ -300,8 +300,6 @@ export async function processQueuedEmail(
     return;
   }
 
-  const aiAllowed = resolveAiPolicy(await settingsRepo.get()).allowed;
-
   let organizationalResult: 'done' | 'retry_front' | 'retry_back' = 'done';
   let securityRetry = false;
 
@@ -310,15 +308,7 @@ export async function processQueuedEmail(
   }
   try {
     if (organizationalPending) {
-      if (aiAllowed) {
-        organizationalResult = await runOrganizationalStage(useCase, numericId, item);
-      } else {
-        await autoAnalysisStateRepo.setStageState(item.headerMessageId, 'organizational', {
-          state: 'ignored',
-          accountId: item.accountId,
-          folderPath: item.folderPath,
-        });
-      }
+      organizationalResult = await runOrganizationalStage(useCase, numericId, item);
     }
     if (securityPending) {
       securityRetry = await runSecurityStage(securityUseCase, numericId, item);

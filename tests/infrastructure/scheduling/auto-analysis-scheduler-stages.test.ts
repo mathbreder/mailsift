@@ -116,14 +116,16 @@ describe('offline mode', () => {
     await setSettings({ privacyMode: 'offline' });
   });
 
-  it('runs only the security stage and never calls the organizational use case', async () => {
+  it('runs only the security stage and leaves the organizational stage pending for when AI is back', async () => {
     await run();
 
     expect(calls).toEqual(['security']);
     expect((await stage('security'))?.state).toBe('analyzed');
-    expect((await stage('organizational'))?.state).toBe('ignored');
+    expect((await stage('organizational'))?.state).not.toBe('ignored');
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
     expect(keepalive.begin).not.toHaveBeenCalled();
-    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, false)).toBe(true);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true)).toBe(false);
   });
 
   it('a security failure in offline mode is retried instead of silently marked analyzed', async () => {
@@ -299,13 +301,13 @@ describe('idempotency, restart and migration', () => {
     expect(calls).toEqual([]);
   });
 
-  it('a legacy failed record gets only the security stage', async () => {
+  it('a legacy failed record is reprocessed in both stages with a fresh attempt budget', async () => {
     await stub.storage.local.set({
       [STATE_KEY]: { [ID]: { state: 'failed', ...WHERE, attempts: 3, updatedAt: '2026-01-01T00:00:00.000Z' } },
     });
     await run();
-    expect(calls).toEqual(['security']);
-    expect((await stage('organizational'))?.state).toBe('failed');
+    expect(calls).toEqual(['org', 'security']);
+    expect((await stage('organizational'))?.state).not.toBe('failed');
   });
 });
 

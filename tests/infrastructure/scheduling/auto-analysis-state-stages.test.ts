@@ -128,11 +128,18 @@ describe('migration of records written before stage tracking', () => {
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
   });
 
-  it('a legacy failed record becomes eligible again for the security stage only', async () => {
+  it('a legacy failed record becomes eligible again in both stages', async () => {
     await seed({ [ID]: legacy('failed', 3) });
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
-    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
     expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
+  });
+
+  it('an organizational record written while AI was off is pending again', async () => {
+    await seed({ [ID]: { ...legacy('ignored'), security: { state: 'analyzed', attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } } });
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, false)).toBe(true);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true)).toBe(false);
   });
 });
 

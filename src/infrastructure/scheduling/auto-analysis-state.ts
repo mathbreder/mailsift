@@ -138,7 +138,19 @@ export function securityStageOf(record: EmailAnalysisRecord): StageRecord {
   };
 }
 
+/**
+ * Organizational stage with the backlog migration applied. `ignored` was
+ * written while local AI was off; it is pending again so it runs once AI is
+ * available. A legacy record (no security sub-record) that was `failed` or
+ * `in_progress` gets a fresh attempt budget.
+ */
 function organizationalStageOf(record: EmailAnalysisRecord): StageRecord {
+  if (record.state === 'ignored') {
+    return { state: 'not_analyzed', attempts: 0, updatedAt: record.updatedAt };
+  }
+  if (!record.security && (record.state === 'failed' || record.state === 'in_progress')) {
+    return { state: 'not_analyzed', attempts: 0, updatedAt: record.updatedAt };
+  }
   return { state: record.state, attempts: record.attempts, updatedAt: record.updatedAt };
 }
 
@@ -268,14 +280,15 @@ export const autoAnalysisStateRepo = {
     return current !== undefined && isTerminalState(current.state);
   },
 
-  /** True when every stage is terminal — discovery must skip the message. */
-  async isTerminal(headerMessageId: string): Promise<boolean> {
+  /**
+   * True when discovery must skip the message. With local AI unavailable the
+   * organizational stage is not pending work, so only the security stage counts.
+   */
+  async isTerminal(headerMessageId: string, aiAvailable = true): Promise<boolean> {
     const record = await this.get(headerMessageId);
     if (!record) return false;
-    return (
-      isTerminalState(organizationalStageOf(record).state) &&
-      isTerminalState(securityStageOf(record).state)
-    );
+    const organizationalDone = !aiAvailable || isTerminalState(organizationalStageOf(record).state);
+    return organizationalDone && isTerminalState(securityStageOf(record).state);
   },
 
   /** Sets one stage's state, preserving that stage's attempt count. */

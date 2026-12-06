@@ -16,6 +16,8 @@ import {
   type FolderRef,
 } from './mail-folder-discovery.js';
 import type { AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
+import { settingsRepo } from '../settings/settings.js';
+import { resolveAiPolicy } from '../../domain/privacy-mode.js';
 import { logger } from '../../shared/logger.js';
 
 const log = logger.scoped('auto-analysis');
@@ -82,6 +84,7 @@ async function resolveMonitoredFolders(
  */
 export async function discoverPendingEmails(settings: AutoAnalysisSettings): Promise<void> {
   const folders = await resolveMonitoredFolders(settings);
+  const aiAvailable = resolveAiPolicy(await settingsRepo.get()).allowed;
   let added = 0;
 
   for (const { accountId, folderPath, folder } of folders) {
@@ -102,7 +105,7 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
           stats.scanned++;
 
           const headerMessageId = message.headerMessageId;
-          const terminal = await autoAnalysisStateRepo.isTerminal(headerMessageId);
+          const terminal = await autoAnalysisStateRepo.isTerminal(headerMessageId, aiAvailable);
           if (terminal) {
             stats.terminal++;
             continue;
