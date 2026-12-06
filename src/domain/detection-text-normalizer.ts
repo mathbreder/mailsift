@@ -57,3 +57,21 @@ export function normalizeForDetection(text: string): string {
   }
   return composed.replace(CONFUSABLE_CHARS, (char) => DETECTION_CONFUSABLES[char] ?? char);
 }
+
+export interface BoundedNormalization {
+  readonly text: string;
+  readonly truncated: boolean;
+}
+
+/**
+ * Normalizes like `normalizeForDetection` and then caps the result at
+ * `maxChars`. NFKC can expand text (U+FDFA becomes 18 characters), so the cap
+ * applies after normalization. `truncated` is true when characters were cut.
+ */
+export function normalizeForDetectionBounded(text: string, maxChars: number): BoundedNormalization {
+  const normalized = normalizeForDetection(text);
+  if (normalized.length <= maxChars) {
+    return { text: normalized, truncated: false };
+  }
+  return { text: normalized.slice(0, maxChars), truncated: true };
+}
