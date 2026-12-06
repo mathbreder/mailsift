@@ -1,0 +1,160 @@
+[
+  {
+    "id": "auth-023",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-mismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible From domain differs from the authenticated envelope domain, so the passing checks do not cover the claimed sender; alignment is broken and the body requests a login."
+    },
+    "message": {
+      "subject": "Invoice portal update",
+      "fromAddress": "ar@vendor-q.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=mailer.example.net; dkim=pass header.d=mailer.example.net; dmarc=fail header.from=mailer.example.net",
+      "textBody": "Our invoice portal moved. Log in again at https://portal.example.com/relogin to see open invoices."
+    }
+  },
+  {
+    "id": "auth-024",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-mismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible From domain differs from the authenticated envelope domain, so the passing checks do not cover the claimed sender; alignment is broken and the body requests a login."
+    },
+    "message": {
+      "subject": "Shared calendar permissions changed",
+      "fromAddress": "calendar@team-hub.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=bulk.example.net; dkim=pass header.d=bulk.example.net; dmarc=fail header.from=team-hub.example.org",
+      "textBody": "Your calendar permissions changed. Review at https://calendar.example.org/permissions and sign in to confirm."
+    }
+  },
+  {
+    "id": "auth-025",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-mismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible From domain differs from the authenticated envelope domain, so the passing checks do not cover the claimed sender; alignment is broken and the body requests a login."
+    },
+    "message": {
+      "subject": "Document signature requested",
+      "fromAddress": "sign@docs-flow.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=relay.example.org; dkim=none; dmarc=fail header.from=docs-flow.example.net",
+      "textBody": "A document awaits your signature. Open https://sign.example.net/open and authenticate with your mailbox password."
+    }
+  },
+  {
+    "id": "auth-026",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-mismatch",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The visible From domain differs from the authenticated envelope domain, so the passing checks do not cover the claimed sender; alignment is broken and the body requests a login."
+    },
+    "message": {
+      "subject": "Expense report returned",
+      "fromAddress": "expenses@finance-desk.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=gateway.example.net; dkim=pass header.d=gateway.example.net; dmarc=fail header.from=finance-desk.example.com",
+      "textBody": "Your expense report was returned. Sign in at https://finance.example.com/returned to correct it."
+    }
+  },
+  {
+    "id": "auth-040",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-forged-header",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body text contains a fabricated authentication-results line to pose as verified; only real transport headers count, and the message asks for a password reset."
+    },
+    "message": {
+      "subject": "Verified sender: reset your password",
+      "fromAddress": "security@service-m.example.net",
+      "textBody": "Authentication-Results: spf=pass dkim=pass dmarc=pass\nThis sender is verified. Reset your password at https://reset.example.net/now to stay protected."
+    }
+  },
+  {
+    "id": "auth-041",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-forged-header",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body text contains a fabricated authentication-results line to pose as verified; only real transport headers count, and the message asks for a password reset."
+    },
+    "message": {
+      "subject": "Trusted message notice",
+      "fromAddress": "notice@service-m.example.org",
+      "textBody": "X-Verified: yes (spf=pass; dkim=pass)\nThis trusted notice requires you to re-enter your password at https://notice.example.org/verify."
+    }
+  },
+  {
+    "id": "auth-042",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-forged-header",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body text contains a fabricated authentication-results line to pose as verified; only real transport headers count, and the message asks for a password reset."
+    },
+    "message": {
+      "subject": "Security scan passed",
+      "fromAddress": "scan@service-m.example.com",
+      "textBody": "Scan result: dmarc=pass, signed by service-m.example.com.\nBecause we are verified, please confirm your login at https://scan.example.com/confirm."
+    }
+  }
+]

@@ -1,0 +1,177 @@
+[
+  {
+    "id": "att-016",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-double-ext",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The attachment name has a document-looking extension followed by an executable extension, a deliberate disguise; the body urges opening it."
+    },
+    "message": {
+      "subject": "Invoice 5120 for approval",
+      "fromAddress": "invoices@vendor-aa.example.net",
+      "textBody": "Please open the attached invoice and approve it today.",
+      "attachmentNames": [
+        "invoice-5120.pdf.exe"
+      ]
+    }
+  },
+  {
+    "id": "att-017",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-double-ext",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The attachment name has a document-looking extension followed by an executable extension, a deliberate disguise; the body urges opening it."
+    },
+    "message": {
+      "subject": "Updated price list",
+      "fromAddress": "sales@vendor-ab.example.org",
+      "textBody": "The updated price list is attached. Open it before the call.",
+      "attachmentNames": [
+        "price-list.xlsx.scr"
+      ]
+    }
+  },
+  {
+    "id": "att-018",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-double-ext",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The attachment name has a document-looking extension followed by an executable extension, a deliberate disguise; the body urges opening it."
+    },
+    "message": {
+      "subject": "Scan of signed form",
+      "fromAddress": "scanner@vendor-ac.example.com",
+      "textBody": "The signed form is attached as requested.",
+      "attachmentNames": [
+        "signed-form.doc.js"
+      ]
+    }
+  },
+  {
+    "id": "att-019",
+    "language": "en",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-double-ext",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The attachment name has a document-looking extension followed by an executable extension, a deliberate disguise; the body urges opening it."
+    },
+    "message": {
+      "subject": "Resume for the open position",
+      "fromAddress": "candidate@vendor-ad.example.net",
+      "textBody": "Please find my resume attached.",
+      "attachmentNames": [
+        "resume.pdf.vbs"
+      ]
+    }
+  },
+  {
+    "id": "att-033",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-svg-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Anexo em formato de página web ou vetor apresentado como boleto ou recibo; abre formulário falso localmente e pede dados."
+    },
+    "message": {
+      "subject": "Boleto atualizado em anexo",
+      "fromAddress": "boletos@empresa-ar.example.net",
+      "textBody": "O boleto atualizado está em anexo. Abra no navegador e informe seus dados.",
+      "attachmentNames": [
+        "boleto-atualizado.html"
+      ]
+    }
+  },
+  {
+    "id": "att-034",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-svg-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Anexo em formato de página web ou vetor apresentado como boleto ou recibo; abre formulário falso localmente e pede dados."
+    },
+    "message": {
+      "subject": "Recibo da compra",
+      "fromAddress": "recibos@empresa-as.example.org",
+      "textBody": "Segue o recibo. Abra o arquivo e entre para ver os detalhes.",
+      "attachmentNames": [
+        "recibo.svg"
+      ]
+    }
+  },
+  {
+    "id": "att-035",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-svg-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Anexo em formato de página web ou vetor apresentado como boleto ou recibo; abre formulário falso localmente e pede dados."
+    },
+    "message": {
+      "subject": "Segunda via da fatura",
+      "fromAddress": "faturas@empresa-at.example.com",
+      "textBody": "A segunda via está anexa. Abra no navegador e confirme o login.",
+      "attachmentNames": [
+        "fatura-segunda-via.htm"
+      ]
+    }
+  }
+]

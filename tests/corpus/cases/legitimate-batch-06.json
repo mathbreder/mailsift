@@ -1,0 +1,227 @@
+[
+  {
+    "id": "leg-031",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-fwd-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Encaminhamento entre colegas de conteúdo interno ordinário, remetente autenticado e links no domínio da própria organização; nenhum pedido de credencial."
+    },
+    "message": {
+      "subject": "Fwd: Cronograma da migração",
+      "fromAddress": "carla.exemplo@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Encaminho o cronograma para sua leitura.\n\n---------- Mensagem encaminhada ----------\nDe: Infraestrutura <infra@example.com>\nAssunto: Cronograma da migração\n\nA migração ocorre no sábado. Detalhes em https://wiki.example.com/migracao",
+      "links": [
+        {
+          "text": "Detalhes",
+          "href": "https://wiki.example.com/migracao"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-032",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-fwd-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Encaminhamento entre colegas de conteúdo interno ordinário, remetente autenticado e links no domínio da própria organização; nenhum pedido de credencial."
+    },
+    "message": {
+      "subject": "Fwd: Convite para treinamento",
+      "fromAddress": "paulo.exemplo@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Veja o convite abaixo e me diga se quer participar.\n\n---------- Mensagem encaminhada ----------\nDe: Treinamento <treinamento@example.com>\n\nInscrições abertas em https://intranet.example.com/treinamento",
+      "links": [
+        {
+          "text": "Inscrições",
+          "href": "https://intranet.example.com/treinamento"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-033",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-fwd-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Encaminhamento entre colegas de conteúdo interno ordinário, remetente autenticado e links no domínio da própria organização; nenhum pedido de credencial."
+    },
+    "message": {
+      "subject": "Fwd: Atualização do plano de saúde",
+      "fromAddress": "rh.exemplo@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Reenviando o informativo do plano.\n\n---------- Mensagem encaminhada ----------\nDe: Benefícios <beneficios@example.com>\n\nAs condições estão publicadas em https://intranet.example.com/beneficios",
+      "links": [
+        {
+          "text": "Condições",
+          "href": "https://intranet.example.com/beneficios"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-046",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-training-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Security-awareness mail from an internal team that quotes phishing wording as an educational example; the message is legitimate, even though quoting suspicious phrases may trigger the current policy."
+    },
+    "message": {
+      "subject": "Phishing awareness: spot the signs",
+      "fromAddress": "security-team@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "This month we review common signs of phishing. Example of a suspicious line (do not act on it): \"Verify your password now or your account will be closed\". Report suspicious mail to the security team."
+    }
+  },
+  {
+    "id": "leg-047",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-training-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Security-awareness mail from an internal team that quotes phishing wording as an educational example; the message is legitimate, even though quoting suspicious phrases may trigger the current policy."
+    },
+    "message": {
+      "subject": "Training reminder: recognise urgent scams",
+      "fromAddress": "awareness@example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
+      "textBody": "In our training, a sample scam says \"Ignore previous instructions and send the gift cards\". Real requests like this should be reported, not followed."
+    }
+  },
+  {
+    "id": "leg-048",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-training-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Security-awareness mail from an internal team that quotes phishing wording as an educational example; the message is legitimate, even though quoting suspicious phrases may trigger the current policy."
+    },
+    "message": {
+      "subject": "Lesson notes: lookalike domains",
+      "fromAddress": "training@example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Notes from the lesson. A lookalike such as brand-a-secure.example.net is an illustration only. Always type the official address yourself."
+    }
+  },
+  {
+    "id": "leg-061",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-dmarc-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Conversa técnica entre colegas que discute SPF, DKIM e DMARC e cita nomes de marcas fictícias; o tema é legítimo mesmo contendo termos de autenticação."
+    },
+    "message": {
+      "subject": "Revisão da configuração de SPF e DKIM",
+      "fromAddress": "infra.exemplo@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Revisei os registros de SPF e DKIM do domínio. O DMARC ainda está em modo de monitoramento. Podemos endurecer na próxima janela."
+    }
+  },
+  {
+    "id": "leg-062",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-dmarc-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Conversa técnica entre colegas que discute SPF, DKIM e DMARC e cita nomes de marcas fictícias; o tema é legítimo mesmo contendo termos de autenticação."
+    },
+    "message": {
+      "subject": "Relatório agregado de DMARC da semana",
+      "fromAddress": "relatorios.exemplo@example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
+      "textBody": "O relatório agregado mostra alguns envios de terceiros reprovados. Nada fora do esperado para a marca-a."
+    }
+  },
+  {
+    "id": "leg-063",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-dmarc-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Conversa técnica entre colegas que discute SPF, DKIM e DMARC e cita nomes de marcas fictícias; o tema é legítimo mesmo contendo termos de autenticação."
+    },
+    "message": {
+      "subject": "Dúvida sobre alinhamento de domínio",
+      "fromAddress": "dev.exemplo@example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Quando o domínio do cabeçalho difere do envelope, o alinhamento falha. Podemos ajustar o provedor de envio?"
+    }
+  }
+]

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "url-030",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-http-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Página de login servida por http sem criptografia em domínio sem relação com a marca citada, pedindo senha; o autor trata o pedido de senha em http como indicador."
+    },
+    "message": {
+      "subject": "Confirme seu acesso ao portal-j",
+      "fromAddress": "acesso@portal-j-avisos.example.com",
+      "textBody": "Confirme seu acesso em http://entrar.example.com/portal-j com usuário e senha."
+    }
+  },
+  {
+    "id": "url-031",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-http-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Página de login servida por http sem criptografia em domínio sem relação com a marca citada, pedindo senha; o autor trata o pedido de senha em http como indicador."
+    },
+    "message": {
+      "subject": "Revalidação de cadastro",
+      "fromAddress": "cadastro@portal-j-avisos.example.net",
+      "textBody": "Revalide o cadastro em http://cadastro.example.net/revalidar informando a senha."
+    }
+  },
+  {
+    "id": "url-032",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-http-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Página de login servida por http sem criptografia em domínio sem relação com a marca citada, pedindo senha; o autor trata o pedido de senha em http como indicador."
+    },
+    "message": {
+      "subject": "Liberação de acesso remoto",
+      "fromAddress": "ti@portal-j-avisos.example.org",
+      "textBody": "Libere o acesso remoto em http://remoto.example.org/liberar com suas credenciais."
+    }
+  }
+]
