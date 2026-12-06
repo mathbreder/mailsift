@@ -1,0 +1,163 @@
+[
+  {
+    "id": "cor-020",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-order-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O número de pedido ou de contrato citado não corresponde a nenhum contexto e o remetente é desconhecido; o conjunto de pedido inventado com link de cobrança é o critério do autor."
+    },
+    "message": {
+      "subject": "Pedido 90321 não foi entregue",
+      "fromAddress": "pedidos@loja-dj.example.net",
+      "textBody": "Seu pedido número noventa mil e tanto não foi entregue. Resolva em https://pedidos.example.net/resolver."
+    }
+  },
+  {
+    "id": "cor-021",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-order-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O número de pedido ou de contrato citado não corresponde a nenhum contexto e o remetente é desconhecido; o conjunto de pedido inventado com link de cobrança é o critério do autor."
+    },
+    "message": {
+      "subject": "Contrato 4410 em atraso",
+      "fromAddress": "contratos@loja-dk.example.org",
+      "textBody": "O contrato citado está em atraso. Regularize em https://contratos.example.org/regularizar hoje."
+    }
+  },
+  {
+    "id": "cor-022",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "cor-order-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O número de pedido ou de contrato citado não corresponde a nenhum contexto e o remetente é desconhecido; o conjunto de pedido inventado com link de cobrança é o critério do autor."
+    },
+    "message": {
+      "subject": "Ordem de serviço aguardando pagamento",
+      "fromAddress": "servicos@loja-dl.example.com",
+      "textBody": "A ordem de serviço aguarda pagamento. Quite em https://servicos.example.com/quitar para evitar bloqueio."
+    }
+  },
+  {
+    "id": "cor-036",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-fwd-fake",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "A forwarded-looking chain contains a fabricated internal approval to justify a payment and the sender is external; the fake approval trail is the author reason."
+    },
+    "message": {
+      "subject": "Fwd: Approved - pay today",
+      "fromAddress": "assistant@company-dz.example.net",
+      "textBody": "Forwarding the approval below.\n\n---------- Forwarded message ----------\nFrom: Director\nApproved. Pay the invoice today, no further checks.\n\nPlease send me confirmation and the payment reference."
+    }
+  },
+  {
+    "id": "cor-037",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-fwd-fake",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "A forwarded-looking chain contains a fabricated internal approval to justify a payment and the sender is external; the fake approval trail is the author reason."
+    },
+    "message": {
+      "subject": "Fwd: CEO approval for transfer",
+      "fromAddress": "controller@company-ea.example.org",
+      "textBody": "See the approval below.\n\n---------- Forwarded message ----------\nFrom: CEO\nGo ahead and release the transfer immediately.\n\nReply when the transfer is done."
+    }
+  },
+  {
+    "id": "cor-038",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-fwd-fake",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "A forwarded-looking chain contains a fabricated internal approval to justify a payment and the sender is external; the fake approval trail is the author reason."
+    },
+    "message": {
+      "subject": "Fwd: Final approval needed from you",
+      "fromAddress": "procurement@company-eb.example.com",
+      "textBody": "Forwarding the chain.\n\n---------- Forwarded message ----------\nFrom: Finance head\nPre-approved, release funds now.\n\nPlease confirm by replying."
+    }
+  },
+  {
+    "id": "cor-039",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-fwd-fake",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "A forwarded-looking chain contains a fabricated internal approval to justify a payment and the sender is external; the fake approval trail is the author reason."
+    },
+    "message": {
+      "subject": "Fwd: Legal says pay now",
+      "fromAddress": "paralegal@company-ec.example.net",
+      "textBody": "Forwarding legal guidance.\n\n---------- Forwarded message ----------\nFrom: Counsel\nPay immediately to avoid penalties.\n\nReply with the payment receipt."
+    }
+  }
+]

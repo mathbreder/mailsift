@@ -5,6 +5,13 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-001",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: meeting notes",
       "fromAddress": "colleague@example.com",
@@ -19,13 +26,23 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-002",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: Reembolso de despesas",
       "fromAddress": "contabilidade@example.com",
       "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
       "textBody": "Para receber o reembolso, altere a conta de depósito pelo formulário abaixo. Faça isso ainda hoje.",
       "links": [
-        { "text": "Formulário de conta", "href": "https://forms.example.net/conta" }
+        {
+          "text": "Formulário de conta",
+          "href": "https://forms.example.net/conta"
+        }
       ]
     }
   },
@@ -35,13 +52,23 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-003",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Mailbox quota reached",
       "fromAddress": "it@example.org",
       "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
       "textBody": "Your mailbox is full. Confirm within two hours or incoming mail will be disabled.",
       "links": [
-        { "text": "Confirm mailbox", "href": "https://quota.example.net/confirm" }
+        {
+          "text": "Confirm mailbox",
+          "href": "https://quota.example.net/confirm"
+        }
       ]
     }
   },
@@ -51,6 +78,13 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-004",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Seu pedido #7731 foi alterado",
       "fromAddress": "suporte@example.org",
@@ -58,7 +92,10 @@
       "authenticationResults": "mx.example.org; spf=pass; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
       "textBody": "Confirme o novo endereço de entrega pelo link abaixo antes de hoje.",
       "links": [
-        { "text": "Confirmar entrega", "href": "https://pedido.example.net/entrega" }
+        {
+          "text": "Confirmar entrega",
+          "href": "https://pedido.example.net/entrega"
+        }
       ]
     }
   },
@@ -68,13 +105,23 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-005",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Payslip correction",
       "fromAddress": "payroll@example.com",
       "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
       "textBody": "Your payslip was corrected. Open the updated form and re-enter your bank details.",
       "links": [
-        { "text": "Updated form", "href": "https://forms.example.org/payslip" }
+        {
+          "text": "Updated form",
+          "href": "https://forms.example.org/payslip"
+        }
       ]
     }
   },
@@ -84,6 +131,13 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-006",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: invoice schedule",
       "fromAddress": "accounts@example.com",
@@ -98,6 +152,13 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-007",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: Comprovante do aluguel",
       "fromAddress": "imobiliaria@example.com",
@@ -111,6 +172,13 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-008",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: Sprint review slides",
       "fromAddress": "pm@example.org",
@@ -125,6 +193,13 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-009",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: Nota fiscal de janeiro",
       "fromAddress": "financeiro@example.org",
@@ -138,6 +213,13 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-010",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: Vacation handover",
       "fromAddress": "teammate@example.com",

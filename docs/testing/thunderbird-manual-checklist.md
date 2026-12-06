@@ -1197,8 +1197,10 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 **Passos:**
 
 1. Classifique um e-mail.
+2. Abra o histórico e confira o veredito de segurança.
+3. Confira os logs.
 
-**Resultado esperado:** Erro amigável, sem vazar corpo HTTP. Nenhuma tag AI/ aplicada.
+**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
 
 | Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
 |---|---|---|---|---|---|
@@ -1219,9 +1221,10 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 
 1. Defina o modelo modelo-que-nao-existe.
 2. Classifique um e-mail.
-3. Restaure o modelo.
+3. Confira o histórico e os logs.
+4. Restaure o modelo.
 
-**Resultado esperado:** Erro amigável. Nenhuma tag AI/ aplicada.
+**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
 
 | Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
 |---|---|---|---|---|---|
@@ -1333,7 +1336,7 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 
 1. Acione a análise de segurança em um e-mail sintético.
 
-**Resultado esperado:** Veredito produzido. Se o servidor responder inválido, o veredito determinístico permanece.
+**Resultado esperado:** Veredito produzido. Se o servidor responder inválido, o veredito determinístico permanece e o histórico o identifica como exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: mensagem bloqueada por prompt injection não recebe etiquetas.
 
 | Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
 |---|---|---|---|---|---|
@@ -1353,8 +1356,9 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 **Passos:**
 
 1. Classifique um e-mail.
+2. Confira o histórico e os logs.
 
-**Resultado esperado:** Erro de indisponibilidade. Nenhuma etiqueta aplicada.
+**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
 
 | Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
 |---|---|---|---|---|---|

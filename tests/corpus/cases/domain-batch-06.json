@@ -1,0 +1,140 @@
+[
+  {
+    "id": "dom-027",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-newreg",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain is a long keyword-stuffed name that combines login, secure, and a brand label, which a legitimate organisation would not use as its mail domain."
+    },
+    "message": {
+      "subject": "Secure login required",
+      "fromAddress": "noreply@secure-login-verify-brand-a.example.org",
+      "textBody": "Secure login is required to keep your Brand A mailbox. Use https://secure-login-verify-brand-a.example.org/login."
+    }
+  },
+  {
+    "id": "dom-028",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-newreg",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain is a long keyword-stuffed name that combines login, secure, and a brand label, which a legitimate organisation would not use as its mail domain."
+    },
+    "message": {
+      "subject": "Account verification center",
+      "fromAddress": "center@account-verification-center-brand-b.example.net",
+      "textBody": "Visit the verification center at https://account-verification-center-brand-b.example.net/start to avoid suspension."
+    }
+  },
+  {
+    "id": "dom-029",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-newreg",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain is a long keyword-stuffed name that combines login, secure, and a brand label, which a legitimate organisation would not use as its mail domain."
+    },
+    "message": {
+      "subject": "Update center: action required",
+      "fromAddress": "update@official-update-center-brand-c.example.com",
+      "textBody": "Action required: complete the update at https://official-update-center-brand-c.example.com/update."
+    }
+  },
+  {
+    "id": "dom-030",
+    "language": "en",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-newreg",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain is a long keyword-stuffed name that combines login, secure, and a brand label, which a legitimate organisation would not use as its mail domain."
+    },
+    "message": {
+      "subject": "Support desk ticket 5519",
+      "fromAddress": "tickets@support-desk-brand-d-help.example.org",
+      "textBody": "Your ticket needs your password to proceed. Reply or use https://support-desk-brand-d-help.example.org/ticket."
+    }
+  },
+  {
+    "id": "dom-044",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-support-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Palavras como oficial, suporte e atendimento no domínio do remetente tentam transmitir legitimidade; o autor classifica o padrão como imitação de canal institucional."
+    },
+    "message": {
+      "subject": "Atendimento oficial: regularize seu cadastro",
+      "fromAddress": "atendimento@suporte-oficial-marca-e.example.com",
+      "textBody": "Regularize seu cadastro em https://suporte-oficial-marca-e.example.com/cadastro hoje."
+    }
+  },
+  {
+    "id": "dom-045",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-support-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Palavras como oficial, suporte e atendimento no domínio do remetente tentam transmitir legitimidade; o autor classifica o padrão como imitação de canal institucional."
+    },
+    "message": {
+      "subject": "Canal oficial de cobrança",
+      "fromAddress": "cobranca@canal-oficial-marca-f.example.net",
+      "textBody": "Seu débito será negativado. Pague em https://canal-oficial-marca-f.example.net/debito."
+    }
+  }
+]
