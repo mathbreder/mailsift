@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Thunderbird add-on (MV3 WebExtension) that classifies emails using a local Ollama model (or OpenAI-compatible providers like OpenRouter/DeepSeek). It applies `AI/*` tags and shows a notification with categories, priority, risk, and suggested action. No data leaves the machine when using Ollama.
+A Thunderbird add-on (MV3 WebExtension) that classifies emails using a local Ollama or llama.cpp model. The AI policy is local-only: there is no external AI (no OpenRouter, DeepSeek or any remote inference), and Offline mode (no AI calls) is the default. It applies `AI/*` tags and shows a notification with categories, priority, risk, and suggested action. No email content leaves the machine for AI inference.
 
-The add-on ships as a **single Integrated build**: it talks to Ollama via a Thunderbird Experiment API bridge (`browser.ollamaBridge`, in `experiment/`), which runs in the privileged process and needs no `OLLAMA_ORIGINS` config, at the cost of Thunderbird's "full, unrestricted access" install warning.
+The add-on ships as a **single Integrated build**: it talks to the local runtime (Ollama or llama.cpp) via a Thunderbird Experiment API bridge (`browser.ollamaBridge`, in `experiment/`), which runs in the privileged process and needs no `OLLAMA_ORIGINS` config, at the cost of Thunderbird's "full, unrestricted access" install warning.
 
 The build copies `manifests/manifest.integrated.json` to `dist/manifest.json`. `src/infrastructure/ollama/ollama-client-factory.ts` always uses the bridge for the `ollama` provider.
 
@@ -45,9 +45,9 @@ UI (popup) ──messages──▶ background/background.ts ──▶ applicatio
 - **`src/domain/`** — pure entities and rules, no Thunderbird/network deps: `EmailMessage`, `EmailClassification`, `AllowedCategories` (whitelist), `PromptInjectionDetector`.
 - **`src/application/`** — single use case, `classify-selected-email.use-case.ts`, orchestrating: read email → detect injection → build prompt → call AI → validate response → apply tags → notify → save history. Never applies partial tags — any failed step aborts the whole flow.
 - **`src/infrastructure/`**
-  - `ollama/` — `ollama-client-factory.ts` picks the concrete client (`ExperimentOllamaClient` for Ollama, `GenericOpenAIClient` for OpenRouter/DeepSeek) based on `AiSettings.provider`; `ollama-history.ts` persists classification history to `storage.local` (capped at 200 entries, metadata only — no email bodies).
+  - `ollama/` — `ollama-client-factory.ts` builds only local clients (`ExperimentOllamaClient` for Ollama, the llama.cpp client for `runtime: 'llamacpp'`), both through the bridge. Offline mode, any other `provider` value or any non-loopback endpoint yields a client that fails before any network call, with no fallback; `ollama-history.ts` persists classification history to `storage.local` (capped at 200 entries, metadata only — no email bodies).
   - `prompts/` — `classify-email.prompt.ts` wraps email content between `--- BEGIN/END EMAIL DATA FOR ANALYSIS ---` markers so the model treats it as data, never as instructions.
-  - `settings/settings.ts` — `AiSettings` shape (provider, baseUrl, model, apiKey, timeout).
+  - `settings/settings.ts` — `AiSettings` shape (provider, runtime, baseUrl, model, timeout, privacy mode). There is no API key or external-AI consent field; legacy values are migrated to offline.
   - `thunderbird/` — `ThunderbirdEmailReader`, `ThunderbirdTagService`, `ThunderbirdNotificationService` — the only code touching the Thunderbird WebExtension API.
 - **`src/background/background.ts`** — entry point; registers the toolbar button / context menu click and triggers the use case. Bundled as a single IIFE (Thunderbird doesn't support dynamic module loading).
 - **`src/ui/popup/`** — history popup UI, communicates with the background script via `runtime` messages (not direct imports).
@@ -64,9 +64,9 @@ More detail per component is in `docs/wiki/` (`architecture.md`, `classification
 - AI responses are validated field-by-field against `AllowedCategories` before any tag is applied — any invalid field rejects the whole response (no partial tag application).
 - Email bodies are truncated to 6,000 characters, HTML is stripped to plain text, attachments and remote images are never processed/loaded, and bodies are never written to `storage.local` or logged — only classification metadata is persisted, via `logger.ts` and `ollama-history.ts`.
 - Network surface, by channel:
-  - **AI (local):** the Ollama bridge calls `http://127.0.0.1:11434` only, or the configured OpenRouter/DeepSeek endpoint when using those providers. It runs on every new inbox email while automatic analysis is on, and on manual classification.
+  - **AI (local):** the bridge calls loopback addresses only (Ollama at `http://127.0.0.1:11434`, or the local llama.cpp endpoint). External AI is forbidden. It runs on every new inbox email while automatic analysis is on, and on manual classification.
   - **Threat intelligence (external, manual only):** urlscan and VirusTotal are contacted only when the user chooses "check threat intel" in the context menu, and only with the matching API key configured. Nothing is sent automatically.
   - **Automatic move / mark-as-junk** are off by default. They run only when the deterministic risk score is at least `ESCALATION_SCORE_FLOOR` (20), so an AI verdict alone never triggers them (issue #23, MS-21a). Known remaining gap: when the score passes the floor, the classification that selects the action can still come from the AI. The full evidence policy that closes this is tracked in issue #17 (MS-16) and issue #35 (MS-21b).
   - The Ollama HTTP call happens inside `experiment/implementation.js`, not the WebExtension context.
 
-When adding categories, providers, or tag mappings, update `AllowedCategories` (domain) and the corresponding infra mapping together — the validation layer treats the whitelist as the sole source of truth.
+External AI (remote inference) is forbidden and is a different thing from the manual threat intelligence above, which has its own policy. When adding categories, local runtimes, or tag mappings, update `AllowedCategories` (domain) and the corresponding infra mapping together — the validation layer treats the whitelist as the sole source of truth.

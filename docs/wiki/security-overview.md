@@ -33,8 +33,9 @@ The add-on requests the **minimum permissions** needed:
 
 ### Layer 2: Network isolation
 
-- The add-on only connects to `http://localhost:11434` (Ollama)
-- No external API calls, no telemetry, no analytics
+- The add-on only connects to loopback AI runtimes (Ollama at `http://localhost:11434`, or local llama.cpp)
+- No external AI: inference only goes to loopback (Ollama or llama.cpp); no telemetry, no analytics
+- External threat intelligence (urlscan, VirusTotal) is a separate channel: manual only, user-triggered from the context menu, with the user's own API key, never automatic
 - Host permission is restricted to `localhost` in `manifest.json`
 
 ### Layer 3: Prompt injection detection
