@@ -31,7 +31,7 @@ export const MAX_MODEL_VALUE_LENGTH = 40;
 const URL_IN_TEXT = /\b(?:https?:\/\/|www\.)[^\s<>"`]+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?'")\]}]+$/;
 const EMAIL_IN_TEXT = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
-const BEARER_IN_TEXT = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const BEARER_IN_TEXT = /(?:\bAuthorization\s*:\s*|\bAuthorization\s+)?\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const API_KEY_IN_TEXT =
   /(["']?(?:apiKey|api_key|virusTotalApiKey|x-apikey)["']?\s*[:=]\s*["']?)[^"'\s,;&}]+/gi;
 
@@ -73,7 +73,9 @@ function redactUrlToken(token: string): string {
 
 /**
  * Replaces every http(s) URL, scheme-less `www.` host, email address,
- * `Bearer` token and API key assignment found in free text. Non-string input
+ * `Authorization: Bearer` header (or bare `Bearer` token) and API key
+ * assignment found in free text. The whole header becomes
+ * `REDACTED_CREDENTIAL`, so no trace of the word `Bearer` is left. Non-string input
  * yields an empty string.
  */
 export function redactText(text: string): string {
@@ -81,7 +83,7 @@ export function redactText(text: string): string {
   return text
     .replace(URL_IN_TEXT, redactUrlToken)
     .replace(EMAIL_IN_TEXT, REDACTED_EMAIL)
-    .replace(BEARER_IN_TEXT, `Bearer ${REDACTED_CREDENTIAL}`)
+    .replace(BEARER_IN_TEXT, REDACTED_CREDENTIAL)
     .replace(API_KEY_IN_TEXT, `$1${REDACTED_CREDENTIAL}`);
 }
 
