@@ -5,6 +5,8 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-001",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Invoice 4471 attached",
       "fromAddress": "accounts@vendor-q.example.net",
@@ -18,6 +20,8 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-002",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Folha de pagamento - revisão urgente",
       "fromAddress": "rh@company-w.example.org",
@@ -31,6 +35,8 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-003",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Scanned document from the copier",
       "fromAddress": "copier@example.net",
@@ -44,6 +50,8 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-004",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Comprovante de transferência",
       "fromAddress": "bancos@bank-y.example.net",
@@ -57,6 +65,8 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-005",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Q3 report for the review call",
       "fromAddress": "analyst@example.org",
@@ -71,6 +81,8 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-006",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Signed contract attached",
       "fromAddress": "signatures@vendor-r.example.net",
@@ -84,6 +96,8 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-007",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Extrato do mês para conferência",
       "fromAddress": "financas@loja-k.example.org",
@@ -97,6 +111,8 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-008",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Photos from the offsite",
       "fromAddress": "photos@example.net",
@@ -110,6 +126,8 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-009",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Lista de presença atualizada",
       "fromAddress": "secretaria@example.org",
@@ -123,6 +141,8 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-010",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Voicemail transcript",
       "fromAddress": "voicemail@example.com",

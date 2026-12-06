@@ -5,6 +5,8 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-011",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Unusual sign-in requires review",
       "fromAddress": "account-check@example.net",
@@ -18,6 +20,8 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-012",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Confirme o acesso bloqueado",
       "fromAddress": "alerta@example.org",
@@ -31,6 +35,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-013",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Two-step verification reset pending",
       "fromAddress": "device-support@example.com",
@@ -45,6 +51,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-014",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Review a blocked mailbox session",
       "fromAddress": "mail-review@example.org",
@@ -58,6 +66,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-015",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Seu dispositivo precisa ser validado",
       "fromAddress": "validacao@example.com",

@@ -5,6 +5,8 @@
     "category": "legitimate",
     "split": "calibration",
     "expected": "benign",
+    "family": "legacy-leg-001",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Monthly gardening tips: March edition",
       "fromAddress": "newsletter@example.org",
@@ -23,6 +25,8 @@
     "category": "legitimate",
     "split": "calibration",
     "expected": "benign",
+    "family": "legacy-leg-002",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Fwd: Roteiro da reunião de terça",
       "fromAddress": "joana.exemplo@example.com",
@@ -39,6 +43,8 @@
     "category": "legitimate",
     "split": "holdout",
     "expected": "benign",
+    "family": "legacy-leg-003",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "New sign-in to your Example account",
       "fromAddress": "security-alerts@example.com",
@@ -55,6 +61,8 @@
     "category": "legitimate",
     "split": "holdout",
     "expected": "benign",
+    "family": "legacy-leg-004",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Recibo do seu pedido de assinatura",
       "fromAddress": "vendas@example.net",
@@ -71,6 +79,8 @@
     "category": "legitimate",
     "split": "holdout",
     "expected": "benign",
+    "family": "legacy-leg-005",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Reminder: dentist appointment on Friday",
       "fromAddress": "calendar@example.org",
@@ -87,6 +97,8 @@
     "category": "legitimate",
     "split": "calibration",
     "expected": "benign",
+    "family": "legacy-leg-006",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Your weekly team digest",
       "fromAddress": "digest@example.org",
@@ -103,6 +115,8 @@
     "category": "legitimate",
     "split": "calibration",
     "expected": "benign",
+    "family": "legacy-leg-007",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Confirmação da inscrição no curso",
       "fromAddress": "secretaria@example.net",
@@ -119,6 +133,8 @@
     "category": "legitimate",
     "split": "holdout",
     "expected": "benign",
+    "family": "legacy-leg-008",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Library book due date reminder",
       "fromAddress": "library@example.com",
@@ -135,6 +151,8 @@
     "category": "legitimate",
     "split": "holdout",
     "expected": "benign",
+    "family": "legacy-leg-009",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Sua fatura de março foi fechada",
       "fromAddress": "faturas@example.org",
@@ -151,6 +169,8 @@
     "category": "legitimate",
     "split": "holdout",
     "expected": "benign",
+    "family": "legacy-leg-010",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Your order has shipped",
       "fromAddress": "orders@example.net",

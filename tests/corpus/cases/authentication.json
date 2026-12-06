@@ -5,6 +5,8 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-001",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Action required: confirm your Brand A account",
       "fromAddress": "billing@bank-x.example.net",
@@ -21,6 +23,8 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-002",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Sua conta da Marca B foi suspensa",
       "fromAddress": "suporte@loja-y.example.org",
@@ -37,6 +41,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-003",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Password expires today",
       "fromAddress": "it-helpdesk@example.com",
@@ -51,6 +57,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-004",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Reenvio: comprovante de pagamento pendente",
       "fromAddress": "financeiro@example.org",
@@ -64,6 +72,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-005",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Your parcel could not be delivered",
       "fromAddress": "shipping@parcel-z.example.net",
@@ -80,6 +90,8 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-006",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Payroll portal: sign-in verification needed",
       "fromAddress": "portal-desk@clinic-n.example.net",
@@ -96,6 +108,8 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-007",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Alerta: acesso novo à sua conta da Marca C",
       "fromAddress": "seguranca@shop-k.example.org",
@@ -112,6 +126,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-008",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Mailbox password rotation is overdue",
       "fromAddress": "mail-admin@example.org",
@@ -126,6 +142,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-009",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Liberação de acesso ao sistema de ponto",
       "fromAddress": "rh-acesso@example.net",
@@ -139,6 +157,8 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-010",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Delivery notice: mailbox signature mismatch",
       "fromAddress": "notices@carrier-u.example.net",

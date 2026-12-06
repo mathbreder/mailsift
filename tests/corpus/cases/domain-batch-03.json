@@ -5,6 +5,8 @@
     "category": "domain",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-dom-011",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Brand Q document waiting for approval",
       "fromAddress": "documents@brandq.example.net",
@@ -17,6 +19,8 @@
     "category": "domain",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-dom-012",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Aviso sobre o cadastro da Loja R",
       "fromAddress": "cadastro@loja-r.example.org",
@@ -29,6 +33,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-013",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Vendor S billing profile update",
       "fromAddress": "billing@vendor-s.example.com",
@@ -41,6 +47,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-014",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Brand T workspace access notice",
       "fromAddress": "workspace@brand-t.example.org",
@@ -53,6 +61,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-015",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Acesso ao Portal U em análise",
       "fromAddress": "suporte@portal-u.example.net",

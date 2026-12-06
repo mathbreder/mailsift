@@ -25,8 +25,25 @@ export type Category = (typeof CATEGORIES)[number];
 export const SPLITS = ['calibration', 'holdout'] as const;
 export type Split = (typeof SPLITS)[number];
 
-export const EXPECTED_FAMILIES = ['benign', 'suspicious'] as const;
+export const EXPECTED_FAMILIES = ['benign', 'suspicious', 'indeterminate'] as const;
 export type ExpectedFamily = (typeof EXPECTED_FAMILIES)[number];
+
+export const GROUND_TRUTH_NATURES = [
+  'legitimate',
+  'phishing',
+  'fraud',
+  'spam',
+  'indeterminate',
+] as const;
+export type GroundTruthNature = (typeof GROUND_TRUTH_NATURES)[number];
+
+export const REVIEW_STATUSES = ['agent-authored', 'pending-human-review', 'human-reviewed'] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+
+export const POLICY_ACTIONS = ['proceed', 'warn', 'block', 'manual-review'] as const;
+export type PolicyAction = (typeof POLICY_ACTIONS)[number];
+
+export const ANNOTATION_GUIDE_VERSION = '1.0';
 
 export const ALLOWED_DOMAINS: readonly string[] = ['example.com', 'example.net', 'example.org'];
 
@@ -36,7 +53,21 @@ const EMAIL_PATTERN = /([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 const EMAIL_ADDRESS_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const URL_PATTERN = /https?:\/\/([^\/\s"'<>?#]+)/gi;
 
-const CASE_FIELDS: readonly string[] = ['id', 'language', 'category', 'split', 'expected', 'message'];
+const CASE_FIELDS: readonly string[] = [
+  'id',
+  'language',
+  'category',
+  'split',
+  'expected',
+  'family',
+  'provenance',
+  'groundTruth',
+  'policyExpectation',
+  'message',
+];
+const PROVENANCE_FIELDS: readonly string[] = ['origin', 'reviewStatus', 'guideVersion'];
+const GROUND_TRUTH_FIELDS: readonly string[] = ['nature', 'rationale'];
+const POLICY_FIELDS: readonly string[] = ['action', 'policyVersion'];
 const MESSAGE_FIELDS: readonly string[] = [
   'subject',
   'fromAddress',
@@ -65,12 +96,32 @@ export interface CorpusMessage {
   attachmentNames?: string[];
 }
 
+export interface CorpusProvenance {
+  origin: 'synthetic';
+  reviewStatus: ReviewStatus;
+  guideVersion: string;
+}
+
+export interface CorpusGroundTruth {
+  nature: GroundTruthNature;
+  rationale: string;
+}
+
+export interface CorpusPolicyExpectation {
+  action: PolicyAction;
+  policyVersion: string;
+}
+
 export interface CorpusCase {
   id: string;
   language: Language;
   category: Category;
   split: Split;
   expected: ExpectedFamily;
+  family?: string;
+  provenance?: CorpusProvenance;
+  groundTruth?: CorpusGroundTruth;
+  policyExpectation?: CorpusPolicyExpectation;
   message: CorpusMessage;
 }
 
@@ -124,7 +175,7 @@ export function validateCase(candidate: unknown): ValidationResult {
   }
   if (!isOneOf(EXPECTED_FAMILIES, candidate.expected)) {
     errors.push(`expected must be one of: ${EXPECTED_FAMILIES.join(', ')}`);
-  } else if (isOneOf(CATEGORIES, candidate.category)) {
+  } else if (candidate.expected !== 'indeterminate' && isOneOf(CATEGORIES, candidate.category)) {
     const shouldBeBenign = candidate.category === 'legitimate';
     if (shouldBeBenign !== (candidate.expected === 'benign')) {
       errors.push(
@@ -135,6 +186,8 @@ export function validateCase(candidate: unknown): ValidationResult {
     }
   }
 
+  validateAnnotations(candidate, errors);
+
   if (!isPlainObject(candidate.message)) {
     errors.push('message must be an object');
     return { ok: errors.length === 0, errors };
@@ -143,6 +196,88 @@ export function validateCase(candidate: unknown): ValidationResult {
   validateMessage(candidate.message, errors);
 
   return { ok: errors.length === 0, errors };
+}
+
+function validateAnnotations(candidate: Record<string, unknown>, errors: string[]): void {
+  if (candidate.family !== undefined && (typeof candidate.family !== 'string' || !ID_PATTERN.test(candidate.family))) {
+    errors.push('family must be a lowercase slug (a-z, 0-9, hyphen)');
+  }
+
+  const provenance = candidate.provenance;
+  if (provenance !== undefined) {
+    if (!isPlainObject(provenance)) {
+      errors.push('provenance must be an object');
+    } else {
+      rejectUnknownFields(provenance, PROVENANCE_FIELDS, 'provenance.', errors);
+      if (provenance.origin !== 'synthetic') {
+        errors.push('provenance.origin must be "synthetic"');
+      }
+      if (!isOneOf(REVIEW_STATUSES, provenance.reviewStatus)) {
+        errors.push(`provenance.reviewStatus must be one of: ${REVIEW_STATUSES.join(', ')}`);
+      }
+      if (!isNonEmptyString(provenance.guideVersion)) {
+        errors.push('provenance.guideVersion must be a non-empty string');
+      }
+    }
+  }
+
+  const groundTruth = candidate.groundTruth;
+  if (groundTruth !== undefined) {
+    if (!isPlainObject(groundTruth)) {
+      errors.push('groundTruth must be an object');
+    } else {
+      rejectUnknownFields(groundTruth, GROUND_TRUTH_FIELDS, 'groundTruth.', errors);
+      if (!isOneOf(GROUND_TRUTH_NATURES, groundTruth.nature)) {
+        errors.push(`groundTruth.nature must be one of: ${GROUND_TRUTH_NATURES.join(', ')}`);
+      }
+      if (!isNonEmptyString(groundTruth.rationale)) {
+        errors.push('groundTruth.rationale must be a non-empty string');
+      }
+      validateGroundTruthConsistency(candidate, groundTruth, errors);
+    }
+  }
+
+  const policy = candidate.policyExpectation;
+  if (policy !== undefined) {
+    if (!isPlainObject(policy)) {
+      errors.push('policyExpectation must be an object');
+    } else {
+      rejectUnknownFields(policy, POLICY_FIELDS, 'policyExpectation.', errors);
+      if (!isOneOf(POLICY_ACTIONS, policy.action)) {
+        errors.push(`policyExpectation.action must be one of: ${POLICY_ACTIONS.join(', ')}`);
+      }
+      if (!isNonEmptyString(policy.policyVersion)) {
+        errors.push('policyExpectation.policyVersion must be a non-empty string');
+      }
+    }
+  }
+}
+
+function validateGroundTruthConsistency(
+  candidate: Record<string, unknown>,
+  groundTruth: Record<string, unknown>,
+  errors: string[]
+): void {
+  const nature = groundTruth.nature;
+  if (nature === 'indeterminate') {
+    if (candidate.expected !== 'indeterminate') {
+      errors.push('indeterminate ground truth requires expected "indeterminate"');
+    }
+    const provenance = candidate.provenance;
+    if (!isPlainObject(provenance) || provenance.reviewStatus !== 'pending-human-review') {
+      errors.push('indeterminate cases must have reviewStatus "pending-human-review"');
+    }
+    return;
+  }
+  if (candidate.expected === 'indeterminate') {
+    errors.push('expected "indeterminate" requires indeterminate ground truth');
+    return;
+  }
+  if (isOneOf(GROUND_TRUTH_NATURES, nature) && isOneOf(EXPECTED_FAMILIES, candidate.expected)) {
+    if ((nature === 'legitimate') !== (candidate.expected === 'benign')) {
+      errors.push('groundTruth.nature disagrees with expected');
+    }
+  }
 }
 
 function validateMessage(message: Record<string, unknown>, errors: string[]): void {

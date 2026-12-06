@@ -5,6 +5,8 @@
     "category": "domain",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-dom-001",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Security alert for your Brand A login",
       "fromAddress": "support@brand-a-secure.example.net",
@@ -21,6 +23,8 @@
     "category": "domain",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-dom-002",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Atualize seus dados cadastrais do banco-x",
       "fromAddress": "atendimento@banco-x.example.org",
@@ -35,6 +39,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-003",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Shared document: Q4 contract (view only)",
       "fromAddress": "no-reply@docs-share.example.com",
@@ -51,6 +57,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-004",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Encomenda retida: taxa pendente",
       "fromAddress": "aviso@postal-x.example.org",
@@ -66,6 +74,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-005",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Updated remittance details for invoice 4471",
       "fromAddress": "accounts@vendor-q.example.net",
@@ -80,6 +90,8 @@
     "category": "domain",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-dom-006",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Verify your Brand C profile details",
       "fromAddress": "service@brand-c-profile.example.net",
@@ -96,6 +108,8 @@
     "category": "domain",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-dom-007",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Seu cadastro no portal da loja-k expira",
       "fromAddress": "avisos@loja-k-portal.example.com",
@@ -112,6 +126,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-008",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Room booking confirmed - action needed",
       "fromAddress": "bookings@meet-hub.example.org",
@@ -127,6 +143,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-009",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Reembolso do imposto aprovado",
       "fromAddress": "restituicao@tax-v.example.org",
@@ -143,6 +161,8 @@
     "category": "domain",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-dom-010",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Shipment on hold at customs",
       "fromAddress": "customs@postal-v.example.net",

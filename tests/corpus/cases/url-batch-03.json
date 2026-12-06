@@ -5,6 +5,8 @@
     "category": "url",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-url-011",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Review the pending storage charge",
       "fromAddress": "storage-alert@example.net",
@@ -17,6 +19,8 @@
     "category": "url",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-url-012",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Taxa de entrega aguardando confirmação",
       "fromAddress": "entregas@example.org",
@@ -29,6 +33,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-013",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Shared file access will expire",
       "fromAddress": "file-notice@example.com",
@@ -41,6 +47,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-014",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Confirm your revised statement",
       "fromAddress": "statements@example.net",
@@ -53,6 +61,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-015",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Confirmação necessária para manter o benefício",
       "fromAddress": "beneficios@example.com",

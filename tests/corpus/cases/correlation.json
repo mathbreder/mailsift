@@ -5,6 +5,8 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-001",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: meeting notes",
       "fromAddress": "colleague@example.com",
@@ -19,6 +21,8 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-002",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: Reembolso de despesas",
       "fromAddress": "contabilidade@example.com",
@@ -35,6 +39,8 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-003",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Mailbox quota reached",
       "fromAddress": "it@example.org",
@@ -51,6 +57,8 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-004",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Seu pedido #7731 foi alterado",
       "fromAddress": "suporte@example.org",
@@ -68,6 +76,8 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-005",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Payslip correction",
       "fromAddress": "payroll@example.com",
@@ -84,6 +94,8 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-006",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: invoice schedule",
       "fromAddress": "accounts@example.com",
@@ -98,6 +110,8 @@
     "category": "correlation",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-cor-007",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: Comprovante do aluguel",
       "fromAddress": "imobiliaria@example.com",
@@ -111,6 +125,8 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-008",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: Sprint review slides",
       "fromAddress": "pm@example.org",
@@ -125,6 +141,8 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-009",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: Nota fiscal de janeiro",
       "fromAddress": "financeiro@example.org",
@@ -138,6 +156,8 @@
     "category": "correlation",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-cor-010",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Re: Vacation handover",
       "fromAddress": "teammate@example.com",

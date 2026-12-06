@@ -5,6 +5,8 @@
     "category": "social-engineering",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-se-011",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Please handle this before the team arrives",
       "fromAddress": "manager@example.net",
@@ -17,6 +19,8 @@
     "category": "social-engineering",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-se-012",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Preciso de um favor reservado",
       "fromAddress": "coordenacao@example.org",
@@ -29,6 +33,8 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-013",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Keep the contract change quiet",
       "fromAddress": "project-lead@example.com",
@@ -41,6 +47,8 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-014",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Can you cover an urgent purchase?",
       "fromAddress": "director@example.org",
@@ -53,6 +61,8 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-015",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Não encaminhe este pedido ainda",
       "fromAddress": "supervisao@example.net",

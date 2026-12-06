@@ -5,6 +5,8 @@
     "category": "url",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-url-001",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Your portal session expires soon",
       "fromAddress": "alerts@portal-hub.example.net",
@@ -20,6 +22,8 @@
     "category": "url",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-url-002",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Fatura disponível para pagamento",
       "fromAddress": "cobranca@example.org",
@@ -35,6 +39,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-003",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Your file is ready to download",
       "fromAddress": "files@example.org",
@@ -50,6 +56,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-004",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Recupere o acesso à sua conta",
       "fromAddress": "recuperacao@example.org",
@@ -66,6 +74,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-005",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Please review the policy update",
       "fromAddress": "hr-updates@example.org",
@@ -81,6 +91,8 @@
     "category": "url",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-url-006",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Your cloud storage quota is full",
       "fromAddress": "storage@cloud-s.example.net",
@@ -96,6 +108,8 @@
     "category": "url",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-url-007",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Documento disponível para assinatura",
       "fromAddress": "assinatura@example.net",
@@ -111,6 +125,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-008",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Invoice viewer update",
       "fromAddress": "viewer@example.org",
@@ -126,6 +142,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-009",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Atualização do aplicativo bancário necessária",
       "fromAddress": "atualizacao@bank-m.example.org",
@@ -142,6 +160,8 @@
     "category": "url",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-url-010",
+    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
     "message": {
       "subject": "Team calendar: shared link",
       "fromAddress": "calendar-share@example.org",
