@@ -169,6 +169,27 @@ async function securityHistory(): Promise<Array<Record<string, unknown>>> {
 }
 
 describe('security verdict flow: security-v1 contract', () => {
+  it('shows a start notification before the verdict on manual analysis', async () => {
+    const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
+    const { mailbox } = installSimulatedThunderbird(fetchMock);
+
+    await runSecurityAnalysis();
+
+    expect(mailbox.notifications.length).toBeGreaterThanOrEqual(2);
+    expect(mailbox.notifications[0].title).toContain('iniciada');
+    expect(mailbox.notifications[1].title).not.toContain('iniciada');
+  });
+
+  it('does not show the start notification on automatic analysis', async () => {
+    const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
+    const { mailbox } = installSimulatedThunderbird(fetchMock);
+
+    await new AnalyzeEmailSecurityUseCase().execute(MESSAGE_ID, 'auto');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(mailbox.notifications.some((n) => n.title?.includes('iniciada'))).toBe(false);
+  });
+
   it('applies the verdict once on a valid response', async () => {
     const fetchMock = scriptedOllama([() => chatEnvelope(JSON.stringify(VALID_VERDICT))]);
     const { messages } = installSimulatedThunderbird(fetchMock);

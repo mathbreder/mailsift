@@ -64,6 +64,23 @@ export class ThunderbirdNotificationService {
   }
 
   /**
+   * Shows a notification when a security analysis starts, so the user sees
+   * that work is running before the verdict arrives.
+   */
+  async showAnalysisStarted(options?: { silent?: boolean }): Promise<void> {
+    if (options?.silent) {
+      return;
+    }
+
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title: '⏳ Análise de segurança iniciada',
+      message: 'Analisando o e-mail selecionado. Você será avisado quando a análise terminar.',
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
    * Shows a notification with the security analysis verdict.
    *
    * @param verdict - Security verdict result.

@@ -187,6 +187,8 @@ export class AnalyzeEmailSecurityUseCase {
     const silentErrors = trigger === 'auto';
 
     try {
+      await this.notificationService.showAnalysisStarted({ silent: silentErrors });
+
       const settings = await settingsRepo.get();
       const automaticActionsSettings = await automaticActionsSettingsRepo.get();
       const model = resolveModel(settings);
