@@ -17,8 +17,8 @@ afterEach(() => {
 });
 
 describe('sanitizeStoredBaseUrl', () => {
-  it('keeps the path of an OpenRouter-style base URL', () => {
-    expect(sanitizeStoredBaseUrl('https://openrouter.ai/api/v1')).toBe('https://openrouter.ai/api/v1');
+  it('keeps the path of an path-bearing base URL', () => {
+    expect(sanitizeStoredBaseUrl('https://example.test/api/v1')).toBe('https://example.test/api/v1');
   });
 
   it('drops query, fragment and userinfo carrying a token', () => {

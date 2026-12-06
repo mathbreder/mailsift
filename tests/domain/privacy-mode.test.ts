@@ -1,57 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAiPolicy } from '../../src/domain/privacy-mode';
+import {
+  DEFAULT_PRIVACY_MODE,
+  PRIVACY_MODES,
+  resolveAiPolicy,
+} from '../../src/domain/privacy-mode';
+import { isLoopbackEndpoint } from '../../src/domain/local-ai';
 
-describe('resolveAiPolicy', () => {
-  it('keeps legacy ollama settings local and allowed', () => {
-    const policy = resolveAiPolicy({ provider: 'ollama' });
-    expect(policy).toMatchObject({ mode: 'local', allowed: true });
+describe('privacy modes', () => {
+  it('has exactly two modes and defaults to offline', () => {
+    expect([...PRIVACY_MODES]).toEqual(['offline', 'local']);
+    expect(DEFAULT_PRIVACY_MODE).toBe('offline');
   });
 
-  it('keeps legacy external settings working with consent treated as given', () => {
-    for (const provider of ['openrouter', 'deepseek']) {
-      const policy = resolveAiPolicy({ provider });
-      expect(policy).toMatchObject({ mode: 'external', externalAiConsent: true, allowed: true });
+  it('only an explicit local mode allows AI', () => {
+    expect(resolveAiPolicy({ privacyMode: 'local' })).toEqual({ mode: 'local', allowed: true });
+    expect(resolveAiPolicy({ privacyMode: 'offline' })).toMatchObject({
+      mode: 'offline',
+      allowed: false,
+      blockReason: 'offline_mode',
+    });
+  });
+
+  it('an old external mode or consent never reopens remote AI', () => {
+    for (const input of [
+      { privacyMode: 'external', externalAiConsent: true },
+      { privacyMode: 'external' },
+      { externalAiConsent: true },
+      { provider: 'ollama' },
+    ]) {
+      expect(resolveAiPolicy(input as never)).toMatchObject({ mode: 'offline', allowed: false });
     }
   });
 
-  it('offline blocks every provider', () => {
-    for (const provider of ['ollama', 'openrouter', 'deepseek']) {
-      const policy = resolveAiPolicy({ provider, privacyMode: 'offline', externalAiConsent: true });
-      expect(policy).toMatchObject({ allowed: false, blockReason: 'offline_mode' });
+  it('falls to offline for invalid values without throwing', () => {
+    for (const privacyMode of ['cloud', 42, {}, '', true, null, undefined]) {
+      expect(resolveAiPolicy({ privacyMode })).toMatchObject({ mode: 'offline', allowed: false });
     }
-  });
-
-  it('local allows ollama and blocks external providers', () => {
-    expect(resolveAiPolicy({ provider: 'ollama', privacyMode: 'local' }).allowed).toBe(true);
-    expect(
-      resolveAiPolicy({ provider: 'openrouter', privacyMode: 'local', externalAiConsent: true })
-    ).toMatchObject({ allowed: false, blockReason: 'external_provider_in_local_mode' });
-  });
-
-  it('external requires explicit consent for external providers', () => {
-    expect(
-      resolveAiPolicy({ provider: 'deepseek', privacyMode: 'external' })
-    ).toMatchObject({ allowed: false, blockReason: 'external_consent_missing' });
-    expect(
-      resolveAiPolicy({ provider: 'deepseek', privacyMode: 'external', externalAiConsent: 'yes' })
-    ).toMatchObject({ allowed: false, blockReason: 'external_consent_missing' });
-    expect(
-      resolveAiPolicy({ provider: 'deepseek', privacyMode: 'external', externalAiConsent: true }).allowed
-    ).toBe(true);
-  });
-
-  it('falls to offline for an invalid mode without throwing', () => {
-    for (const privacyMode of ['cloud', 42, {}, '', true]) {
-      expect(resolveAiPolicy({ provider: 'ollama', privacyMode })).toMatchObject({
-        mode: 'offline',
-        allowed: false,
-      });
-    }
-  });
-
-  it('does not throw on corrupted input', () => {
-    for (const input of [null, undefined, 'x', 7, [], { provider: 5 }]) {
+    for (const input of [null, undefined, 'x', 7, []]) {
       expect(() => resolveAiPolicy(input as never)).not.toThrow();
+      expect(resolveAiPolicy(input as never).allowed).toBe(false);
+    }
+  });
+});
+
+describe('isLoopbackEndpoint', () => {
+  it('accepts literal loopback origins', () => {
+    for (const url of ['http://127.0.0.1', 'http://127.0.0.1:11434', 'http://localhost:8080', 'http://localhost:8080/']) {
+      expect(isLoopbackEndpoint(url)).toBe(true);
+    }
+  });
+
+  it('rejects remote, credentialed, pathful and malformed values', () => {
+    for (const url of [
+      'https://api.example.com',
+      'http://example.com:11434',
+      'https://127.0.0.1:11434',
+      'http://127.0.0.1.example.com',
+      'http://localhost@example.com',
+      'http://127.0.0.1:11434/v1',
+      'http://127.0.0.1:80',
+      'http://127.0.0.1:99999',
+      '',
+      42,
+      null,
+      undefined,
+    ]) {
+      expect(isLoopbackEndpoint(url)).toBe(false);
     }
   });
 });

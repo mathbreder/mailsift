@@ -4,6 +4,7 @@ export {
   isLocalAiRuntime,
   type LocalAiRuntime,
 } from './runtime.js';
+export { isLoopbackEndpoint } from './endpoint.js';
 export {
   NO_LOCAL_AI_CAPABILITIES,
   cancelledIfAborted,

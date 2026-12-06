@@ -296,9 +296,9 @@ describe('buildLogExport', () => {
 
 describe('redactSettingsForExport', () => {
   it('removes API keys from AI and threat-intel settings', () => {
-    const ai = redactSettingsForExport({ provider: 'openrouter', apiKey: 'sk-SYNTHETIC', baseUrl: 'https://openrouter.ai/api/v1' });
+    const ai = redactSettingsForExport({ provider: 'ollama', apiKey: 'sk-SYNTHETIC', baseUrl: 'http://127.0.0.1:11434/' });
     const ti = redactSettingsForExport({ enabled: true, virusTotalApiKey: 'vt-SYNTHETIC' });
-    expect(ai).toEqual({ provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1' });
+    expect(ai).toEqual({ provider: 'ollama', baseUrl: 'http://127.0.0.1:11434/' });
     expect(ti).toEqual({ enabled: true });
   });
 

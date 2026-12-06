@@ -29,7 +29,7 @@ The popup has four tabs, in this order:
 |-------------------------------------|------------|---------|
 | Histórico | `tabHistory` / `historySection` | Three groups of analyses (see History list) |
 | Análise automática | `tabQueue` / `queueSection` | Start/stop of automatic analysis, queue counters, session progress, and the automatic-analysis options |
-| Configurações | `tabSettings` / `settingsSection` | Security and privacy mode (see [privacy modes](../domain/privacy-modes.md)), AI provider, model, timeout, sender profile, automatic actions, threat intel, authentication |
+| Configurações | `tabSettings` / `settingsSection` | Security and privacy mode (Offline or Local AI; see [privacy modes](../domain/privacy-modes.md)), model, endpoint, timeout, sender profile, automatic actions, threat intel, authentication |
 | Logs | `tabLogs` / `logsSection` | Log viewer |
 
 The tab id `tabQueue` is kept from the earlier "Fila" tab; only the visible text and the `aria-label` changed.

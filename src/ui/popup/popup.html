@@ -246,19 +246,8 @@
         <select id="settingsPrivacyMode" class="field__select">
           <option value="offline">Offline (sem IA)</option>
           <option value="local">IA local (Ollama ou llama.cpp)</option>
-          <option value="external">IA externa (com autorização)</option>
         </select>
-        <label id="externalConsentField" class="field__label" hidden><input type="checkbox" id="settingsExternalConsent" /> Autorizo enviar o conteúdo dos e-mails ao provedor externo selecionado</label>
         <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="settingsProvider">Provedor</label>
-        <select id="settingsProvider" class="field__select">
-          <option value="ollama">Ollama</option>
-          <option value="openrouter">OpenRouter</option>
-          <option value="deepseek">DeepSeek</option>
-        </select>
       </div>
 
       <div class="field">
@@ -274,18 +263,9 @@
           <option value="llama3.2:3b"></option>
           <option value="mistral:7b"></option>
           <option value="gemma3:12b"></option>
-          <option value="deepseek-r1:8b"></option>
           <option value="qwen2.5:7b"></option>
         </datalist>
         <div id="modelStatus" class="settings__model-status" role="status"></div>
-      </div>
-
-      <div id="apiKeyField" class="field" hidden>
-        <label class="field__label" for="settingsApiKey">Chave API</label>
-        <div class="field__password">
-          <input type="password" id="settingsApiKey" class="field__input" placeholder="sk-…" />
-          <button type="button" id="toggleApiKey" class="field__toggle" title="Mostrar/ocultar chave" aria-label="Mostrar ou ocultar chave"><span aria-hidden="true">👁</span></button>
-        </div>
       </div>
 
       <div class="field">

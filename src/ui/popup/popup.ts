@@ -9,7 +9,7 @@
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
 import { resolveAiPolicy, type PrivacyMode } from '../../domain/privacy-mode.js';
-import { settingsRepo, getProviderDefaults, type AiSettings, type AiProvider } from '../../infrastructure/settings/settings.js';
+import { settingsRepo, type AiSettings } from '../../infrastructure/settings/settings.js';
 import {
   autoAnalysisSettingsRepo,
   type AutoAnalysisSettings,
@@ -941,18 +941,12 @@ queueRetryBtn.addEventListener('click', loadQueueStatus);
 
 // ── Settings ────────────────────────────────────────────────
 
-const providerEl = $('settingsProvider') as HTMLSelectElement;
 const baseUrlEl = $('settingsBaseUrl') as HTMLInputElement;
 const modelEl = $('settingsModel') as HTMLInputElement;
 const modelListEl = $('modelList') as HTMLDataListElement;
 const modelStatusEl = $('modelStatus');
-const apiKeyField = $('apiKeyField');
 const privacyModeEl = $('settingsPrivacyMode') as HTMLSelectElement;
-const externalConsentField = $('externalConsentField');
-const externalConsentEl = $('settingsExternalConsent') as HTMLInputElement;
 const privacyModeStatusEl = $('privacyModeStatus');
-const apiKeyEl = $('settingsApiKey') as HTMLInputElement;
-const toggleApiKeyBtn = $('toggleApiKey') as HTMLButtonElement;
 const timeoutEl = $('settingsTimeout') as HTMLInputElement;
 const saveStatusEl = $('saveStatus');
 const saveBtn = $('saveBtn') as HTMLButtonElement;
@@ -1067,11 +1061,6 @@ myEmailInputEl.addEventListener('keydown', (e) => {
   }
 });
 
-function updateFieldVisibility(provider: AiProvider): void {
-  const needsApiKey = provider === 'openrouter' || provider === 'deepseek';
-  apiKeyField.hidden = !needsApiKey;
-}
-
 async function fetchOllamaModels(): Promise<void> {
   modelStatusEl.textContent = 'Buscando modelos…';
   modelListEl.innerHTML = '';
@@ -1116,14 +1105,12 @@ async function fetchOllamaModels(): Promise<void> {
 
 function getFormValues(): AiSettings {
   return {
-    provider: providerEl.value as AiProvider,
+    provider: 'ollama',
     baseUrl: baseUrlEl.value.trim(),
     model: modelEl.value.trim(),
-    apiKey: apiKeyEl.value.trim() || undefined,
     timeout: parseInt(timeoutEl.value, 10) || 300,
     myEmails: [...myEmails],
     privacyMode: privacyModeEl.value as PrivacyMode,
-    externalAiConsent: externalConsentEl.checked,
     securityAiEnabled: currentSettings?.securityAiEnabled,
     runtime: currentSettings?.runtime,
     llamacppBaseUrl: currentSettings?.llamacppBaseUrl,
@@ -1132,35 +1119,26 @@ function getFormValues(): AiSettings {
 
 const PRIVACY_BLOCK_MESSAGES: Record<string, string> = {
   offline_mode: 'Modo offline: nenhuma chamada de IA é feita; só a análise determinística roda.',
-  external_provider_in_local_mode: 'Modo local: o provedor externo selecionado está bloqueado. Use Ollama ou mude para IA externa.',
-  external_consent_missing: 'Marque a autorização para enviar e-mails ao provedor externo.',
 };
 
 function updatePrivacyModeUi(): void {
-  externalConsentField.hidden = privacyModeEl.value !== 'external';
   const policy = resolveAiPolicy({
-    provider: providerEl.value,
     privacyMode: privacyModeEl.value,
-    externalAiConsent: externalConsentEl.checked,
   });
   privacyModeStatusEl.textContent = policy.blockReason ? PRIVACY_BLOCK_MESSAGES[policy.blockReason] ?? '' : '';
 }
 
 function applySettings(settings: AiSettings): void {
-  providerEl.value = settings.provider;
   baseUrlEl.value = settings.baseUrl;
   modelEl.value = settings.model;
-  apiKeyEl.value = settings.apiKey ?? '';
   timeoutEl.value = String(settings.timeout);
   myEmails = [...(settings.myEmails ?? [])];
   renderMyEmails();
-  updateFieldVisibility(settings.provider);
   const policy = resolveAiPolicy(settings);
   privacyModeEl.value = policy.mode;
-  externalConsentEl.checked = policy.externalAiConsent;
   updatePrivacyModeUi();
   currentSettings = settings;
-  if (settings.provider === 'ollama') {
+  if (policy.mode === 'local') {
     fetchOllamaModels();
   }
 }
@@ -1184,49 +1162,17 @@ function triggerAutoSave(): void {
   }, 500);
 }
 
-providerEl.addEventListener('change', () => {
-  const provider = providerEl.value as AiProvider;
-  const defaults = getProviderDefaults(provider);
-  baseUrlEl.value = defaults.baseUrl;
-  modelEl.value = '';
-  apiKeyEl.value = '';
-  updateFieldVisibility(provider);
-  updatePrivacyModeUi();
-  triggerAutoSave();
-  if (provider === 'ollama') {
-    fetchOllamaModels();
-  }
-});
-
 baseUrlEl.addEventListener('input', () => {
   triggerAutoSave();
 });
 
 privacyModeEl.addEventListener('change', () => {
-  if (privacyModeEl.value !== 'external') {
-    externalConsentEl.checked = false;
-  }
-  updatePrivacyModeUi();
-  triggerAutoSave();
-});
-externalConsentEl.addEventListener('change', () => {
   updatePrivacyModeUi();
   triggerAutoSave();
 });
 
 modelEl.addEventListener('input', triggerAutoSave);
-apiKeyEl.addEventListener('input', triggerAutoSave);
 timeoutEl.addEventListener('input', triggerAutoSave);
-
-toggleApiKeyBtn.addEventListener('click', () => {
-  if (apiKeyEl.type === 'password') {
-    apiKeyEl.type = 'text';
-    toggleApiKeyBtn.textContent = '🙈';
-  } else {
-    apiKeyEl.type = 'password';
-    toggleApiKeyBtn.textContent = '👁️';
-  }
-});
 
 // ── Export / Import / Save ──────────────────────────────────
 
@@ -1305,16 +1251,10 @@ async function importSettings(): Promise<void> {
         return;
       }
 
-      const [currentAi, currentThreatIntel] = await Promise.all([
-        settingsRepo.get(),
-        threatIntelSettingsRepo.get(),
-      ]);
+      const currentThreatIntel = await threatIntelSettingsRepo.get();
 
       await Promise.all([
-        settingsRepo.save({
-          ...data.aiSettings,
-          apiKey: data.aiSettings.apiKey ?? currentAi.apiKey,
-        }),
+        settingsRepo.save(data.aiSettings),
         autoAnalysisSettingsRepo.save(data.autoAnalysisSettings),
         automaticActionsSettingsRepo.save(data.automaticActionsSettings),
         threatIntelSettingsRepo.save({
@@ -1376,25 +1316,12 @@ testBtn.addEventListener('click', async () => {
   testResultEl.textContent = '';
   testResultEl.className = 'settings__test-result';
   try {
-    let reachable = false;
-    let detail = '';
-    if (settings.provider === 'ollama') {
-      const result = await (browser as any).ollamaBridge.healthCheck();
-      reachable = result.reachable;
-      detail = reachable ? 'conectado' : 'sem resposta';
-    } else {
-      const url = `${settings.baseUrl.replace(/\/+$/, '')}/models`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), (settings.timeout || 300) * 1000);
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: settings.apiKey ? { 'Authorization': `Bearer ${settings.apiKey}` } : undefined,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      reachable = response.ok;
-      detail = reachable ? 'conexão OK' : `HTTP ${response.status}`;
+    if (resolveAiPolicy(settings).mode !== 'local') {
+      throw new Error('Modo offline: nenhuma conexão de IA é feita.');
     }
+    const result = await (browser as any).ollamaBridge.healthCheck();
+    const reachable: boolean = result.reachable;
+    const detail = reachable ? 'conectado' : 'sem resposta';
     if (reachable) {
       testResultEl.textContent = `✓ Conexão OK (${detail})`;
       testResultEl.className = 'settings__test-result settings__test-result--success';
@@ -1416,16 +1343,6 @@ async function loadSettings(): Promise<void> {
   try {
     const settings = await settingsRepo.get();
     applySettings(settings);
-    if (settings.provider !== 'ollama' && !settings.model) {
-      const defaults: Record<string, string> = {
-        openrouter: 'openai/gpt-4o-mini',
-        deepseek: 'deepseek-chat',
-      };
-      if (defaults[settings.provider]) {
-        modelEl.value = defaults[settings.provider];
-        triggerAutoSave();
-      }
-    }
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Erro ao carregar configurações';
     showSaveStatus('error', msg);
