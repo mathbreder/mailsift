@@ -179,15 +179,21 @@ export class AnalyzeEmailSecurityUseCase {
    * back to whatever is currently selected in the active mail tab.
    * @param trigger - `'manual'` (always notifies) or `'auto'` (notifies
    * only when `riskScore >= 61`; errors are logged but never popped up).
+   * @param options.announceStart - Shows the "security analysis started"
+   * notification. Defaults to true; the combined analysis turns it off and
+   * announces the start itself.
    */
   async execute(
     messageId?: number,
-    trigger: 'manual' | 'auto' = 'manual'
+    trigger: 'manual' | 'auto' = 'manual',
+    options: { announceStart?: boolean } = {}
   ): Promise<void> {
     const silentErrors = trigger === 'auto';
 
     try {
-      await this.notificationService.showAnalysisStarted({ silent: silentErrors });
+      if (options.announceStart !== false) {
+        await this.notificationService.showAnalysisStarted({ silent: silentErrors, scope: 'security' });
+      }
 
       const settings = await settingsRepo.get();
       const automaticActionsSettings = await automaticActionsSettingsRepo.get();

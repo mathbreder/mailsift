@@ -85,7 +85,8 @@ export class ClassifySelectedEmailUseCase {
    */
   async execute(
     messageId?: number,
-    trigger: 'manual' | 'auto' = 'manual'
+    trigger: 'manual' | 'auto' = 'manual',
+    options: { notifySuccess?: boolean } = {}
   ): Promise<ExecuteOutcome> {
     const silentErrors = trigger === 'auto';
 
@@ -219,7 +220,7 @@ export class ClassifySelectedEmailUseCase {
       // notifications are AnalyzeEmailSecurityUseCase's responsibility
       // (its own riskScore threshold), which runs as a follow-up step
       // after this use case succeeds (see the scheduler and background.ts).
-      const silentSuccess = trigger === 'auto';
+      const silentSuccess = trigger === 'auto' || options.notifySuccess === false;
       await this.notificationService.showClassificationResult(
         classification,
         gateDecision === 'warn' && injectionCheck.patterns.length > 0 ? injectionCheck : undefined,

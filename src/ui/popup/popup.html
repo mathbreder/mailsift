@@ -246,11 +246,11 @@
       <fieldset class="settings__section">
         <legend class="settings__legend">Segurança e privacidade</legend>
         <div class="field">
-          <label class="field__label" for="settingsPrivacyMode">Modo de segurança e privacidade</label>
-          <select id="settingsPrivacyMode" class="field__select" aria-describedby="privacyModeStatus">
-            <option value="offline">Offline (sem IA)</option>
-            <option value="local">IA local (Ollama ou llama.cpp)</option>
-          </select>
+          <label class="field__label">
+            <input type="checkbox" id="settingsPrivacyMode" role="switch" aria-describedby="privacyModeStatus privacyModeHint" />
+            IA local ativa (Ollama ou llama.cpp)
+          </label>
+          <p id="privacyModeHint" class="field__hint">Desligada, o Mailsift faz só análise estática, sem nenhuma chamada de IA.</p>
           <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
         </div>
 
