@@ -56,7 +56,7 @@ export interface DetectedSignal {
 export type AiUnavailableReason = 'ai_unavailable' | 'ai_timeout' | 'ai_contract_error';
 
 /** Why the AI was not consulted at all (MS-17). */
-export type AiSkipReason = 'disabled' | 'prompt_injection_detected';
+export type AiSkipReason = 'disabled';
 
 /**
  * Outcome of the optional AI complement. The deterministic verdict never

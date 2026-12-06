@@ -50,7 +50,6 @@ function evidence(overrides: Partial<DeterministicEvidence> = {}): Deterministic
     riskScore: 0,
     signals: [],
     coverage: VERIFIED,
-    injectionDetected: false,
     ...overrides,
   };
 }
@@ -78,12 +77,6 @@ describe('deterministicClassificationOf (no AI input)', () => {
       'possible_phishing',
     ],
     ['score of 100', evidence({ riskScore: 100, signals: [CRITICAL] }), 'possible_phishing'],
-    ['injection attempt with clean signals', evidence({ injectionDetected: true }), 'needs_manual_review'],
-    [
-      'injection attempt with a trust mark',
-      evidence({ injectionDetected: true, signals: [TRUST] }),
-      'needs_manual_review',
-    ],
   ])('%s', (_name, input, expected) => {
     expect(deterministicClassificationOf(input)).toBe(expected);
   });
@@ -183,13 +176,12 @@ describe('isSecurityClassification', () => {
 describe('deterministic text output', () => {
   it('builds reasons from fixed labels and never from signal explanations', () => {
     const reasons = deterministicReasons(
-      evidence({ riskScore: 30, signals: [CRITICAL, CRITICAL], coverage: UNKNOWN, injectionDetected: true })
+      evidence({ riskScore: 30, signals: [CRITICAL, CRITICAL], coverage: UNKNOWN })
     );
     expect(reasons).toContain(CRITICAL.label);
     expect(reasons.filter((reason) => reason === CRITICAL.label)).toHaveLength(1);
     expect(JSON.stringify(reasons)).not.toContain(MARKER);
     expect(reasons).toContain('Autenticação do remetente não verificável.');
-    expect(reasons).toContain('Tentativa de injeção de prompt detectada no conteúdo.');
   });
 
   it('has a summary for every classification and no email text', () => {
@@ -202,7 +194,6 @@ describe('deterministic text output', () => {
   it('returns no note when the AI was applied and a note for every other status', () => {
     expect(aiStatusNote({ state: 'applied' })).toBeUndefined();
     expect(aiStatusNote({ state: 'skipped', reason: 'disabled' })).toContain('desativada');
-    expect(aiStatusNote({ state: 'skipped', reason: 'prompt_injection_detected' })).toContain('injeção');
     expect(aiStatusNote({ state: 'unavailable', reason: 'ai_unavailable' })).toContain('indisponível');
     expect(aiStatusNote({ state: 'unavailable', reason: 'ai_timeout' })).toContain('prazo');
     expect(aiStatusNote({ state: 'unavailable', reason: 'ai_contract_error' })).toContain('contrato');

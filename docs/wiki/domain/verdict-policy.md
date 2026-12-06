@@ -120,9 +120,29 @@ Scope of MS-17 (issue #18): the security verdict is complete without the AI. The
 
 | Field | Meaning |
 |---|---|
-| `deterministicClassification` | Computed by `deterministicClassificationOf` from `riskScore`, `detectedSignals`, `coverage` and the injection flag. No AI input. |
+| `deterministicClassification` | Computed by `deterministicClassificationOf` from `riskScore`, `detectedSignals` and `coverage`. No AI input. |
 | `classification` | The final value. Equals the deterministic one, or the AI proposal merged by `mergeAiProposal` when the proposal is higher. |
-| `aiStatus` | `applied`, `skipped` (with `disabled` or `prompt_injection_detected`), or `unavailable` (with `ai_unavailable`, `ai_timeout` or `ai_contract_error`). |
+| `aiStatus` | `applied`, `skipped` (with `disabled`), or `unavailable` (with `ai_unavailable`, `ai_timeout` or `ai_contract_error`). |
+
+### Prompt-injection gate
+
+The gate is `injectionGate(score)` in `src/domain/injection-gate.ts`. It is pure and has no dependencies. The score is the `confidence` field of `InjectionSuspicion`, produced by `detectPromptInjection` in `src/domain/prompt-injection-detector.ts` (sum of the matched pattern weights, capped at 100). The bands follow the security model in `CLAUDE.md`: scores of 30 (medium) or 60 (high) block classification entirely, and low-severity matches proceed with a warning.
+
+| Score | Decision | Effect |
+|---|---|---|
+| 0 | `normal` | Full analysis, AI allowed. |
+| 1 to 29 | `warn` | Full analysis, AI allowed. A fixed warning note is added to `reasons` and a log line is written. Neither contains email content. |
+| 30 to 59 | `block` | No signal collection, no AI call, no tags, no verdict. Only a failed history entry (metadata and the error text, no classification). |
+| 60 or more | `block` | Same as 30 to 59. |
+| Missing, negative, `NaN`, infinite or not a number | `block` | Fails closed, same as 30 to 59. |
+
+The constants are `INJECTION_MEDIUM_SCORE` (30) and `INJECTION_HIGH_SCORE` (60). The gate runs in `runPassiveAnalysis` before any signal collection, so a blocked message returns `injection-detected` as on `main`, and `AnalyzeEmailSecurityUseCase` stops before the AI client is created. The block does not depend on whether the AI is enabled.
+
+Blocking under injection also means that no deterministic evidence is collected for that message. Collecting evidence from a message that carries an injection attempt is a separate topic, handled in another issue.
+
+### Scope of AI independence
+
+AI independence covers only an AI that is disabled, unavailable, timed out or returning an invalid response. It does not relax the injection gate. The AI path maps failures by their typed class (`AiTransportError` with code `TIMEOUT`, `AiParseError`, `AiSchemaError`), whether the client returns them as a failure or throws them, so any provider that implements the same client interface behaves the same way.
 
 ### Deterministic classification
 
@@ -131,10 +151,9 @@ Rules, in order. The first match wins:
 1. Malformed score (not finite, below 0 or above 100) or a signal list that is not a list: `needs_manual_review`.
 2. `riskScore >= 61` (`POSSIBLE_PHISHING_SCORE_FLOOR`): `possible_phishing`.
 3. `riskScore >= 20` (`ESCALATION_SCORE_FLOOR`), or any `critical` signal: `suspicious`. A critical signal is never reported as safe.
-4. Injection attempt in the content: `needs_manual_review`.
-5. `known_trusted_sender` and no critical evidence: `trusted`.
-6. Unknown coverage: `needs_manual_review`.
-7. Otherwise: `probably_safe`.
+4. `known_trusted_sender` and no critical evidence: `trusted`.
+5. Unknown coverage: `needs_manual_review`.
+6. Otherwise: `probably_safe`.
 
 Rule 3 is the only place where a critical signal changes the result, and it is not reduced by trust. The result is not passed through `constrainClassification` again, because the rules above already satisfy it.
 
@@ -156,7 +175,7 @@ So the AI cannot lower a verdict, cannot erase a critical signal, and cannot rai
 |---|---|---|---|
 | AI enabled, valid response | deterministic, raised by the merge when the AI is higher | `applied` | verdict with the AI summary and reasons |
 | `securityAiEnabled: false` in settings | deterministic | `skipped`, `disabled` | verdict, no transport call |
-| Injection attempt detected | deterministic, at least `needs_manual_review` | `skipped`, `prompt_injection_detected` | verdict, no transport call |
+| Injection score of 30 or more, or malformed | blocked, no verdict | not applicable | failed history entry only (see the injection gate) |
 | Connection failure or HTTP error | deterministic | `unavailable`, `ai_unavailable` | verdict |
 | Timeout | deterministic | `unavailable`, `ai_timeout` | verdict |
 | Contract error after the retry (`security-v1`) | deterministic | `unavailable`, `ai_contract_error` | verdict |

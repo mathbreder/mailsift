@@ -1,4 +1,4 @@
-import { AiParseError, AiSchemaError, AiTransportError } from '../shared/errors.js';
+import { AiParseError, AiSchemaError, AiTransportError, PromptInjectionDetectedError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
 import {
   constrainClassification,
@@ -11,10 +11,11 @@ import {
   deterministicClassificationOf,
   deterministicReasons,
   deterministicSummary,
+  INJECTION_WARNING_NOTE,
   mergeAiProposal,
   type DeterministicEvidence,
 } from '../domain/deterministic-verdict.js';
-import { runPassiveAnalysis } from './passive-analysis-pipeline.js';
+import { runPassiveAnalysis, type InjectionDetector } from './passive-analysis-pipeline.js';
 import { authVerificationSettingsRepo } from '../infrastructure/settings/auth-verification-settings.js';
 import { domainOf, extractDisplayName } from '../domain/email-address.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
@@ -33,6 +34,7 @@ import { ThunderbirdMessageActionService } from '../infrastructure/thunderbird/t
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import { settingsRepo, type AiSettings } from '../infrastructure/settings/settings.js';
 import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
+import type { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
 import { buildSecurityVerdictPrompt } from '../infrastructure/prompts/security-verdict.prompt.js';
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
 import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
@@ -44,6 +46,16 @@ import { analysisConfidenceOf } from '../domain/analysis-coverage.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 
 const log = logger.scoped('security');
+
+/**
+ * Replaceable collaborators. Production uses the defaults; tests inject a
+ * fixed injection score, a fake AI client and a recording tag service.
+ */
+export interface AnalyzeEmailSecurityDeps {
+  detectInjection?: InjectionDetector;
+  createAiClient?: (settings: AiSettings) => OllamaClient;
+  tagService?: Pick<ThunderbirdTagService, 'applySecurityVerdictTags'>;
+}
 
 /** Input the AI complement needs. Email text is passed only to the prompt builder. */
 interface AiPromptInput {
@@ -59,7 +71,7 @@ interface AiOutcome {
 }
 
 /** Maps a failed AI request to the reason recorded on the verdict. Fixed codes only. */
-function unavailableReasonOf(error: unknown): AiUnavailableReason {
+export function unavailableReasonOf(error: unknown): AiUnavailableReason {
   if (error instanceof AiParseError || error instanceof AiSchemaError) return 'ai_contract_error';
   if (error instanceof AiTransportError && error.code === 'TIMEOUT') return 'ai_timeout';
   return 'ai_unavailable';
@@ -118,18 +130,22 @@ export function buildSenderObservation(
  * Main flow (MS-17: the deterministic verdict does not depend on the AI):
  * 1. Read the selected email (own read — independent of whatever
  *    organizational classification may have already run on it)
- * 2. Run the deterministic analysis: prompt-injection screening and signal
- *    detection, informed by the sender's local behavioral profile. No AI.
- * 3. Compute the deterministic classification from signals, score, coverage
- *    and the injection flag.
- * 4. Optional AI complement: skipped when disabled in settings or when an
- *    injection attempt is detected; otherwise one contract-validated request.
- *    A failure of any kind (transport, timeout, contract) only records the
- *    reason. The AI can raise the classification, never lower it.
- * 5. Apply security-dimension tags
- * 5a. Update the sender's local behavioral profile with this observation
- * 6. Show notification with the verdict
- * 7. Save to the security verdict history
+ * 2. Prompt-injection gate (`injectionGate`, bands from `CLAUDE.md`): a score
+ *    of 30 or more, or a malformed score, blocks everything. No signals, no
+ *    AI, no tags, no verdict, and only a failed history entry is stored. A
+ *    score of 1 to 29 proceeds and adds a fixed warning to the reasons.
+ * 3. Run the deterministic signal detection, informed by the sender's local
+ *    behavioral profile. No AI.
+ * 4. Compute the deterministic classification from signals, score and
+ *    coverage.
+ * 5. Optional AI complement: skipped when disabled in settings; otherwise
+ *    one contract-validated request. A failure of any kind (transport,
+ *    timeout, contract) only records the reason. The AI can raise the
+ *    classification, never lower it.
+ * 6. Apply security-dimension tags
+ * 6a. Update the sender's local behavioral profile with this observation
+ * 7. Show notification with the verdict
+ * 8. Save to the security verdict history
  *
  * Never throws — every failure path logs and shows a friendly error
  * (silenced for `trigger: 'auto'`), matching
@@ -139,13 +155,17 @@ export function buildSenderObservation(
  */
 export class AnalyzeEmailSecurityUseCase {
   private readonly emailReader: ThunderbirdEmailReader;
-  private readonly tagService: ThunderbirdTagService;
+  private readonly tagService: Pick<ThunderbirdTagService, 'applySecurityVerdictTags'>;
+  private readonly detectInjection: InjectionDetector | undefined;
+  private readonly createAiClient: (settings: AiSettings) => OllamaClient;
   private readonly messageActionService: ThunderbirdMessageActionService;
   private readonly notificationService: ThunderbirdNotificationService;
 
-  constructor() {
+  constructor(deps: AnalyzeEmailSecurityDeps = {}) {
     this.emailReader = new ThunderbirdEmailReader();
-    this.tagService = new ThunderbirdTagService();
+    this.tagService = deps.tagService ?? new ThunderbirdTagService();
+    this.detectInjection = deps.detectInjection;
+    this.createAiClient = deps.createAiClient ?? createOllamaClient;
     this.messageActionService = new ThunderbirdMessageActionService();
     this.notificationService = new ThunderbirdNotificationService();
   }
@@ -203,19 +223,36 @@ export class AnalyzeEmailSecurityUseCase {
           },
         },
         senderProfile,
+        detectInjection: this.detectInjection,
       });
 
-      const { signals, riskScore, coverage, injection } = passive;
-      const evidence: DeterministicEvidence = {
-        riskScore,
-        signals,
-        coverage,
-        injectionDetected: injection.detected,
-      };
-
-      if (injection.detected) {
+      if (passive.status === 'injection-detected') {
+        const injectionCheck = passive.injection;
         log.warn(
           `Prompt injection detected during security analysis of email #${email.id}.`
+        );
+        const injectionError = new PromptInjectionDetectedError(
+          [...(injectionCheck.patterns ?? [])],
+          injectionCheck.severity
+        );
+        await securityVerdictHistoryRepo.add({
+          model,
+          emailSubject: email.subject,
+          emailFrom: email.sender,
+          messageId: email.id,
+          success: false,
+          error: injectionError.message,
+        });
+        await this.notificationService.showError(injectionError, { silent: silentErrors });
+        return;
+      }
+
+      const { signals, riskScore, coverage, injectionWarning } = passive;
+      const evidence: DeterministicEvidence = { riskScore, signals, coverage };
+
+      if (injectionWarning) {
+        log.warn(
+          `Low-severity prompt injection patterns in email #${email.id}; analysis continues with a warning.`
         );
       }
 
@@ -227,7 +264,10 @@ export class AnalyzeEmailSecurityUseCase {
         evidence
       );
 
-      const verdict = this.buildVerdict(evidence, deterministicClassification, aiOutcome);
+      const baseVerdict = this.buildVerdict(evidence, deterministicClassification, aiOutcome);
+      const verdict: SecurityVerdict = injectionWarning
+        ? { ...baseVerdict, reasons: [...baseVerdict.reasons, INJECTION_WARNING_NOTE] }
+        : baseVerdict;
 
       const tagResult = await this.tagService.applySecurityVerdictTags(email.id, verdict);
 
@@ -319,12 +359,9 @@ export class AnalyzeEmailSecurityUseCase {
     if (settings.securityAiEnabled === false) {
       return { status: { state: 'skipped', reason: 'disabled' } };
     }
-    if (evidence.injectionDetected) {
-      return { status: { state: 'skipped', reason: 'prompt_injection_detected' } };
-    }
 
     try {
-      const client = createOllamaClient(settings);
+      const client = this.createAiClient(settings);
       const model = resolveModel(settings);
       const prompt = buildSecurityVerdictPrompt({
         subject: input.subject,
@@ -344,9 +381,10 @@ export class AnalyzeEmailSecurityUseCase {
       const reason = unavailableReasonOf(result.error);
       log.warn(`AI complement unavailable (${reason}); using the deterministic verdict.`);
       return { status: { state: 'unavailable', reason } };
-    } catch {
-      log.warn('AI complement unavailable (ai_unavailable); using the deterministic verdict.');
-      return { status: { state: 'unavailable', reason: 'ai_unavailable' } };
+    } catch (error) {
+      const reason = unavailableReasonOf(error);
+      log.warn(`AI complement unavailable (${reason}); using the deterministic verdict.`);
+      return { status: { state: 'unavailable', reason } };
     }
   }
 

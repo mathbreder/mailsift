@@ -2,7 +2,7 @@
  * Deterministic verdict and the AI complement policy (MS-17).
  *
  * `deterministicClassificationOf` produces a complete classification from
- * the signals, the score, the coverage and the injection check alone. It does
+ * the signals, the score and the coverage alone. It does
  * not depend on any AI output, so the verdict exists when the AI is disabled,
  * slow, failing or returning a malformed contract.
  *
@@ -38,7 +38,6 @@ export interface DeterministicEvidence {
   riskScore: number;
   signals: readonly DetectedSignal[];
   coverage: AnalysisCoverage;
-  injectionDetected: boolean;
 }
 
 const SEVERITY_RANK: Record<SecurityClassification, number> = {
@@ -61,11 +60,14 @@ const DETERMINISTIC_SUMMARIES: Record<SecurityClassification, string> = {
 
 const AI_STATUS_NOTES = {
   disabled: 'IA desativada nas configurações: veredito apenas determinístico.',
-  injection: 'IA não consultada: tentativa de injeção de prompt detectada no conteúdo.',
   ai_unavailable: 'IA indisponível: veredito apenas determinístico.',
   ai_timeout: 'IA não respondeu no prazo: veredito apenas determinístico.',
   ai_contract_error: 'Resposta da IA fora do contrato: veredito apenas determinístico.',
 } as const;
+
+/** Fixed note added to the reasons when the injection gate warned (score 1 to 29). */
+export const INJECTION_WARNING_NOTE =
+  'Padrões de baixa severidade de injeção de prompt foram detectados; a análise prosseguiu com aviso.';
 
 /** Type guard for the closed set of security classifications. */
 export function isSecurityClassification(value: unknown): value is SecurityClassification {
@@ -87,13 +89,12 @@ function hasCriticalSignal(signals: readonly DetectedSignal[]): boolean {
  * 2. Score at or above `POSSIBLE_PHISHING_SCORE_FLOOR`: `possible_phishing`.
  * 3. Score at or above `ESCALATION_SCORE_FLOOR`, or any critical signal:
  *    `suspicious`. A critical signal is never reported as safe.
- * 4. Injection attempt in the content: `needs_manual_review`.
- * 5. User trust mark (`known_trusted_sender`) and no critical evidence: `trusted`.
- * 6. Unknown coverage: `needs_manual_review`, since silence is not safety.
- * 7. Otherwise: `probably_safe`.
+ * 4. User trust mark (`known_trusted_sender`) and no critical evidence: `trusted`.
+ * 5. Unknown coverage: `needs_manual_review`, since silence is not safety.
+ * 6. Otherwise: `probably_safe`.
  */
 export function deterministicClassificationOf(evidence: DeterministicEvidence): SecurityClassification {
-  const { riskScore, signals, coverage, injectionDetected } = evidence;
+  const { riskScore, signals, coverage } = evidence;
   if (!isValidScore(riskScore) || !Array.isArray(signals)) {
     return 'needs_manual_review';
   }
@@ -102,9 +103,6 @@ export function deterministicClassificationOf(evidence: DeterministicEvidence): 
   }
   if (riskScore >= ESCALATION_SCORE_FLOOR || hasCriticalSignal(signals)) {
     return 'suspicious';
-  }
-  if (injectionDetected) {
-    return 'needs_manual_review';
   }
   if (signals.some((signal) => signal.code === 'known_trusted_sender')) {
     return 'trusted';
@@ -148,7 +146,7 @@ export function deterministicSummary(classification: SecurityClassification): st
 
 /**
  * Reasons for a verdict built without the AI: the detector's fixed labels
- * (unique, in detection order), plus notes for coverage and injection. Signal
+ * (unique, in detection order), plus a note for unknown coverage. Signal
  * explanations are not used, because they may contain text from the email.
  */
 export function deterministicReasons(evidence: DeterministicEvidence): string[] {
@@ -163,9 +161,6 @@ export function deterministicReasons(evidence: DeterministicEvidence): string[] 
   if (readCoverageLevel(evidence.coverage) === 'unknown') {
     reasons.push('Autenticação do remetente não verificável.');
   }
-  if (evidence.injectionDetected) {
-    reasons.push('Tentativa de injeção de prompt detectada no conteúdo.');
-  }
   return reasons;
 }
 
@@ -173,7 +168,7 @@ export function deterministicReasons(evidence: DeterministicEvidence): string[] 
 export function aiStatusNote(status: AiComplementStatus): string | undefined {
   if (status.state === 'applied') return undefined;
   if (status.state === 'skipped') {
-    return status.reason === 'disabled' ? AI_STATUS_NOTES.disabled : AI_STATUS_NOTES.injection;
+    return AI_STATUS_NOTES.disabled;
   }
   return AI_STATUS_NOTES[status.reason];
 }
