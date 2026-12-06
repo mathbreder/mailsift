@@ -4,6 +4,7 @@ import { ExperimentOllamaClient } from './experiment-ollama-client.js';
 import { GenericOpenAIClient } from './generic-openai-client.js';
 import { createLlamaCppClient } from '../llamacpp/llamacpp-client.js';
 import { DEFAULT_LOCAL_AI_RUNTIME, isLocalAiRuntime } from '../../domain/local-ai/index.js';
+import { resolveAiPolicy } from '../../domain/privacy-mode.js';
 import { AiTransportError } from '../../shared/errors.js';
 import { fail } from '../../shared/result.js';
 import type { AiSettings } from '../settings/settings.js';
@@ -13,6 +14,18 @@ import type { AiSettings } from '../settings/settings.js';
  * only supported transport. OpenAI-compatible providers use their own client.
  */
 export function createOllamaClient(settings: AiSettings): OllamaClient {
+  const policy = resolveAiPolicy(settings);
+  if (!policy.allowed) {
+    return {
+      chat: async () =>
+        fail(
+          new AiTransportError(
+            'TRANSPORT_INVALID',
+            `AI is blocked by the privacy mode (${policy.blockReason}).`
+          )
+        ),
+    };
+  }
   switch (settings.provider) {
     case 'ollama':
       return createLocalRuntimeClient(settings);

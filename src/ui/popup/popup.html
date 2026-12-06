@@ -242,6 +242,17 @@
 
     <div id="settingsSection" class="tab-content settings" role="tabpanel" aria-labelledby="tabSettings" hidden>
       <div class="field">
+        <label class="field__label" for="settingsPrivacyMode">Modo de segurança e privacidade</label>
+        <select id="settingsPrivacyMode" class="field__select">
+          <option value="offline">Offline (sem IA)</option>
+          <option value="local">IA local (Ollama ou llama.cpp)</option>
+          <option value="external">IA externa (com autorização)</option>
+        </select>
+        <label id="externalConsentField" class="field__label" hidden><input type="checkbox" id="settingsExternalConsent" /> Autorizo enviar o conteúdo dos e-mails ao provedor externo selecionado</label>
+        <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
+      </div>
+
+      <div class="field">
         <label class="field__label" for="settingsProvider">Provedor</label>
         <select id="settingsProvider" class="field__select">
           <option value="ollama">Ollama</option>

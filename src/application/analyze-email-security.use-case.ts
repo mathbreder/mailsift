@@ -32,6 +32,7 @@ import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbir
 import { ThunderbirdTagService } from '../infrastructure/thunderbird/thunderbird-tag-service.js';
 import { ThunderbirdMessageActionService } from '../infrastructure/thunderbird/thunderbird-message-action-service.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
+import { resolveAiPolicy } from '../domain/privacy-mode.js';
 import { settingsRepo, type AiSettings } from '../infrastructure/settings/settings.js';
 import { createOllamaClient, resolveModel } from '../infrastructure/ollama/ollama-client-factory.js';
 import type { OllamaClient } from '../infrastructure/ollama/ollama-client.js';
@@ -356,7 +357,7 @@ export class AnalyzeEmailSecurityUseCase {
     input: AiPromptInput,
     evidence: DeterministicEvidence
   ): Promise<AiOutcome> {
-    if (settings.securityAiEnabled === false) {
+    if (settings.securityAiEnabled === false || !resolveAiPolicy(settings).allowed) {
       return { status: { state: 'skipped', reason: 'disabled' } };
     }
 

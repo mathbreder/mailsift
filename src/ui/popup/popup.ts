@@ -8,6 +8,7 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import { resolveAiPolicy, type PrivacyMode } from '../../domain/privacy-mode.js';
 import { settingsRepo, getProviderDefaults, type AiSettings, type AiProvider } from '../../infrastructure/settings/settings.js';
 import {
   autoAnalysisSettingsRepo,
@@ -946,6 +947,10 @@ const modelEl = $('settingsModel') as HTMLInputElement;
 const modelListEl = $('modelList') as HTMLDataListElement;
 const modelStatusEl = $('modelStatus');
 const apiKeyField = $('apiKeyField');
+const privacyModeEl = $('settingsPrivacyMode') as HTMLSelectElement;
+const externalConsentField = $('externalConsentField');
+const externalConsentEl = $('settingsExternalConsent') as HTMLInputElement;
+const privacyModeStatusEl = $('privacyModeStatus');
 const apiKeyEl = $('settingsApiKey') as HTMLInputElement;
 const toggleApiKeyBtn = $('toggleApiKey') as HTMLButtonElement;
 const timeoutEl = $('settingsTimeout') as HTMLInputElement;
@@ -1117,7 +1122,28 @@ function getFormValues(): AiSettings {
     apiKey: apiKeyEl.value.trim() || undefined,
     timeout: parseInt(timeoutEl.value, 10) || 300,
     myEmails: [...myEmails],
+    privacyMode: privacyModeEl.value as PrivacyMode,
+    externalAiConsent: externalConsentEl.checked,
+    securityAiEnabled: currentSettings?.securityAiEnabled,
+    runtime: currentSettings?.runtime,
+    llamacppBaseUrl: currentSettings?.llamacppBaseUrl,
   };
+}
+
+const PRIVACY_BLOCK_MESSAGES: Record<string, string> = {
+  offline_mode: 'Modo offline: nenhuma chamada de IA é feita; só a análise determinística roda.',
+  external_provider_in_local_mode: 'Modo local: o provedor externo selecionado está bloqueado. Use Ollama ou mude para IA externa.',
+  external_consent_missing: 'Marque a autorização para enviar e-mails ao provedor externo.',
+};
+
+function updatePrivacyModeUi(): void {
+  externalConsentField.hidden = privacyModeEl.value !== 'external';
+  const policy = resolveAiPolicy({
+    provider: providerEl.value,
+    privacyMode: privacyModeEl.value,
+    externalAiConsent: externalConsentEl.checked,
+  });
+  privacyModeStatusEl.textContent = policy.blockReason ? PRIVACY_BLOCK_MESSAGES[policy.blockReason] ?? '' : '';
 }
 
 function applySettings(settings: AiSettings): void {
@@ -1129,6 +1155,10 @@ function applySettings(settings: AiSettings): void {
   myEmails = [...(settings.myEmails ?? [])];
   renderMyEmails();
   updateFieldVisibility(settings.provider);
+  const policy = resolveAiPolicy(settings);
+  privacyModeEl.value = policy.mode;
+  externalConsentEl.checked = policy.externalAiConsent;
+  updatePrivacyModeUi();
   currentSettings = settings;
   if (settings.provider === 'ollama') {
     fetchOllamaModels();
@@ -1161,6 +1191,7 @@ providerEl.addEventListener('change', () => {
   modelEl.value = '';
   apiKeyEl.value = '';
   updateFieldVisibility(provider);
+  updatePrivacyModeUi();
   triggerAutoSave();
   if (provider === 'ollama') {
     fetchOllamaModels();
@@ -1168,6 +1199,18 @@ providerEl.addEventListener('change', () => {
 });
 
 baseUrlEl.addEventListener('input', () => {
+  triggerAutoSave();
+});
+
+privacyModeEl.addEventListener('change', () => {
+  if (privacyModeEl.value !== 'external') {
+    externalConsentEl.checked = false;
+  }
+  updatePrivacyModeUi();
+  triggerAutoSave();
+});
+externalConsentEl.addEventListener('change', () => {
+  updatePrivacyModeUi();
   triggerAutoSave();
 });
 

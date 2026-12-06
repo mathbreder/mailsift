@@ -13,6 +13,7 @@
 import { logger } from '../../shared/logger.js';
 import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
 import type { LocalAiRuntime } from '../../domain/local-ai/index.js';
+import type { PrivacyMode } from '../../domain/privacy-mode.js';
 
 const log = logger.scoped('settings');
 
@@ -53,6 +54,19 @@ export interface AiSettings {
    * `baseUrl` so the Ollama setting is never reused for another runtime.
    */
   llamacppBaseUrl?: string;
+  /**
+   * Security and privacy mode (MS-20). Absent means the pre-MS-20 behavior:
+   * `local` for the ollama provider, `external` for openrouter/deepseek.
+   * An unrecognized stored value is read as `offline`.
+   * Always interpret it through `resolveAiPolicy`, never directly.
+   */
+  privacyMode?: PrivacyMode;
+  /**
+   * Explicit authorization to send email content to an external provider.
+   * Required in `external` mode; absent means not authorized, except for
+   * settings saved before MS-20 that already used an external provider.
+   */
+  externalAiConsent?: boolean;
 }
 
 /** Storage key used for the settings object. */
