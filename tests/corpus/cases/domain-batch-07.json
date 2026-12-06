@@ -1,0 +1,68 @@
+[
+  {
+    "id": "dom-031",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-lookalike-char",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain swaps or doubles characters of a placeholder brand (for example a zero for an o); the author defines these as typosquats of the brand label."
+    },
+    "message": {
+      "subject": "Brand A order update",
+      "fromAddress": "orders@brand-aa.example.net",
+      "textBody": "Your order has an update. Review it at https://brand-aa.example.net/orders."
+    }
+  },
+  {
+    "id": "dom-032",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-lookalike-char",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain swaps or doubles characters of a placeholder brand (for example a zero for an o); the author defines these as typosquats of the brand label."
+    },
+    "message": {
+      "subject": "Brand B account notice",
+      "fromAddress": "notice@br4nd-b.example.org",
+      "textBody": "Your account has a notice waiting. Read it at https://br4nd-b.example.org/notice."
+    }
+  },
+  {
+    "id": "dom-033",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-lookalike-char",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The sender domain swaps or doubles characters of a placeholder brand (for example a zero for an o); the author defines these as typosquats of the brand label."
+    },
+    "message": {
+      "subject": "Brand C invoice reminder",
+      "fromAddress": "billing@brand-c0.example.com",
+      "textBody": "An invoice is due. Pay or dispute at https://brand-c0.example.com/invoices."
+    }
+  }
+]

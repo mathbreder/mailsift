@@ -1,0 +1,140 @@
+[
+  {
+    "id": "auth-027",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-none-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mensagem sem nenhum resultado de autenticação, alegando ser de uma instituição e exigindo credenciais por link; a ausência de cabeçalhos agrava, mas o rótulo vem do pedido de credenciais."
+    },
+    "message": {
+      "subject": "Atualização de segurança do webmail",
+      "fromAddress": "ti@webmail-suporte.example.net",
+      "authenticationResults": "mx.example.com; spf=none; dkim=none; dmarc=none",
+      "textBody": "Sua caixa postal será migrada. Informe usuário e senha em https://webmail.example.net/migrar para manter o acesso."
+    }
+  },
+  {
+    "id": "auth-028",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-none-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mensagem sem nenhum resultado de autenticação, alegando ser de uma instituição e exigindo credenciais por link; a ausência de cabeçalhos agrava, mas o rótulo vem do pedido de credenciais."
+    },
+    "message": {
+      "subject": "Confirmação de pagamento pendente",
+      "fromAddress": "pagamentos@servico-w.example.org",
+      "authenticationResults": "mx.example.com; spf=none; dkim=none; dmarc=none",
+      "textBody": "Seu pagamento não foi confirmado. Digite os dados do cartão em https://pagamentos.example.org/confirmar."
+    }
+  },
+  {
+    "id": "auth-029",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-none-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mensagem sem nenhum resultado de autenticação, alegando ser de uma instituição e exigindo credenciais por link; a ausência de cabeçalhos agrava, mas o rótulo vem do pedido de credenciais."
+    },
+    "message": {
+      "subject": "Renovação do certificado digital",
+      "fromAddress": "certificados@emissor-z.example.com",
+      "authenticationResults": "mx.example.com; spf=none; dkim=none; dmarc=none",
+      "textBody": "Seu certificado vence amanhã. Renove agora em https://certificados.example.com/renovar com a senha atual."
+    }
+  },
+  {
+    "id": "auth-043",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkimfail-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Assinatura DKIM falha em mensagem que se passa por setor interno e pede reenvio de credenciais; a falha de assinatura sozinha não rotularia, o pedido de credenciais sim."
+    },
+    "message": {
+      "subject": "Reautenticação do sistema de ponto",
+      "fromAddress": "rh@folha-interna.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=folha-interna.example.com; dkim=fail header.d=folha-interna.example.com; dmarc=fail header.from=folha-interna.example.com",
+      "textBody": "O sistema de ponto exige nova autenticação. Entre em https://ponto.example.com/auth com a senha da rede."
+    }
+  },
+  {
+    "id": "auth-044",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkimfail-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Assinatura DKIM falha em mensagem que se passa por setor interno e pede reenvio de credenciais; a falha de assinatura sozinha não rotularia, o pedido de credenciais sim."
+    },
+    "message": {
+      "subject": "Revisão de acesso ao sistema de compras",
+      "fromAddress": "compras@folha-interna.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=folha-interna.example.org; dkim=fail header.d=folha-interna.example.org; dmarc=fail header.from=folha-interna.example.org",
+      "textBody": "Seu acesso ao sistema de compras será revisado. Valide a senha em https://compras.example.org/validar hoje."
+    }
+  },
+  {
+    "id": "auth-045",
+    "language": "pt-BR",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkimfail-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Assinatura DKIM falha em mensagem que se passa por setor interno e pede reenvio de credenciais; a falha de assinatura sozinha não rotularia, o pedido de credenciais sim."
+    },
+    "message": {
+      "subject": "Atualização obrigatória do ramal",
+      "fromAddress": "telefonia@folha-interna.example.net",
+      "authenticationResults": "mx.example.com; spf=none smtp.mailfrom=folha-interna.example.net; dkim=fail header.d=folha-interna.example.net; dmarc=fail header.from=folha-interna.example.net",
+      "textBody": "Atualize o cadastro do ramal em https://telefonia.example.net/cadastro informando usuário e senha."
+    }
+  }
+]

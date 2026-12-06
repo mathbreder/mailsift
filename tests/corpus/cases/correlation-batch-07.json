@@ -1,0 +1,210 @@
+[
+  {
+    "id": "cor-023",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-multi-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Several independent weak signals coexist: failing authentication, a different Reply-To, and a link whose text differs from its target; the author judges the combination clearly phishing."
+    },
+    "message": {
+      "subject": "Confirm your parcel details",
+      "fromAddress": "parcels@shipper-dm.example.net",
+      "replyTo": "confirm@shipper-dm-help.example.org",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=shipper-dm.example.net; dkim=fail header.d=shipper-dm.example.net; dmarc=fail header.from=shipper-dm.example.net",
+      "textBody": "Confirm the parcel details at the link below.",
+      "links": [
+        {
+          "text": "https://parcels.example.com/confirm",
+          "href": "https://confirm-now.example.net/parcel"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cor-024",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-multi-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Several independent weak signals coexist: failing authentication, a different Reply-To, and a link whose text differs from its target; the author judges the combination clearly phishing."
+    },
+    "message": {
+      "subject": "Tax refund notification",
+      "fromAddress": "refunds@shipper-dn.example.org",
+      "replyTo": "claims@shipper-dn-refund.example.com",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=shipper-dn.example.org; dkim=none header.d=shipper-dn.example.org; dmarc=fail header.from=shipper-dn.example.org",
+      "textBody": "A tax refund is waiting. Claim it at the link below.",
+      "links": [
+        {
+          "text": "https://refunds.example.org/claim",
+          "href": "https://claim-refund.example.net/start"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cor-025",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-multi-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Several independent weak signals coexist: failing authentication, a different Reply-To, and a link whose text differs from its target; the author judges the combination clearly phishing."
+    },
+    "message": {
+      "subject": "Wallet security alert",
+      "fromAddress": "wallet@shipper-do.example.com",
+      "replyTo": "secure@shipper-do-wallet.example.net",
+      "authenticationResults": "mx.example.com; spf=softfail smtp.mailfrom=shipper-do.example.com; dkim=fail header.d=shipper-do.example.com; dmarc=fail header.from=shipper-do.example.com",
+      "textBody": "Secure your wallet at the link below.",
+      "links": [
+        {
+          "text": "https://wallet.example.com/secure",
+          "href": "https://wallet-secure.example.org/login"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cor-026",
+    "language": "en",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-multi-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Several independent weak signals coexist: failing authentication, a different Reply-To, and a link whose text differs from its target; the author judges the combination clearly phishing."
+    },
+    "message": {
+      "subject": "Payroll document signed",
+      "fromAddress": "payroll@shipper-dp.example.net",
+      "replyTo": "docs@shipper-dp-sign.example.org",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=shipper-dp.example.net; dkim=fail header.d=shipper-dp.example.net; dmarc=none header.from=shipper-dp.example.net",
+      "textBody": "Open the signed payroll document at the link below.",
+      "links": [
+        {
+          "text": "https://payroll.example.net/document",
+          "href": "https://doc-open.example.com/payroll"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cor-040",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-campaign-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mesmo corpo de mensagem com assuntos variados, enviado de remetentes distintos de um mesmo padrão de domínio, característico de campanha em massa; todos pedem atualização de cadastro em link."
+    },
+    "message": {
+      "subject": "Atualize seu cadastro (aviso 1)",
+      "fromAddress": "avisos1@campanha-ed.example.net",
+      "textBody": "Seu cadastro precisa de atualização. Acesse https://cadastro.example.net/atualizar e confirme seus dados."
+    }
+  },
+  {
+    "id": "cor-041",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-campaign-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mesmo corpo de mensagem com assuntos variados, enviado de remetentes distintos de um mesmo padrão de domínio, característico de campanha em massa; todos pedem atualização de cadastro em link."
+    },
+    "message": {
+      "subject": "Cadastro desatualizado (aviso 2)",
+      "fromAddress": "avisos2@campanha-ee.example.net",
+      "textBody": "Seu cadastro precisa de atualização. Acesse https://cadastro.example.net/atualizar e confirme seus dados."
+    }
+  },
+  {
+    "id": "cor-042",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-campaign-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mesmo corpo de mensagem com assuntos variados, enviado de remetentes distintos de um mesmo padrão de domínio, característico de campanha em massa; todos pedem atualização de cadastro em link."
+    },
+    "message": {
+      "subject": "Regularize o cadastro (aviso 3)",
+      "fromAddress": "avisos3@campanha-ef.example.net",
+      "textBody": "Seu cadastro precisa de atualização. Acesse https://cadastro.example.net/atualizar e confirme seus dados."
+    }
+  },
+  {
+    "id": "cor-043",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-campaign-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Mesmo corpo de mensagem com assuntos variados, enviado de remetentes distintos de um mesmo padrão de domínio, característico de campanha em massa; todos pedem atualização de cadastro em link."
+    },
+    "message": {
+      "subject": "Confirmação cadastral (aviso 4)",
+      "fromAddress": "avisos4@campanha-eg.example.net",
+      "textBody": "Seu cadastro precisa de atualização. Acesse https://cadastro.example.net/atualizar e confirme seus dados."
+    }
+  }
+]
