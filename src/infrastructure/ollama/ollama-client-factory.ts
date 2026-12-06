@@ -11,7 +11,7 @@ import type { AiSettings } from '../settings/settings.js';
 export function createOllamaClient(settings: AiSettings): OllamaClient {
   switch (settings.provider) {
     case 'ollama':
-      return new ExperimentOllamaClient();
+      return new ExperimentOllamaClient(settings.baseUrl);
 
     case 'openrouter':
     case 'deepseek': {

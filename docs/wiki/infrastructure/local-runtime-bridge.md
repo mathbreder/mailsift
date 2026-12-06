@@ -18,7 +18,7 @@ The `llamacpp` rows exist in the allowlist so issue #75 can use them, but this d
 
 ## Trusted endpoint
 
-Each runtime has its own default endpoint (`ollama`: `127.0.0.1:11434`, `llamacpp`: `127.0.0.1:8080`) and its own route allowlist. `chat` accepts an optional `baseUrl`; omitted, the Ollama default applies, so existing configuration keeps working. Accepted form: `http://127.0.0.1[:port]` or `http://localhost[:port]`, optional trailing `/`, port 1024 to 65535.
+Each runtime has its own default endpoint (`ollama`: `127.0.0.1:11434`, `llamacpp`: `127.0.0.1:8080`) and its own route allowlist. `chat` accepts an optional `baseUrl`; omitted, the Ollama default applies, so existing configuration keeps working. `ExperimentOllamaClient` forwards `AiSettings.baseUrl` when it is set (an empty value means the default); a value the bridge refuses becomes a fixed `TRANSPORT_INVALID` error and nothing reaches the network. Accepted form: `http://127.0.0.1[:port]` or `http://localhost[:port]`, optional trailing `/`, port 1024 to 65535.
 
 Rejected: other hosts (including `127.0.0.2`, IPv6, decimal IPs, uppercase or trailing-dot `localhost`), `https`, credentials, any path, query or fragment, non-numeric or out-of-range ports, empty or non-string values. A rejection happens before any network call and returns `endpoint_rejected`.
 
@@ -58,5 +58,4 @@ The timeout timer stays armed until the body has been fully read, so a stalled b
 
 - There is no proof of absence of external egress. The tests show the bridge never builds a non-loopback request; they cannot show what the Thunderbird process, the runtime or the OS do. Verifying that a runtime itself makes no outbound connection during inference needs a network capture or firewall rule on a real machine.
 - `localhost` is resolved by the OS. A hosts-file change could point it elsewhere; `127.0.0.1` is the literal default.
-- `ExperimentOllamaClient` does not yet pass `AiSettings.baseUrl` to the bridge, so a custom Ollama port is not used until wiring is added.
 - Authentication for local runtimes (for example a llama.cpp API key) is not implemented.
