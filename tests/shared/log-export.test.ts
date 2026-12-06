@@ -114,8 +114,18 @@ describe('log export invariant', () => {
     for (const line of lines) {
       expect(line).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/);
       expect(line).not.toMatch(/https?:\/\/[^\s]*[/?#]/);
-      expect(line).not.toMatch(/Bearer\s+[A-Za-z0-9._~+/=-]/i);
+      expect(line).not.toMatch(/bearer/i);
     }
+  });
+
+  it('does not export the word Bearer in any letter case', async () => {
+    const token = 'example-token-123';
+    logger.scoped('ai').error(`Header Authorization: Bearer ${token} and bearer ${token} and BEARER ${token}`);
+    await flushSeveral();
+    const exported = buildLogExport(await readLogBuffer());
+    expect(exported).not.toMatch(/bearer/i);
+    expect(exported).not.toContain(token);
+    expect(exported).toContain('[redacted-credential]');
   });
 
   it('exports markup as inert text without changing it into a URL or email', async () => {

@@ -447,10 +447,17 @@ describe('URL token edge cases', () => {
 });
 
 describe('credential redaction in text', () => {
-  it('redacts a Bearer token', () => {
-    expect(redactText('Authorization Bearer SYNTHETIC-TOKEN-123')).toBe(
-      `Authorization Bearer ${REDACTED_CREDENTIAL}`
-    );
+  it('redacts a Bearer token and the word Bearer with it', () => {
+    expect(redactText('Authorization Bearer SYNTHETIC-TOKEN-123')).toBe(REDACTED_CREDENTIAL);
+  });
+
+  it('replaces the whole Authorization header with the credential marker', () => {
+    expect(redactText('Authorization: Bearer example-token-123')).toBe(REDACTED_CREDENTIAL);
+  });
+
+  it('removes the Bearer word in any letter case', () => {
+    expect(redactText('bearer example-token-123')).toBe(REDACTED_CREDENTIAL);
+    expect(redactText('BEARER example-token-123')).toBe(REDACTED_CREDENTIAL);
   });
 
   it('does not redact the word Bearer when no token follows it', () => {
