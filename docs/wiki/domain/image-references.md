@@ -101,3 +101,78 @@ Esta página descreve só o extrator. A integração ao pipeline de análise pas
 ## Testes
 
 `tests/infrastructure/html/image-references.test.ts` cobre casos positivos, negativos, malformados, limites, ordem do documento, fidelidade do parser e um invariante que verifica a ausência de `fetch`, `XMLHttpRequest`, `console`, `browser.storage`, `localStorage`, `Image(` e `new URL(` nos dois módulos. Os fixtures usam apenas `example.com`, `example.net`, `example.org` e IPs de documentação.
+
+## Resolução CID/MIME (MV-06)
+
+`src/domain/mime/cid-resolution.ts` resolve cada referência `cid:` contra as partes MIME da própria mensagem, pelo cabeçalho `Content-ID` (RFC 2392). A resolução usa só metadados: não lê o `body` de nenhuma parte, não decodifica conteúdo, não calcula hash e não guarda binário. Que uma parte de imagem exista no MIME não significa que os bytes estejam disponíveis localmente.
+
+```ts
+resolveImageRelations(root: MimePartNode | null | undefined, references: readonly ImageReferenceInput[], options: { referenceListComplete: boolean }): ImageRelationResolution
+```
+
+- `root` é a árvore `MessagePart`-like. `references` vem de `extractImageReferences` (MV-05), e `referenceListComplete` deve ser `!truncated` desse resultado.
+- O percurso é `walkMimeTree` em `src/domain/mime/mime-entries.ts`, o mesmo parser de `extractMimeEntries` (MS-05). Ele foi extraído da função original e não lê `body`. `extractMimeEntries` mantém o comportamento anterior.
+
+### Regras de casamento
+
+- Comparação sem `<>` e sem diferença de caixa. A referência é percent-decodificada antes da comparação (`cid:logo%40example.com` casa com `<logo@example.com>`).
+- A referência precisa ter um `@` e não pode conter espaço, controle, `<`, `>`, `?` ou `#`. Caso contrário, é `unsupported` com `malformed-reference`.
+- Escopo: todas as partes da mensagem, em qualquer nível de `multipart`, inclusive ramos de `multipart/alternative`. Partes abaixo de um `message/*` (como `message/rfc822` anexada) pertencem a outra mensagem e não entram no escopo.
+- Partes sem `Content-ID`, ou com `Content-ID` inutilizável, nunca casam.
+
+### Estados
+
+| Estado | Quando ocorre | Campos extras |
+|---|---|---|
+| `resolved` | exatamente uma parte no escopo com `Content-Type` `image/*`, `Content-Transfer-Encoding` suportado (ou ausente, que vale 7bit) e escopo completo | `partPath`, `contentType`, `declaredAttachment` |
+| `resolved-non-image` | exatamente uma parte no escopo com outro tipo (ou sem `Content-Type`, que vale `text/plain` por RFC 2045) | `partPath`, `contentType`, `declaredAttachment` |
+| `missing` | nenhuma parte no escopo com esse CID, com escopo completo | `candidateCount` = 0 |
+| `ambiguous` | duas ou mais partes no escopo com o mesmo CID, mesmo que o escopo esteja incompleto | `candidateCount` |
+| `unsupported` | `unsupportedReason` indica o motivo (ver abaixo) | `candidateCount` |
+| `remote` (não é CID) | esquema `http`/`https`; não é resolvido nem buscado | |
+| `other` (não é CID) | `data:`, relativo ou outro esquema; não é resolvido | |
+
+Motivos de `unsupported`:
+
+- `malformed-reference`: `cid:` vazio, sem `@`, com percent-encoding inválido ou com caractere proibido.
+- `truncated-reference`: a URL foi cortada na extração (`urlTruncated`), então o identificador é desconhecido.
+- `incomplete-scope`: o percurso foi cortado por limite ou encontrou estrutura malformada, e a parte pode estar fora do que foi lido.
+- `malformed-content-type`: a parte casada tem `Content-Type` que não é `tipo/subtipo` (por exemplo, `image/` cortado).
+- `external-body`: a parte casada é `message/external-body`, cujo conteúdo está fora da mensagem.
+- `unknown-encoding`: a imagem casada usa `Content-Transfer-Encoding` diferente de `7bit`, `8bit`, `binary`, `base64` ou `quoted-printable`.
+
+Precedência: `ambiguous` vence sobre o escopo incompleto. Com escopo incompleto, `resolved`, `resolved-non-image` e `missing` viram `unsupported`, porque uma duplicata ou a parte procurada pode estar além do limite.
+
+### Imagens não referenciadas
+
+`unreferenced` lista as partes de imagem do escopo que nenhuma referência `cid:` usou. Inclui anexos de imagem sem `Content-ID`, que são o caso comum. Logo, a contagem não é sinal por si só. O campo é `null` quando não dá para afirmar: escopo incompleto ou lista de referências incompleta.
+
+### Limites
+
+| Constante | Valor | Origem |
+|---|---|---|
+| `MIME_MAX_PARTS` | 200 | reaproveitado de `mime-entries.ts` (MS-05) |
+| `MIME_MAX_DEPTH` | 20 | reaproveitado de `mime-entries.ts` (MS-05) |
+| `CID_MAX_REFERENCES` | 200 | espelha `MAX_IMAGE_REFERENCES` (MV-05). O domínio não importa a infraestrutura, então um teste garante que os dois valores são iguais |
+| `CID_DISPLAY_MAX_LENGTH` | 120 | tamanho máximo do identificador redigido no resultado |
+
+Ao atingir um limite, a resolução não falha. Marca `scopeTruncated` ou `referencesTruncated`.
+
+### Privacidade
+
+O resultado guarda estados, caminhos estruturais (`0.2.1`), tipos declarados, contagens e identificadores redigidos por `redactText` (`src/shared/redaction.ts`). Em um `Content-ID` como `logo@example.com`, o redigido vira `[redacted-email]`. Query e fragmento de `cid:` são removidos antes da redação. Nenhum CID bruto, nenhum corpo e nenhuma URL aparecem no resultado. O módulo não usa `fetch`, `console`, `browser.storage` nem `localStorage`, e um teste verifica isso no código-fonte.
+
+### Limitações
+
+- Não é verificado se a parte está disponível localmente. `resolved` é só metadado.
+- O tipo de imagem vem só do `Content-Type` declarado. Não há detecção por conteúdo. `image/svg+xml` conta como imagem. `application/octet-stream` com extensão `.png` não conta.
+- `multipart/related` e ramos de `multipart/alternative` não são separados. Duplicata em qualquer ramo do escopo gera `ambiguous`.
+- `declaredAttachment` não altera o estado: uma imagem anexada com CID ainda é `resolved`, e o campo sinaliza isso.
+- Um `Content-ID` sem `@` não pode ser referenciado por `cid:`, porque a referência exige `@`.
+- O redigido de CID quase sempre mostra `[redacted-email]`. Isso é intencional, mas reduz o valor de depuração.
+- Não há integração ao pipeline de análise passiva. O leitor do Thunderbird (`thunderbird-email-reader.ts`) e os tipos (`thunderbird.d.ts`) não mudaram. A integração fica para #50 e #54.
+- O formato real de `headers` do `messages.getFull` (caixa das chaves e presença de `Content-ID` em todas as partes) ainda precisa de verificação com e-mails reais.
+
+### Testes
+
+`tests/domain/mime/cid-resolution.test.ts` cobre os cinco estados, caixa e `<>`, percent-encoding, `multipart` aninhado, `message/rfc822` aninhada, partes sem CID, anexos declarados, `cid:` malformado, `external-body`, `Content-Type` cortado, CTE desconhecido, limites de partes, profundidade e referências, imagens não referenciadas, integração com o extrator, invariante de não leitura de `body` (corpos com getter que lança) e um invariante de código-fonte. Os fixtures usam apenas `example.com`, `example.net` e `example.org`.
