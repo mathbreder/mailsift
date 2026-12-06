@@ -35,6 +35,13 @@ type OllamaBridgeResponse = OllamaBridgeSuccess | OllamaBridgeFailure;
  * text reaches the UI, history or logs.
  */
 export class ExperimentOllamaClient implements OllamaClient {
+  private readonly baseUrl: string | undefined;
+
+  constructor(baseUrl?: string) {
+    const trimmed = typeof baseUrl === 'string' ? baseUrl.trim() : '';
+    this.baseUrl = trimmed.length > 0 ? trimmed : undefined;
+  }
+
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
     log.info(
       `[experiment] Sending request to Ollama via bridge (model: ${request.model}, prompt size: ${request.prompt.length} chars)`
@@ -42,11 +49,13 @@ export class ExperimentOllamaClient implements OllamaClient {
 
     const bridge = (browser as unknown as {
       ollamaBridge: {
-        chat(req: OllamaChatRequest): Promise<OllamaBridgeResponse>;
+        chat(req: OllamaChatRequest & { baseUrl?: string }): Promise<OllamaBridgeResponse>;
       };
     }).ollamaBridge;
 
-    const response = await bridge.chat(request);
+    const response = await bridge.chat(
+      this.baseUrl === undefined ? request : { ...request, baseUrl: this.baseUrl }
+    );
 
     if (response.ok) {
       log.info('[experiment] Response received from Ollama bridge');
@@ -70,6 +79,11 @@ export class ExperimentOllamaClient implements OllamaClient {
           'HTTP_ERROR',
           this.describeStatus(error.status),
           typeof error.status === 'number' ? error.status : undefined
+        );
+      case 'endpoint_rejected':
+        return new AiTransportError(
+          'TRANSPORT_INVALID',
+          'The configured Ollama address is not a trusted local address. Use http://127.0.0.1 or http://localhost with a numeric port.'
         );
       case 'timeout':
         return new AiTransportError('TIMEOUT', 'The AI did not respond within the time limit.');

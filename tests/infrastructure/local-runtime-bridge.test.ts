@@ -209,9 +209,17 @@ describe('local runtime bridge: route allowlist and no generic fetch', () => {
     expect(h.calls).toHaveLength(0);
   });
 
-  it('exposes only chat, healthCheck and listModels, none taking a URL or path', async () => {
+  it('exposes only fixed-route operations, none taking a URL or path', async () => {
     const h = load(okFetch());
-    expect(Object.keys(h.api).sort()).toEqual(['chat', 'healthCheck', 'listModels']);
+    expect(Object.keys(h.api).sort()).toEqual([
+      'cancelRequest',
+      'chat',
+      'healthCheck',
+      'listModels',
+      'llamacppChat',
+      'llamacppHealthCheck',
+      'llamacppListModels',
+    ]);
     expect(h.api.healthCheck.length).toBe(0);
     expect(h.api.listModels.length).toBe(0);
     await h.api.healthCheck.call(null, 'http://example.com/x', { method: 'DELETE' });

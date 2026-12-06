@@ -34,6 +34,69 @@
         "async": true,
         "description": "Lists available models from the local Ollama server. Returns the parsed /api/tags response so the caller gets model names without CORS issues.",
         "parameters": []
+      },
+      {
+        "name": "llamacppChat",
+        "type": "function",
+        "async": true,
+        "description": "Sends one chat completion request to the fixed /v1/chat/completions route of the local llama.cpp server (loopback only, default port 8080) and returns the bounded response text for the adapter to parse.",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "object",
+            "properties": {
+              "model": { "type": "string" },
+              "prompt": { "type": "string" },
+              "baseUrl": { "type": "string", "optional": true },
+              "timeoutMs": { "type": "integer", "optional": true },
+              "requestId": { "type": "string", "optional": true }
+            },
+            "required": ["model", "prompt"]
+          }
+        ]
+      },
+      {
+        "name": "llamacppHealthCheck",
+        "type": "function",
+        "async": true,
+        "description": "Checks the fixed /health route of the local llama.cpp server. Carries no email content.",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "object",
+            "optional": true,
+            "properties": {
+              "baseUrl": { "type": "string", "optional": true },
+              "requestId": { "type": "string", "optional": true }
+            }
+          }
+        ]
+      },
+      {
+        "name": "llamacppListModels",
+        "type": "function",
+        "async": true,
+        "description": "Reads the fixed /v1/models route of the local llama.cpp server and returns the bounded response text. Carries no email content.",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "object",
+            "optional": true,
+            "properties": {
+              "baseUrl": { "type": "string", "optional": true },
+              "requestId": { "type": "string", "optional": true }
+            }
+          }
+        ]
+      },
+      {
+        "name": "cancelRequest",
+        "type": "function",
+        "async": true,
+        "description": "Aborts an in-flight llama.cpp bridge request identified by the caller-generated requestId. Unknown ids are ignored.",
+        "parameters": [
+          { "name": "requestId", "type": "string" }
+        ]
       }
     ]
   }
