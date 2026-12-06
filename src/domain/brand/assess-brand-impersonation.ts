@@ -24,6 +24,7 @@ import {
   foldAccents,
   foldConfusables,
   foldDigitLookalikes,
+  foldRnToM,
   hasConfusableCharacter,
   isMixedLatinAndCyrillicOrGreek,
 } from './skeleton.js';
@@ -37,8 +38,10 @@ export type BrandSignalCode =
   | 'mixed_script'
   | 'accent_variant'
   | 'digit_substitution'
+  | 'multichar_substitution'
   | 'typosquat'
   | 'brand_token'
+  | 'brand_compound'
   | 'tld_swap'
   | 'punycode_label';
 
@@ -96,9 +99,55 @@ function isValidAsciiLabel(label: string): boolean {
   );
 }
 
+/**
+ * Keywords shorter than this never use edit distance. On a 3-character brand
+ * a single edit already reaches many unrelated short words, so those brands
+ * are matched only by exact, accent, digit, homoglyph and "rn"/"m" rules.
+ */
+export const MIN_FUZZY_KEYWORD_LENGTH = 4;
+
+/**
+ * Longest keyword that tolerates one edit. Up to this length one edit is a
+ * large share of the name, so a single typo is allowed but two edits are not,
+ * which keeps short common words from matching a brand.
+ */
+export const SHORT_KEYWORD_MAX_LENGTH = 7;
+
+/** Maximum optimal-string-alignment distance for keywords of 4 to 7 characters. */
+export const MAX_EDIT_DISTANCE_SHORT_KEYWORD = 1;
+
+/**
+ * Maximum distance for keywords of 8 characters or more. A longer name keeps
+ * most of its letters after two typos, so two edits are still recognizable as
+ * the same brand without matching unrelated names of similar length.
+ */
+export const MAX_EDIT_DISTANCE_LONG_KEYWORD = 2;
+
 function allowedEditDistance(keyword: string): number {
-  if (keyword.length < 4) return 0;
-  return keyword.length <= 7 ? 1 : 2;
+  if (keyword.length < MIN_FUZZY_KEYWORD_LENGTH) return 0;
+  return keyword.length <= SHORT_KEYWORD_MAX_LENGTH
+    ? MAX_EDIT_DISTANCE_SHORT_KEYWORD
+    : MAX_EDIT_DISTANCE_LONG_KEYWORD;
+}
+
+interface LabelCandidate {
+  readonly value: string;
+  readonly fromHyphenPart: boolean;
+}
+
+/**
+ * The whole label, plus each hyphen-separated part when the label contains a
+ * hyphen. A brand inside a compound label ("brand-secure") is then matched on
+ * its part, and "brand" equal to one part is reported as `brand_compound`.
+ */
+function labelCandidates(label: string): readonly LabelCandidate[] {
+  const candidates: LabelCandidate[] = [{ value: label, fromHyphenPart: false }];
+  if (label.includes('-')) {
+    for (const part of label.split('-')) {
+      if (part.length > 0) candidates.push({ value: part, fromHyphenPart: true });
+    }
+  }
+  return candidates;
 }
 
 function matchToken(token: string, keyword: string): TokenMatch | null {
@@ -113,6 +162,9 @@ function matchToken(token: string, keyword: string): TokenMatch | null {
   }
   if (foldDigitLookalikes(token) === keyword) {
     return { code: 'digit_substitution', confidence: 'medium' };
+  }
+  if (foldRnToM(token) === keyword) {
+    return { code: 'multichar_substitution', confidence: 'medium' };
   }
   const maxDistance = allowedEditDistance(keyword);
   if (maxDistance > 0 && boundedEditDistance(token, keyword, maxDistance) <= maxDistance) {
@@ -195,10 +247,12 @@ export function assessBrandImpersonation(
     if (isMixedLatinAndCyrillicOrGreek(token)) {
       addSignal({ code: 'mixed_script', confidence: 'medium', brandId: null, position });
     }
-    for (const brand of reference.brands) {
-      const match = matchToken(token, brand.keyword);
-      if (match !== null) {
-        addSignal({ code: match.code, confidence: match.confidence, brandId: brand.id, position });
+    for (const candidate of labelCandidates(token)) {
+      for (const brand of reference.brands) {
+        const match = matchToken(candidate.value, brand.keyword);
+        if (match === null) continue;
+        const code = candidate.fromHyphenPart && match.code === 'brand_token' ? 'brand_compound' : match.code;
+        addSignal({ code, confidence: match.confidence, brandId: brand.id, position });
       }
     }
   }
