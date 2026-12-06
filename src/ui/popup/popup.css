@@ -251,6 +251,24 @@ body::-webkit-scrollbar-thumb {
 .badge--fail { background: var(--tint-danger); color: var(--danger); }
 .badge--address { margin-left: var(--space-1); background: var(--tint-primary); color: var(--text-secondary); }
 
+.badge--injection-caveat {
+  margin-left: var(--space-1);
+  background: var(--tint-warning);
+  color: var(--warning);
+  border: 1px dashed var(--warning);
+}
+
+.badge--injection-blocked {
+  margin-left: var(--space-1);
+  background: var(--tint-danger-strong);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  font-weight: 700;
+}
+
+.history-table__row--injection-blocked { box-shadow: inset 3px 0 0 var(--danger); }
+.history-table__row--injection-caveat { box-shadow: inset 3px 0 0 var(--warning); }
+
 .badge--category {
   background: var(--tint-primary);
   color: var(--primary);
@@ -379,6 +397,8 @@ body::-webkit-scrollbar-thumb {
   flex-shrink: 0;
   font-weight: var(--fw-medium);
 }
+
+.detail__note { margin-top: var(--space-1); color: var(--text-secondary); }
 
 .detail__value {
   color: var(--text);

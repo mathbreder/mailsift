@@ -12,6 +12,7 @@
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
+import { INJECTION_STATE_EXPLANATIONS, INJECTION_STATE_LABELS } from './injection-state.js';
 import { latestEntry, type HistoryTableGroup } from './history-table.js';
 import { buildEvidenceView, EVIDENCE_NOT_RECORDED_TEXT } from './security-evidence-view.js';
 import {
@@ -184,6 +185,13 @@ export function renderHistoryDetails(
   details.appendChild(detailRow(doc, 'Conta', NOT_RECORDED_ACCOUNT_TEXT));
   details.appendChild(detailRow(doc, 'Status organizacional', organizationalStatusText(record)));
   details.appendChild(detailRow(doc, 'Status de segurança', securityStatusText(record) + scoreSuffix(record)));
+  if (record.injectionState !== 'none') {
+    const state = record.injectionState;
+    const stateBox = el(doc, 'div');
+    stateBox.appendChild(injectionBadge(doc, state));
+    stateBox.appendChild(el(doc, 'div', 'detail__note', INJECTION_STATE_EXPLANATIONS[state]));
+    details.appendChild(detailRow(doc, 'Prompt injection', stateBox));
+  }
 
   const latestOrg = latestEntry(group.orgEntries);
   const latestSecurity = latestEntry(group.securityEntries);
@@ -204,6 +212,12 @@ function scoreSuffix(record: Pick<HistoryRecord, 'riskScore'>): string {
   return record.riskScore === null ? '' : ' · ' + record.riskScore;
 }
 
+function injectionBadge(doc: RenderDocument, state: 'caveat' | 'blocked'): HTMLElement {
+  const node = badge(doc, INJECTION_STATE_LABELS[state], 'badge--injection-' + state);
+  node.setAttribute('data-injection', state);
+  return node;
+}
+
 function securityCell(doc: RenderDocument, record: HistoryRecord): HTMLTableCellElement {
   const text = securityStatusText(record) + scoreSuffix(record);
   const cell = el(doc, 'td', 'history-table__security') as HTMLTableCellElement;
@@ -213,6 +227,11 @@ function securityCell(doc: RenderDocument, record: HistoryRecord): HTMLTableCell
       ? badge(doc, text, riskClassFor(record.securityClassification))
       : el(doc, 'span', 'history-table__security-label', text);
   cell.appendChild(label);
+  if (record.injectionState !== 'none') {
+    cell.setAttribute('data-injection', record.injectionState);
+    cell.title = text + ' — ' + INJECTION_STATE_LABELS[record.injectionState];
+    cell.appendChild(injectionBadge(doc, record.injectionState));
+  }
   if (record.addressTrustLabel) {
     cell.appendChild(badge(doc, record.addressTrustLabel, 'badge--address'));
   }
@@ -241,6 +260,10 @@ export function renderHistoryRow(
   summary.tabIndex = 0;
   summary.setAttribute('data-key', record.key);
   summary.setAttribute('aria-expanded', 'false');
+  if (record.injectionState !== 'none') {
+    summary.setAttribute('data-injection', record.injectionState);
+    summary.classList.toggle('history-table__row--injection-' + record.injectionState, true);
+  }
 
   const checkbox = doc.createElement('input') as HTMLInputElement;
   checkbox.type = 'checkbox';
