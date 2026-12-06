@@ -6,14 +6,22 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-dom-001",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Security alert for your Brand A login",
       "fromAddress": "support@brand-a-secure.example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=brand-a-secure.example.net; dkim=none; dmarc=none",
       "textBody": "A new sign-in was blocked. Review the activity and secure your login now.",
       "links": [
-        { "text": "Review activity", "href": "https://login.brand-a-secure.example.net/review" }
+        {
+          "text": "Review activity",
+          "href": "https://login.brand-a-secure.example.net/review"
+        }
       ]
     }
   },
@@ -24,7 +32,12 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-dom-002",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Atualize seus dados cadastrais do banco-x",
       "fromAddress": "atendimento@banco-x.example.org",
@@ -40,14 +53,22 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-dom-003",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Shared document: Q4 contract (view only)",
       "fromAddress": "no-reply@docs-share.example.com",
       "replyTo": "collector@example.org",
       "textBody": "A document was shared with you. Open it to view the contract.",
       "links": [
-        { "text": "Open document", "href": "https://docs-share.example.com.login-check.example.net/view?id=4471" }
+        {
+          "text": "Open document",
+          "href": "https://docs-share.example.com.login-check.example.net/view?id=4471"
+        }
       ]
     }
   },
@@ -58,13 +79,21 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-dom-004",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Encomenda retida: taxa pendente",
       "fromAddress": "aviso@postal-x.example.org",
       "textBody": "Sua encomenda está retida. Pague a taxa de liberação pelo link para receber o pacote.",
       "links": [
-        { "text": "Pagar taxa", "href": "https://pay.postal-x.example.org/taxa" }
+        {
+          "text": "Pagar taxa",
+          "href": "https://pay.postal-x.example.org/taxa"
+        }
       ]
     }
   },
@@ -75,7 +104,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-dom-005",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Updated remittance details for invoice 4471",
       "fromAddress": "accounts@vendor-q.example.net",
@@ -91,14 +125,22 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-dom-006",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Verify your Brand C profile details",
       "fromAddress": "service@brand-c-profile.example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=brand-c-profile.example.net; dkim=none; dmarc=none",
       "textBody": "Your profile is incomplete. Update your details now to keep your listing active.",
       "links": [
-        { "text": "Update profile", "href": "https://update.brand-c-profile.example.net/profile" }
+        {
+          "text": "Update profile",
+          "href": "https://update.brand-c-profile.example.net/profile"
+        }
       ]
     }
   },
@@ -109,14 +151,22 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-dom-007",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Seu cadastro no portal da loja-k expira",
       "fromAddress": "avisos@loja-k-portal.example.com",
       "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-k-portal.example.com; dkim=none; dmarc=none",
       "textBody": "Seu cadastro expira em 24 horas. Atualize os dados para não perder o acesso ao portal.",
       "links": [
-        { "text": "Atualizar cadastro", "href": "https://cadastro.loja-k.example.com.loja-k-portal.example.net/atualizar" }
+        {
+          "text": "Atualizar cadastro",
+          "href": "https://cadastro.loja-k.example.com.loja-k-portal.example.net/atualizar"
+        }
       ]
     }
   },
@@ -127,13 +177,21 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-dom-008",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Room booking confirmed - action needed",
       "fromAddress": "bookings@meet-hub.example.org",
       "textBody": "Your room booking is confirmed but needs a quick sign-in to finish. Open the booking page to complete it.",
       "links": [
-        { "text": "Open booking", "href": "https://meet-hub.example.org.book-check.example.net/room" }
+        {
+          "text": "Open booking",
+          "href": "https://meet-hub.example.org.book-check.example.net/room"
+        }
       ]
     }
   },
@@ -144,14 +202,22 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-dom-009",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Reembolso do imposto aprovado",
       "fromAddress": "restituicao@tax-v.example.org",
       "replyTo": "restituicao.alt@example.com",
       "textBody": "Seu reembolso foi aprovado. Informe os dados bancários no link para receber o valor.",
       "links": [
-        { "text": "Informar dados", "href": "https://receber.tax-v-online.example.net/dados" }
+        {
+          "text": "Informar dados",
+          "href": "https://receber.tax-v-online.example.net/dados"
+        }
       ]
     }
   },
@@ -162,13 +228,21 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-dom-010",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Shipment on hold at customs",
       "fromAddress": "customs@postal-v.example.net",
       "textBody": "Your shipment is on hold at customs. Pay the duty fee through the secure form to release it.",
       "links": [
-        { "text": "Pay duty fee", "href": "https://pay.postal-v.example.net.customs-desk.example.org/duty" }
+        {
+          "text": "Pay duty fee",
+          "href": "https://pay.postal-v.example.net.customs-desk.example.org/duty"
+        }
       ]
     }
   }

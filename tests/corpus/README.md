@@ -46,7 +46,7 @@ evaluation seed, not a representative sample (see "Limitations").
 | `split` | `calibration` or `holdout` (see split policy). |
 | `expected` | `benign` for `legitimate` cases, `suspicious` for every other category, or `indeterminate` (only with indeterminate ground truth). |
 | `family` | Optional slug of the message family/template. All cases of a family share one split. Legacy cases use `legacy-<id>`. |
-| `provenance` | Optional. `origin` is always `synthetic`; `reviewStatus` is `agent-authored`, `pending-human-review` or `human-reviewed`; `guideVersion` is the annotation guide version (`1.0`). |
+| `provenance` | Optional. `origin` is always `synthetic`; `reviewStatus` is one of `agent-authored`, `agent-reviewed`, `human-reviewed`, `disputed` or `rejected`; `annotatedBy` is `agent` or `human` (the annotation author, kept apart from the review state); `guideVersion` is the annotation guide version (`1.0`). `human-reviewed` requires `annotatedBy: human`, and `agent-reviewed` requires `annotatedBy: agent`. |
 | `groundTruth` | Optional. `nature` (`legitimate`, `phishing`, `fraud`, `spam`, `indeterminate`) plus a written `rationale`. Established by the fixture author, never from detector output. |
 | `policyExpectation` | Optional and **not populated**: expected policy action (`proceed`, `warn`, `block`, `manual-review`) with `policyVersion`. Reserved for #25; kept separate from ground truth. |
 | `message.subject`, `message.fromAddress` | Required. `fromAddress` must be a single email address. |
@@ -71,9 +71,9 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 ## Annotation protocol (guide version 1.0)
 
 - Ground truth is the nature of the message as judged by the fixture author with a written rationale, **without** running the detector or any model. Policy behaviour is a separate, currently empty field.
-- Cases that need human judgement use `indeterminate` and `pending-human-review`; they carry no benign/suspicious label and must be excluded from scoring.
+- Cases that need human judgement use `indeterminate` and `disputed` until adjudicated; they carry no benign/suspicious label and must be excluded from scoring.
 - Educational quotations of phishing wording (`leg-*` training cases) are legitimate by ground truth even though current policy may flag them.
-- Validation by agent: all 250 new cases were authored by an AI agent and checked only structurally (schema, synthetic domains, uniqueness, split integrity). Validation by human: **pending for every case**; no second independent review and no adjudication has happened. The 120 legacy cases have no `groundTruth` and are `pending-human-review`.
+- Validation by agent: all 250 new cases were authored by an AI agent and checked only structurally (schema, synthetic domains, uniqueness, split integrity). Validation by human: **pending for every case**; no second independent review and no adjudication has happened. The 120 legacy cases have no `groundTruth` and are `agent-authored`.
 
 ## Counts (verified by `loadCorpus()`: 370 cases, 198 families)
 

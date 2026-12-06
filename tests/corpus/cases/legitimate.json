@@ -6,7 +6,12 @@
     "split": "calibration",
     "expected": "benign",
     "family": "legacy-leg-001",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Monthly gardening tips: March edition",
       "fromAddress": "newsletter@example.org",
@@ -14,8 +19,14 @@
       "htmlBody": "<h1>March gardening tips</h1><p>This month: pruning roses. <a href=\"https://example.org/blog/march\">Read the article</a></p><p><a href=\"https://example.org/unsubscribe\">Unsubscribe</a></p>",
       "textBody": "March gardening tips. Read the article at https://example.org/blog/march. To unsubscribe, visit https://example.org/unsubscribe",
       "links": [
-        { "text": "Read the article", "href": "https://example.org/blog/march" },
-        { "text": "Unsubscribe", "href": "https://example.org/unsubscribe" }
+        {
+          "text": "Read the article",
+          "href": "https://example.org/blog/march"
+        },
+        {
+          "text": "Unsubscribe",
+          "href": "https://example.org/unsubscribe"
+        }
       ]
     }
   },
@@ -26,14 +37,22 @@
     "split": "calibration",
     "expected": "benign",
     "family": "legacy-leg-002",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Fwd: Roteiro da reunião de terça",
       "fromAddress": "joana.exemplo@example.com",
       "authenticationResults": "mx.example.com; spf=pass; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
       "textBody": "Encaminho o roteiro que combinamos na reunião.\n\n---------- Mensagem encaminhada ----------\nDe: Equipe Exemplo <equipe@example.com>\nAssunto: Roteiro da reunião de terça\n\nPontos: revisão do cronograma e próximos passos. Detalhes em https://wiki.example.com/reunioes/terca",
       "links": [
-        { "text": "Roteiro da reunião", "href": "https://wiki.example.com/reunioes/terca" }
+        {
+          "text": "Roteiro da reunião",
+          "href": "https://wiki.example.com/reunioes/terca"
+        }
       ]
     }
   },
@@ -44,14 +63,22 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-003",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "New sign-in to your Example account",
       "fromAddress": "security-alerts@example.com",
       "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
       "textBody": "We noticed a sign-in from a new device. If this was you, no action is needed. To review your devices, visit https://account.example.com/security",
       "links": [
-        { "text": "https://account.example.com/security", "href": "https://account.example.com/security" }
+        {
+          "text": "https://account.example.com/security",
+          "href": "https://account.example.com/security"
+        }
       ]
     }
   },
@@ -62,14 +89,22 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-004",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Recibo do seu pedido de assinatura",
       "fromAddress": "vendas@example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
       "textBody": "Obrigado pela assinatura. Seu recibo está disponível em https://example.net/pedidos/recibo. Guarde este e-mail para seus registros.",
       "links": [
-        { "text": "Ver recibo", "href": "https://example.net/pedidos/recibo" }
+        {
+          "text": "Ver recibo",
+          "href": "https://example.net/pedidos/recibo"
+        }
       ]
     }
   },
@@ -80,14 +115,22 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-005",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Reminder: dentist appointment on Friday",
       "fromAddress": "calendar@example.org",
       "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
       "textBody": "Your appointment is confirmed for Friday at 10:30. To reschedule, use https://example.org/appointments.",
       "links": [
-        { "text": "Manage appointment", "href": "https://example.org/appointments" }
+        {
+          "text": "Manage appointment",
+          "href": "https://example.org/appointments"
+        }
       ]
     }
   },
@@ -98,14 +141,22 @@
     "split": "calibration",
     "expected": "benign",
     "family": "legacy-leg-006",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Your weekly team digest",
       "fromAddress": "digest@example.org",
       "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
       "textBody": "Here is your weekly digest with three updates from the project board. View all items at https://example.org/digest/week.",
       "links": [
-        { "text": "View digest", "href": "https://example.org/digest/week" }
+        {
+          "text": "View digest",
+          "href": "https://example.org/digest/week"
+        }
       ]
     }
   },
@@ -116,14 +167,22 @@
     "split": "calibration",
     "expected": "benign",
     "family": "legacy-leg-007",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Confirmação da inscrição no curso",
       "fromAddress": "secretaria@example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
       "textBody": "Sua inscrição no curso de segunda foi confirmada. Os horários estão em https://example.net/cursos/segunda. Até breve.",
       "links": [
-        { "text": "Ver horários", "href": "https://example.net/cursos/segunda" }
+        {
+          "text": "Ver horários",
+          "href": "https://example.net/cursos/segunda"
+        }
       ]
     }
   },
@@ -134,14 +193,22 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-008",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Library book due date reminder",
       "fromAddress": "library@example.com",
       "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
       "textBody": "Your book is due back on Thursday. You can renew it online at https://example.com/library/renew or return it at the desk.",
       "links": [
-        { "text": "Renew book", "href": "https://example.com/library/renew" }
+        {
+          "text": "Renew book",
+          "href": "https://example.com/library/renew"
+        }
       ]
     }
   },
@@ -152,14 +219,22 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-009",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Sua fatura de março foi fechada",
       "fromAddress": "faturas@example.org",
       "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
       "textBody": "Sua fatura de março foi fechada sem alterações. Para conferir os itens, acesse https://example.org/faturas/marco.",
       "links": [
-        { "text": "Conferir itens", "href": "https://example.org/faturas/marco" }
+        {
+          "text": "Conferir itens",
+          "href": "https://example.org/faturas/marco"
+        }
       ]
     }
   },
@@ -170,14 +245,22 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-010",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Your order has shipped",
       "fromAddress": "orders@example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
       "textBody": "Your order has shipped and should arrive in three days. Track it at https://example.net/orders/track/77.",
       "links": [
-        { "text": "Track order", "href": "https://example.net/orders/track/77" }
+        {
+          "text": "Track order",
+          "href": "https://example.net/orders/track/77"
+        }
       ]
     }
   }

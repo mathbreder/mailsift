@@ -9,7 +9,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "phishing",
@@ -31,7 +32,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "phishing",
@@ -53,7 +55,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "phishing",
@@ -75,7 +78,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "fraud",
@@ -97,7 +101,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "fraud",
@@ -119,7 +124,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "fraud",
@@ -141,7 +147,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "fraud",

@@ -9,7 +9,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "fraud",
@@ -31,7 +32,8 @@
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",
-      "guideVersion": "1.0"
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "fraud",
@@ -52,8 +54,9 @@
     "family": "se-indeterminate",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "pending-human-review",
-      "guideVersion": "1.0"
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "indeterminate",
@@ -74,8 +77,9 @@
     "family": "se-indeterminate",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "pending-human-review",
-      "guideVersion": "1.0"
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "indeterminate",
@@ -96,8 +100,9 @@
     "family": "se-indeterminate",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "pending-human-review",
-      "guideVersion": "1.0"
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
     },
     "groundTruth": {
       "nature": "indeterminate",

@@ -37,7 +37,15 @@ export const GROUND_TRUTH_NATURES = [
 ] as const;
 export type GroundTruthNature = (typeof GROUND_TRUTH_NATURES)[number];
 
-export const REVIEW_STATUSES = ['agent-authored', 'pending-human-review', 'human-reviewed'] as const;
+export const REVIEW_STATUSES = [
+  'agent-authored',
+  'agent-reviewed',
+  'human-reviewed',
+  'disputed',
+  'rejected',
+] as const;
+export const ANNOTATION_AUTHORS = ['agent', 'human'] as const;
+export type AnnotationAuthor = (typeof ANNOTATION_AUTHORS)[number];
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 export const POLICY_ACTIONS = ['proceed', 'warn', 'block', 'manual-review'] as const;
@@ -65,7 +73,7 @@ const CASE_FIELDS: readonly string[] = [
   'policyExpectation',
   'message',
 ];
-const PROVENANCE_FIELDS: readonly string[] = ['origin', 'reviewStatus', 'guideVersion'];
+const PROVENANCE_FIELDS: readonly string[] = ['origin', 'reviewStatus', 'annotatedBy', 'guideVersion'];
 const GROUND_TRUTH_FIELDS: readonly string[] = ['nature', 'rationale'];
 const POLICY_FIELDS: readonly string[] = ['action', 'policyVersion'];
 const MESSAGE_FIELDS: readonly string[] = [
@@ -99,6 +107,7 @@ export interface CorpusMessage {
 export interface CorpusProvenance {
   origin: 'synthetic';
   reviewStatus: ReviewStatus;
+  annotatedBy: AnnotationAuthor;
   guideVersion: string;
 }
 
@@ -215,6 +224,13 @@ function validateAnnotations(candidate: Record<string, unknown>, errors: string[
       if (!isOneOf(REVIEW_STATUSES, provenance.reviewStatus)) {
         errors.push(`provenance.reviewStatus must be one of: ${REVIEW_STATUSES.join(', ')}`);
       }
+      if (!isOneOf(ANNOTATION_AUTHORS, provenance.annotatedBy)) {
+        errors.push(`provenance.annotatedBy must be one of: ${ANNOTATION_AUTHORS.join(', ')}`);
+      } else if (provenance.reviewStatus === 'human-reviewed' && provenance.annotatedBy !== 'human') {
+        errors.push('human-reviewed requires annotatedBy "human"');
+      } else if (provenance.reviewStatus === 'agent-reviewed' && provenance.annotatedBy !== 'agent') {
+        errors.push('agent-reviewed requires annotatedBy "agent"');
+      }
       if (!isNonEmptyString(provenance.guideVersion)) {
         errors.push('provenance.guideVersion must be a non-empty string');
       }
@@ -264,8 +280,8 @@ function validateGroundTruthConsistency(
       errors.push('indeterminate ground truth requires expected "indeterminate"');
     }
     const provenance = candidate.provenance;
-    if (!isPlainObject(provenance) || provenance.reviewStatus !== 'pending-human-review') {
-      errors.push('indeterminate cases must have reviewStatus "pending-human-review"');
+    if (!isPlainObject(provenance) || provenance.reviewStatus !== 'disputed') {
+      errors.push('indeterminate cases must have reviewStatus "disputed" until adjudicated');
     }
     return;
   }

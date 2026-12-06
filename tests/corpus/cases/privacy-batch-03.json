@@ -6,7 +6,12 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-priv-011",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Confirm your profile for the refund",
       "fromAddress": "refunds@example.net",
@@ -20,7 +25,12 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-priv-012",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Atualização necessária para reembolso",
       "fromAddress": "beneficios@example.com",
@@ -34,7 +44,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-priv-013",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Mailbox recovery identity check",
       "fromAddress": "recovery@example.org",
@@ -48,7 +63,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-priv-014",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Health benefit eligibility review",
       "fromAddress": "benefits@example.net",
@@ -62,7 +82,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-priv-015",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Revisão urgente do cadastro de entrega",
       "fromAddress": "cadastro@example.org",

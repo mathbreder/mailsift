@@ -6,7 +6,12 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-cor-011",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Updated payment details for the open invoice",
       "fromAddress": "vendor@example.net",
@@ -21,7 +26,12 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-cor-012",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: alteração dos dados para depósito",
       "fromAddress": "financeiro@example.com",
@@ -36,7 +46,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-cor-013",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: shipment release fee",
       "fromAddress": "support@example.net",
@@ -51,7 +66,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-cor-014",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: shared folder access restored",
       "fromAddress": "workspace@example.com",
@@ -66,7 +86,12 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-cor-015",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Re: pedido de reembolso",
       "fromAddress": "atendimento@example.org",

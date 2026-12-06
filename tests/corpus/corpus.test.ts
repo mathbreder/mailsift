@@ -133,7 +133,7 @@ describe('synthetic phishing evaluation corpus', () => {
       expect(item.groundTruth?.rationale.length, item.id).toBeGreaterThan(20);
       if (item.groundTruth?.nature === 'indeterminate') {
         expect(item.expected, item.id).toBe('indeterminate');
-        expect(item.provenance?.reviewStatus, item.id).toBe('pending-human-review');
+        expect(item.provenance?.reviewStatus, item.id).toBe('disputed');
       }
     }
   });

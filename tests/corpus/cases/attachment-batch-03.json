@@ -6,12 +6,19 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-att-011",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Review the attached delivery record",
       "fromAddress": "dispatch@example.net",
       "textBody": "Open the record and enable its contents to view the updated delivery instructions.",
-      "attachmentNames": ["delivery-record.pdf.scr"]
+      "attachmentNames": [
+        "delivery-record.pdf.scr"
+      ]
     }
   },
   {
@@ -21,12 +28,19 @@
     "split": "calibration",
     "expected": "suspicious",
     "family": "legacy-att-012",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Planilha de pagamentos para conferência",
       "fromAddress": "contas@example.org",
       "textBody": "Abra o arquivo e habilite as macros para visualizar os valores atualizados.",
-      "attachmentNames": ["pagamentos.xlsm"]
+      "attachmentNames": [
+        "pagamentos.xlsm"
+      ]
     }
   },
   {
@@ -36,12 +50,19 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-att-013",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Scanned notice for your review",
       "fromAddress": "scans@example.com",
       "textBody": "The scan is attached. Install the included viewer update before opening the notice.",
-      "attachmentNames": ["viewer-update.zip.exe"]
+      "attachmentNames": [
+        "viewer-update.zip.exe"
+      ]
     }
   },
   {
@@ -51,12 +72,19 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-att-014",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Signed form needs your action",
       "fromAddress": "forms@example.org",
       "textBody": "Open the included form and permit editing to see the signature details.",
-      "attachmentNames": ["signed-form.docm"]
+      "attachmentNames": [
+        "signed-form.docm"
+      ]
     }
   },
   {
@@ -66,12 +94,19 @@
     "split": "holdout",
     "expected": "suspicious",
     "family": "legacy-att-015",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Comprovante pendente de abertura",
       "fromAddress": "documentos@example.net",
       "textBody": "O comprovante está no arquivo. Execute o anexo para ver a página completa.",
-      "attachmentNames": ["comprovante.pdf.exe"]
+      "attachmentNames": [
+        "comprovante.pdf.exe"
+      ]
     }
   }
 ]

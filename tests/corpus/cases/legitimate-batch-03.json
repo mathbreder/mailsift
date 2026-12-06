@@ -6,7 +6,12 @@
     "split": "calibration",
     "expected": "benign",
     "family": "legacy-leg-011",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "This month's community garden schedule",
       "fromAddress": "garden@example.org",
@@ -21,7 +26,12 @@
     "split": "calibration",
     "expected": "benign",
     "family": "legacy-leg-012",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Ata e próximos passos da reunião",
       "fromAddress": "equipe@example.com",
@@ -36,7 +46,12 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-013",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Your reservation is confirmed",
       "fromAddress": "calendar@example.net",
@@ -51,7 +66,12 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-014",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Forwarded: notes from the design review",
       "fromAddress": "colleague@example.com",
@@ -66,7 +86,12 @@
     "split": "holdout",
     "expected": "benign",
     "family": "legacy-leg-015",
-    "provenance": { "origin": "synthetic", "reviewStatus": "pending-human-review", "guideVersion": "1.0" },
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Boletim mensal da biblioteca comunitária",
       "fromAddress": "biblioteca@example.org",
