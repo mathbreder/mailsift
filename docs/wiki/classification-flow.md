@@ -105,6 +105,8 @@ The [detector](domain/prompt-injection-detector.md) scans the email's subject an
 | ≥ 30 | medium | Classification **blocked** |
 | < 30 (patterns found) | low | Classification proceeds with warning |
 
+The decision is made by `injectionGate(score)` (`src/domain/injection-gate.ts`), which also blocks a malformed score (fail closed). The warning in the low band is shown only in the notification of manual runs; `auto` runs are silent and do not store it in history. See [ClassifySelectedEmailUseCase](application/classify-use-case.md).
+
 ### Step 3: Build prompt
 
 **File:** `src/infrastructure/prompts/classify-email.prompt.ts`
