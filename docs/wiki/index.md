@@ -36,6 +36,7 @@
 ### Infrastructure Layer
 
 - [OllamaClient](infrastructure/ollama-client.md) — Ollama HTTP communication
+- [Local runtime bridge](infrastructure/local-runtime-bridge.md) — fixed-route privileged bridge, loopback endpoint isolation, limits and lifecycle
 - [OllamaHistory](infrastructure/ollama-history.md) — classification history
 - [ClassificationPrompt](infrastructure/classification-prompt.md) — safe prompt engineering
 - [ThunderbirdEmailReader](infrastructure/email-reader.md) — email reading

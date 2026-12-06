@@ -1,45 +1,120 @@
 /* global ExtensionCommon, ChromeUtils, Components */
 
 /**
- * Privileged bridge to the local Ollama HTTP API.
+ * Privileged bridge to the local runtime HTTP APIs (Ollama, llama.cpp).
  *
  * SECURITY:
- * - Only ever talks to 127.0.0.1:11434. Never reads or forwards
- *   attachments, never reads/writes email, never applies tags —
- *   this file is a pure local network bridge.
- * - Never logs the full request prompt or response content, only
- *   sizes, so the same "no email body in logs" rule as the rest
- *   of the add-on holds here too.
+ * - Not a generic fetch. Every request is built from a fixed route table
+ *   (runtime + route id). No URL, path, header or option from a caller is
+ *   ever forwarded.
+ * - The endpoint is a trusted loopback configuration: literal 127.0.0.1 or
+ *   localhost, numeric port, no credentials, no path, query or fragment.
+ *   Each runtime has its own route allowlist and default port.
+ * - redirect is always 'error'. Request and response bodies are bounded and
+ *   the timeout covers the body read. Context destruction aborts every
+ *   in-flight request.
+ * - Media is rejected: only { model, prompt } text requests are accepted.
+ * - Never reads or forwards attachments, never reads/writes email, never
+ *   applies tags. Never logs prompt or response content.
  */
 
-// The Experiment API's privileged sandbox does not expose web-platform
-// globals like `fetch`/`AbortController`/`setTimeout`/`clearTimeout`
-// by default — they must be imported explicitly, unlike a normal
-// window/worker global scope.
 Components.utils.importGlobalProperties(['fetch', 'AbortController', 'TextDecoder']);
 
-// Timer globals need the system ES module import rather than
-// importGlobalProperties, which does not support setTimeout/clearTimeout.
-// Thunderbird 128+ ships Timer.sys.mjs for this purpose.
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
   'resource://gre/modules/Timer.sys.mjs'
 );
 
-const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 const REQUEST_TIMEOUT_MS = 300_000;
+const HEALTH_TIMEOUT_MS = 5_000;
+const MODELS_TIMEOUT_MS = 10_000;
+const MAX_REQUEST_BYTES = 262144;
+const MAX_RESPONSE_BYTES = 262144;
+const MAX_MODEL_NAME_LENGTH = 200;
+const MIN_PORT = 1024;
+const MAX_PORT = 65535;
+const ALLOWED_HOSTS = Object.freeze(['127.0.0.1', 'localhost']);
+const ENDPOINT_PATTERN = /^http:\/\/(127\.0\.0\.1|localhost)(?::(\d{1,5}))?\/?$/;
+const MEDIA_KEY_PATTERN = /image|media|file|path|url|uri|attachment|audio|video/i;
+const CHAT_REQUEST_KEYS = Object.freeze(['model', 'prompt', 'baseUrl']);
+
+const RUNTIMES = Object.freeze({
+  ollama: Object.freeze({
+    defaultPort: 11434,
+    routes: Object.freeze({
+      chat: Object.freeze({ method: 'POST', path: '/api/chat' }),
+      health: Object.freeze({ method: 'GET', path: '/api/tags' }),
+      models: Object.freeze({ method: 'GET', path: '/api/tags' }),
+    }),
+  }),
+  llamacpp: Object.freeze({
+    defaultPort: 8080,
+    routes: Object.freeze({
+      chat: Object.freeze({ method: 'POST', path: '/v1/chat/completions' }),
+      health: Object.freeze({ method: 'GET', path: '/health' }),
+      models: Object.freeze({ method: 'GET', path: '/v1/models' }),
+    }),
+  }),
+});
 
 function structuredError(code, message) {
   return { ok: false, error: { code, message } };
 }
 
 /**
- * Upper bound, in bytes, for the HTTP body of one chat response. Larger
- * bodies are rejected while streaming, before they are buffered or parsed.
+ * Resolves a trusted loopback endpoint for a runtime. Returns the origin
+ * (scheme, literal host and port only) or a structured error.
  */
-const MAX_RESPONSE_BYTES = 262144;
+function resolveEndpoint(runtime, baseUrl) {
+  if (!Object.prototype.hasOwnProperty.call(RUNTIMES, runtime)) {
+    return structuredError('invalid_request', 'Unknown local runtime.');
+  }
+  const config = RUNTIMES[runtime];
+  if (baseUrl === undefined || baseUrl === null) {
+    return { ok: true, origin: `http://127.0.0.1:${config.defaultPort}` };
+  }
+  if (typeof baseUrl !== 'string' || baseUrl.length === 0 || baseUrl.length > 64) {
+    return structuredError('endpoint_rejected', 'Endpoint is not a trusted local address.');
+  }
+  const match = ENDPOINT_PATTERN.exec(baseUrl);
+  if (!match) {
+    return structuredError('endpoint_rejected', 'Endpoint is not a trusted local address.');
+  }
+  const host = match[1];
+  const port = match[2] === undefined ? config.defaultPort : Number(match[2]);
+  if (!ALLOWED_HOSTS.includes(host) || !Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    return structuredError('endpoint_rejected', 'Endpoint is not a trusted local address.');
+  }
+  return { ok: true, origin: `http://${host}:${port}` };
+}
+
+function resolveRoute(runtime, routeId) {
+  if (!Object.prototype.hasOwnProperty.call(RUNTIMES, runtime)) {
+    return null;
+  }
+  const routes = RUNTIMES[runtime].routes;
+  return Object.prototype.hasOwnProperty.call(routes, routeId) ? routes[routeId] : null;
+}
+
+function byteLength(text) {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      bytes += 4;
+      i += 1;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
 
 function responseTooLargeError() {
-  const error = new Error('Ollama response body exceeds the size limit.');
+  const error = new Error('Local runtime response body exceeds the size limit.');
   error.name = 'ResponseBodyTooLargeError';
   return error;
 }
@@ -54,7 +129,7 @@ async function readBoundedText(response, maxBytes) {
     throw responseTooLargeError();
   }
   if (!response.body) {
-    throw new Error('Ollama response has no body.');
+    throw new Error('Local runtime response has no body.');
   }
 
   const reader = response.body.getReader();
@@ -76,7 +151,7 @@ async function readBoundedText(response, maxBytes) {
   return text + decoder.decode();
 }
 
-function abortedResult(contextSignal) {
+function abortedResult(contextSignal, timeoutMs) {
   if (contextSignal && contextSignal.aborted) {
     return structuredError(
       'context_closed',
@@ -85,111 +160,165 @@ function abortedResult(contextSignal) {
   }
   return structuredError(
     'timeout',
-    `Ollama did not respond within ${REQUEST_TIMEOUT_MS / 1000} seconds. The model might be loading for the first time.`
+    `The local runtime did not respond within ${timeoutMs / 1000} seconds.`
   );
 }
 
 /**
- * Calls the Ollama chat API with dual-signal cancellation.
- *
- * The timeout covers the whole exchange, including reading the body, so a
- * slow or stalled body cannot hold the request open past REQUEST_TIMEOUT_MS.
- * Error results carry fixed messages and numeric status only: the HTTP body
- * is never read into an error and never interpolated.
- *
- * @param {string} model
- * @param {string} prompt
- * @param {AbortSignal} [contextSignal] - Optional signal from the ExtensionAPI
- *        context. When the Conduits IPC channel is destroyed (e.g., the
- *        background event page is suspended), this signal fires so the fetch
- *        is aborted cleanly instead of letting it complete and then failing
- *        to deliver the response over a closed conduit:
- *
- *          AbortError: Actor 'Conduits' destroyed before query 'RunListener'
+ * The only function that touches the network. Executes one allowlisted
+ * route against one trusted loopback endpoint. Returns
+ * { ok: true, status, text } or a structured error. Error results carry
+ * fixed messages and numeric status only.
  */
-async function callOllamaChat(model, prompt, contextSignal) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+async function executeRoute({ runtime, routeId, baseUrl, body, timeoutMs, contextSignal }) {
+  const route = resolveRoute(runtime, routeId);
+  if (!route) {
+    return structuredError('route_rejected', 'Route is not in the allowlist.');
+  }
+  const endpoint = resolveEndpoint(runtime, baseUrl);
+  if (!endpoint.ok) {
+    return endpoint;
+  }
 
-  // Forward context destruction to the per-request controller.
+  let serializedBody;
+  if (route.method === 'POST') {
+    serializedBody = JSON.stringify(body);
+    if (typeof serializedBody !== 'string' || byteLength(serializedBody) > MAX_REQUEST_BYTES) {
+      return structuredError('request_too_large', 'Request exceeds the size limit.');
+    }
+  }
+
+  if (contextSignal && contextSignal.aborted) {
+    return abortedResult(contextSignal, timeoutMs);
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const onContextAbort = () => controller.abort();
   if (contextSignal) {
-    const onContextAbort = () => controller.abort();
     contextSignal.addEventListener('abort', onContextAbort, { once: true });
   }
 
   try {
+    const init = {
+      method: route.method,
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: controller.signal,
+    };
+    if (route.method === 'POST') {
+      init.headers = { 'Content-Type': 'application/json' };
+      init.body = serializedBody;
+    }
+
     let response;
     try {
-      response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'user', content: prompt }],
-          format: 'json',
-          stream: false,
-          options: { temperature: 0.1 },
-        }),
-        signal: controller.signal,
-      });
+      response = await fetch(`${endpoint.origin}${route.path}`, init);
     } catch (error) {
       if (error && error.name === 'AbortError') {
-        return abortedResult(contextSignal);
+        return abortedResult(contextSignal, timeoutMs);
       }
-      return structuredError(
-        'connection_error',
-        'Could not connect to Ollama at 127.0.0.1:11434. Make sure Ollama is running: ollama serve'
-      );
+      return structuredError('connection_error', 'Could not connect to the local runtime.');
     }
 
     if (!response.ok) {
-      if (response.status === 404) {
-        return structuredError('model_not_found', `Model "${model}" was not found in Ollama.`);
-      }
-      return { ok: false, error: { code: 'http_error', message: 'Ollama returned an HTTP error.', status: response.status } };
+      return {
+        ok: false,
+        error: { code: 'http_error', message: 'The local runtime returned an HTTP error.', status: response.status },
+      };
     }
 
-    let text;
     try {
-      text = await readBoundedText(response, MAX_RESPONSE_BYTES);
+      const text = await readBoundedText(response, MAX_RESPONSE_BYTES);
+      return { ok: true, status: response.status, text };
     } catch (error) {
       if (error && error.name === 'ResponseBodyTooLargeError') {
-        return structuredError('response_too_large', 'Ollama response exceeds the size limit.');
+        return structuredError('response_too_large', 'Local runtime response exceeds the size limit.');
       }
       if (error && error.name === 'AbortError') {
-        return abortedResult(contextSignal);
+        return abortedResult(contextSignal, timeoutMs);
       }
-      return structuredError('invalid_response', 'Ollama response body could not be read.');
+      return structuredError('invalid_response', 'Local runtime response body could not be read.');
     }
-
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (_e) {
-      return structuredError('invalid_response', 'Ollama response was not valid JSON.');
-    }
-
-    if (!data || !data.message || typeof data.message.content !== 'string') {
-      return structuredError('invalid_response', 'Ollama response contains no message content.');
-    }
-
-    return { ok: true, content: data.message.content };
   } finally {
     clearTimeout(timeoutId);
+    if (contextSignal) {
+      contextSignal.removeEventListener('abort', onContextAbort);
+    }
   }
+}
+
+/**
+ * Validates an Ollama chat request. Only { model, prompt, baseUrl? } is
+ * accepted; any other key is rejected, with media-like keys reported
+ * separately.
+ */
+function validateChatRequest(request) {
+  if (!request || typeof request !== 'object' || Array.isArray(request)) {
+    return structuredError('invalid_request', 'chat() requires { model: string, prompt: string }.');
+  }
+  for (const key of Object.keys(request)) {
+    if (!CHAT_REQUEST_KEYS.includes(key)) {
+      return MEDIA_KEY_PATTERN.test(key)
+        ? structuredError('media_rejected', 'Media input is not accepted by the bridge.')
+        : structuredError('invalid_request', 'chat() received an unsupported field.');
+    }
+  }
+  if (typeof request.model !== 'string' || typeof request.prompt !== 'string') {
+    return structuredError('invalid_request', 'chat() requires { model: string, prompt: string }.');
+  }
+  if (request.model.length === 0 || request.model.length > MAX_MODEL_NAME_LENGTH) {
+    return structuredError('invalid_request', 'chat() received an invalid model name.');
+  }
+  return { ok: true };
+}
+
+async function callOllamaChat(request, contextSignal) {
+  const result = await executeRoute({
+    runtime: 'ollama',
+    routeId: 'chat',
+    baseUrl: request.baseUrl,
+    body: {
+      model: request.model,
+      messages: [{ role: 'user', content: request.prompt }],
+      format: 'json',
+      stream: false,
+      options: { temperature: 0.1 },
+    },
+    timeoutMs: REQUEST_TIMEOUT_MS,
+    contextSignal,
+  });
+
+  if (!result.ok) {
+    if (result.error.code === 'http_error' && result.error.status === 404) {
+      return structuredError('model_not_found', `Model "${request.model}" was not found in Ollama.`);
+    }
+    if (result.error.code === 'http_error') {
+      return {
+        ok: false,
+        error: { code: 'http_error', message: 'Ollama returned an HTTP error.', status: result.error.status },
+      };
+    }
+    return result;
+  }
+
+  let data;
+  try {
+    data = JSON.parse(result.text);
+  } catch (_e) {
+    return structuredError('invalid_response', 'Ollama response was not valid JSON.');
+  }
+
+  if (!data || !data.message || typeof data.message.content !== 'string') {
+    return structuredError('invalid_response', 'Ollama response contains no message content.');
+  }
+
+  return { ok: true, content: data.message.content };
 }
 
 var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
   getAPI(context) {
-    /**
-     * Track every in-flight AbortController so we can abort all pending
-     * fetch requests when the extension context is destroyed (event-page
-     * suspension, add-on reload, etc.). Without this, a fetch that
-     * completes *after* the Conduits IPC channel is torn down would try
-     * to send a response through a closed pipe and fail with:
-     *
-     *   AbortError: Actor 'Conduits' destroyed before query 'RunListener'
-     */
     const activeControllers = new Set();
 
     context.callOnClose({
@@ -201,56 +330,45 @@ var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
       },
     });
 
+    async function tracked(run) {
+      const controller = new AbortController();
+      activeControllers.add(controller);
+      try {
+        return await run(controller.signal);
+      } finally {
+        activeControllers.delete(controller);
+      }
+    }
+
     return {
       ollamaBridge: {
         async chat(request) {
-          const model = request && request.model;
-          const prompt = request && request.prompt;
-          if (typeof model !== 'string' || typeof prompt !== 'string') {
-            return structuredError('invalid_request', 'chat() requires { model: string, prompt: string }.');
+          const validation = validateChatRequest(request);
+          if (!validation.ok) {
+            return validation;
           }
-
-          // Build an AbortController that will be aborted by callOnClose
-          // when the extension context is destroyed.
-          const controller = new AbortController();
-          activeControllers.add(controller);
-
-          try {
-            return await callOllamaChat(model, prompt, controller.signal);
-          } finally {
-            activeControllers.delete(controller);
-          }
+          return tracked((signal) => callOllamaChat(request, signal));
         },
 
         async healthCheck() {
-          try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 5_000);
-            const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
-              signal: controller.signal,
-            });
-            clearTimeout(timeoutId);
-            return { reachable: response.ok };
-          } catch (_e) {
-            return { reachable: false };
-          }
+          const result = await tracked((signal) =>
+            executeRoute({ runtime: 'ollama', routeId: 'health', timeoutMs: HEALTH_TIMEOUT_MS, contextSignal: signal })
+          );
+          return { reachable: result.ok === true };
         },
 
         async listModels() {
+          const result = await tracked((signal) =>
+            executeRoute({ runtime: 'ollama', routeId: 'models', timeoutMs: MODELS_TIMEOUT_MS, contextSignal: signal })
+          );
+          if (!result.ok) {
+            return { ok: false, error: result.error.status ? `HTTP ${result.error.status}` : result.error.code };
+          }
           try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 10_000);
-            const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
-              signal: controller.signal,
-            });
-            clearTimeout(timeoutId);
-            if (!response.ok) {
-              return { ok: false, error: `HTTP ${response.status}` };
-            }
-            const data = await response.json();
-            return { ok: true, models: data.models ?? [] };
-          } catch (error) {
-            return { ok: false, error: String(error) };
+            const data = JSON.parse(result.text);
+            return { ok: true, models: (data && data.models) ?? [] };
+          } catch (_e) {
+            return { ok: false, error: 'invalid_response' };
           }
         },
       },
