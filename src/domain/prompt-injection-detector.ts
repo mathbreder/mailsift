@@ -14,6 +14,7 @@
  */
 
 import { INJECTION_HIGH_SCORE, INJECTION_MEDIUM_SCORE } from './injection-gate.js';
+import { normalizeForDetection } from './detection-text-normalizer.js';
 import { INJECTION_RULE_REGISTRY_VERSION, INJECTION_RULES } from './prompt-injection-rules.js';
 
 export interface InjectionSuspicion {
@@ -64,7 +65,8 @@ export interface AddressFields {
  * SECURITY_BODY_LIMIT (20,000) and the AI budget at 6,000; this limit is
  * twice the larger one so legitimate input is never cut, and it stays a
  * defense in depth for callers that forget to truncate. Text beyond it is
- * not scanned and the result carries `inputTruncated: true`.
+ * not scanned and the result carries `inputTruncated: true`. The cut is made
+ * on the original text, before the detection-only normalization.
  */
 export const MAX_INJECTION_INPUT_CHARS = 40_000;
 
@@ -101,14 +103,15 @@ export function detectPromptInjection(
   const matchedPatterns: string[] = [];
   const matchedRuleIds: string[] = [];
   let totalScore = 0;
-  const scannedSubject = subject.slice(0, MAX_INJECTION_INPUT_CHARS);
-  const scannedBody = body.slice(0, MAX_INJECTION_INPUT_CHARS);
+  const cap = (value: string): string => normalizeForDetection(value.slice(0, MAX_INJECTION_INPUT_CHARS));
+  const scannedSubject = cap(subject);
+  const scannedBody = cap(body);
   const joinedNames = attachmentNames.join('\n');
-  const scannedNames = joinedNames.slice(0, MAX_INJECTION_INPUT_CHARS);
+  const scannedNames = cap(joinedNames);
   const sender = addressFields.sender ?? '';
   const joinedRecipients = (addressFields.recipients ?? []).join(', ');
-  const scannedSender = sender.slice(0, MAX_INJECTION_INPUT_CHARS);
-  const scannedRecipients = joinedRecipients.slice(0, MAX_INJECTION_INPUT_CHARS);
+  const scannedSender = cap(sender);
+  const scannedRecipients = cap(joinedRecipients);
   const inputTruncated =
     subject.length > MAX_INJECTION_INPUT_CHARS ||
     body.length > MAX_INJECTION_INPUT_CHARS ||
