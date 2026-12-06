@@ -13,6 +13,7 @@
 
 import { ALLOWED_SECURITY_CLASSIFICATIONS, type SecurityClassification } from '../../domain/security-verdict.js';
 import { latestEntry, toHistoryTableRow, type HistoryTableGroup, type HistoryTableRow } from './history-table.js';
+import { injectionStateOf, type InjectionState } from './injection-state.js';
 import type { TrustFlagIndex } from '../../domain/sender-profile.js';
 
 /** Rows shown per page. The rest of the history is reachable through the pager. */
@@ -50,6 +51,8 @@ export interface HistoryStatus {
   organizationalStatus: AnalysisStatus;
   /** Categories of the latest organizational classification, comma-separated. */
   organizationalCategories: string;
+  /** Prompt-injection state: blocked, analysed with a caveat, or none. */
+  injectionState: InjectionState;
 }
 
 /** One row of the history table: the compact row plus its status columns. */
@@ -98,6 +101,7 @@ export function toHistoryStatus(group: HistoryTableGroup): HistoryStatus {
     riskScore,
     organizationalStatus,
     organizationalCategories,
+    injectionState: injectionStateOf(latestOrg, latestSecurity),
   };
 }
 

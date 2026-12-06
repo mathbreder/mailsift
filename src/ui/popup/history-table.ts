@@ -10,6 +10,7 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import { INJECTION_WARNING_NOTE } from '../../domain/deterministic-verdict.js';
 import { resolveTrustScope, type TrustFlagIndex } from '../../domain/sender-profile.js';
 
 /** Longest reason kept in a table row. The details pane shows the full text. */
@@ -123,6 +124,7 @@ function reasonOf(
     const reasons = listOf(latestSecurity.reasons)
       .map(asText)
       .filter((reason) => reason !== '');
+    if (reasons.includes(INJECTION_WARNING_NOTE)) return INJECTION_WARNING_NOTE;
     return reasons.length > 0 ? reasons[0] : asText(latestSecurity.summary);
   }
   if (latestOrg) {
