@@ -31,6 +31,14 @@ export interface ScenarioResult {
   failureRate: number | null;
   schemaValidRate: number | null;
   accuracy: number | null;
+  explanationsEvaluated: number | null;
+  jsonValidRate: number | null;
+  schemaConformRate: number | null;
+  ungroundedClaimRate: number | null;
+  groundedRate: number | null;
+  invalidComplementRejectionRate: number | null;
+  validComplementAcceptanceRate: number | null;
+  consistencyRate: number | null;
   coldP50Ms: number | null;
   coldP95Ms: number | null;
   warmP50Ms: number | null;
@@ -85,6 +93,14 @@ export function makeEmptyResult(scenario: Scenario, status: ScenarioStatus, stat
     failureRate: null,
     schemaValidRate: null,
     accuracy: null,
+    explanationsEvaluated: null,
+    jsonValidRate: null,
+    schemaConformRate: null,
+    ungroundedClaimRate: null,
+    groundedRate: null,
+    invalidComplementRejectionRate: null,
+    validComplementAcceptanceRate: null,
+    consistencyRate: null,
     coldP50Ms: null,
     coldP95Ms: null,
     warmP50Ms: null,

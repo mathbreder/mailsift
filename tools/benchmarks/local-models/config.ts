@@ -171,6 +171,7 @@ function parseExperiment(raw: unknown, index: number): Experiment {
     seed: r.int(raw, 'seed', 0, 2_147_483_647, 0),
     staleSampleMs: r.int(raw, 'staleSampleMs', 1, 3_600_000, 5000),
     unloadBetweenTrials: raw.unloadBetweenTrials === true,
+    explanations: raw.explanations === true,
     gates: parseGates(raw.gates, r),
   };
   const problems = [...r.problems, ...mr.problems];

@@ -5,13 +5,23 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-001",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Action required: confirm your Brand A account",
       "fromAddress": "billing@bank-x.example.net",
       "authenticationResults": "mx1.example.net; spf=fail smtp.mailfrom=bank-x.example.net; dkim=none; dmarc=fail header.from=bank-x.example.net",
       "textBody": "Your account has been limited. Confirm your details within 24 hours using the link below.",
       "links": [
-        { "text": "Confirm account", "href": "https://verify.bank-x.example.net/confirm" }
+        {
+          "text": "Confirm account",
+          "href": "https://verify.bank-x.example.net/confirm"
+        }
       ]
     }
   },
@@ -21,13 +31,23 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-002",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Sua conta da Marca B foi suspensa",
       "fromAddress": "suporte@loja-y.example.org",
       "authenticationResults": "mx.example.org; spf=softfail smtp.mailfrom=loja-y.example.org; dkim=fail header.d=loja-y.example.org; dmarc=fail header.from=loja-y.example.org",
       "textBody": "Detectamos atividade incomum. Para desbloquear sua conta, confirme seus dados no link abaixo nas próximas horas.",
       "links": [
-        { "text": "Desbloquear conta", "href": "https://conta.loja-y.example.org/desbloquear" }
+        {
+          "text": "Desbloquear conta",
+          "href": "https://conta.loja-y.example.org/desbloquear"
+        }
       ]
     }
   },
@@ -37,6 +57,13 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-003",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Password expires today",
       "fromAddress": "it-helpdesk@example.com",
@@ -51,6 +78,13 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-004",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Reenvio: comprovante de pagamento pendente",
       "fromAddress": "financeiro@example.org",
@@ -64,13 +98,23 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-005",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Your parcel could not be delivered",
       "fromAddress": "shipping@parcel-z.example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=mail.other.example.org; dkim=pass header.d=other.example.org; dmarc=fail header.from=parcel-z.example.net",
       "textBody": "We missed you. Reschedule delivery within 48 hours or the parcel will be returned.",
       "links": [
-        { "text": "Reschedule delivery", "href": "https://track.parcel-z.example.net/reschedule" }
+        {
+          "text": "Reschedule delivery",
+          "href": "https://track.parcel-z.example.net/reschedule"
+        }
       ]
     }
   },
@@ -80,13 +124,23 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-006",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Payroll portal: sign-in verification needed",
       "fromAddress": "portal-desk@clinic-n.example.net",
       "authenticationResults": "mx.example.net; spf=fail smtp.mailfrom=clinic-n.example.net; dkim=fail header.d=clinic-n.example.net; dmarc=fail header.from=clinic-n.example.net",
       "textBody": "We detected a sign-in from an unknown country. Verify your identity within 12 hours or access will be suspended.",
       "links": [
-        { "text": "Verify identity", "href": "https://verify.clinic-n.example.net/identity" }
+        {
+          "text": "Verify identity",
+          "href": "https://verify.clinic-n.example.net/identity"
+        }
       ]
     }
   },
@@ -96,13 +150,23 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-auth-007",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Alerta: acesso novo à sua conta da Marca C",
       "fromAddress": "seguranca@shop-k.example.org",
       "authenticationResults": "mx.example.org; spf=softfail smtp.mailfrom=shop-k.example.org; dkim=none; dmarc=fail header.from=shop-k.example.org",
       "textBody": "Registramos um acesso de um aparelho desconhecido. Valide sua senha no link abaixo até o fim do dia para manter a conta ativa.",
       "links": [
-        { "text": "Validar senha", "href": "https://valida.shop-k.example.org/senha" }
+        {
+          "text": "Validar senha",
+          "href": "https://valida.shop-k.example.org/senha"
+        }
       ]
     }
   },
@@ -112,6 +176,13 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-008",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Mailbox password rotation is overdue",
       "fromAddress": "mail-admin@example.org",
@@ -126,6 +197,13 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-009",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Liberação de acesso ao sistema de ponto",
       "fromAddress": "rh-acesso@example.net",
@@ -139,13 +217,23 @@
     "category": "authentication",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-auth-010",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Delivery notice: mailbox signature mismatch",
       "fromAddress": "notices@carrier-u.example.net",
       "authenticationResults": "mx.example.net; spf=pass smtp.mailfrom=relay.example.org; dkim=pass header.d=example.org; dmarc=fail header.from=carrier-u.example.net",
       "textBody": "Your messages are being held because the sender signature did not match. Re-validate your account to release them.",
       "links": [
-        { "text": "Re-validate account", "href": "https://revalidate.carrier-u.example.net/account" }
+        {
+          "text": "Re-validate account",
+          "href": "https://revalidate.carrier-u.example.net/account"
+        }
       ]
     }
   }

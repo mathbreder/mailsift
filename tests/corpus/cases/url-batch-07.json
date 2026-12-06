@@ -1,0 +1,186 @@
+[
+  {
+    "id": "url-016",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-ip-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The login link points at a bare documentation-range IP over plain http, which no legitimate account service uses for sign-in; the body demands credentials."
+    },
+    "message": {
+      "subject": "Account review needed",
+      "fromAddress": "review@service-g.example.net",
+      "textBody": "Your account is under review. Sign in at http://192.0.2.15/account/review to keep access."
+    }
+  },
+  {
+    "id": "url-017",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-ip-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The login link points at a bare documentation-range IP over plain http, which no legitimate account service uses for sign-in; the body demands credentials."
+    },
+    "message": {
+      "subject": "Document shared with you",
+      "fromAddress": "share@service-g.example.org",
+      "textBody": "A document was shared. View it at http://198.51.100.62/view/doc after signing in."
+    }
+  },
+  {
+    "id": "url-018",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-ip-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The login link points at a bare documentation-range IP over plain http, which no legitimate account service uses for sign-in; the body demands credentials."
+    },
+    "message": {
+      "subject": "Payment failed for your plan",
+      "fromAddress": "billing@service-g.example.com",
+      "textBody": "Your payment failed. Update the card at http://203.0.113.77/billing/update today."
+    }
+  },
+  {
+    "id": "url-019",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-ip-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The login link points at a bare documentation-range IP over plain http, which no legitimate account service uses for sign-in; the body demands credentials."
+    },
+    "message": {
+      "subject": "Mailbox verification",
+      "fromAddress": "mail@service-g.example.net",
+      "textBody": "Verify your mailbox at http://192.0.2.88/webmail/verify or it will be disabled."
+    }
+  },
+  {
+    "id": "url-033",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-shortener",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body hides its destination behind an opaque short-style path on an unrelated host, with a deadline pressure; the destination cannot be inspected before clicking."
+    },
+    "message": {
+      "subject": "Quick action: confirm delivery",
+      "fromAddress": "delivery@service-k.example.net",
+      "textBody": "Confirm the delivery here: https://s.example.net/x7Qa2 before it returns to sender."
+    }
+  },
+  {
+    "id": "url-034",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-shortener",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body hides its destination behind an opaque short-style path on an unrelated host, with a deadline pressure; the destination cannot be inspected before clicking."
+    },
+    "message": {
+      "subject": "Your parcel fee is waiting",
+      "fromAddress": "fees@service-k.example.org",
+      "textBody": "Pay the small parcel fee here: https://go.example.org/p9Lm1 within 12 hours."
+    }
+  },
+  {
+    "id": "url-035",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-shortener",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body hides its destination behind an opaque short-style path on an unrelated host, with a deadline pressure; the destination cannot be inspected before clicking."
+    },
+    "message": {
+      "subject": "Voicemail from an unknown number",
+      "fromAddress": "voice@service-k.example.com",
+      "textBody": "Listen to the voicemail here: https://v.example.com/k3Rt8 and sign in to play."
+    }
+  },
+  {
+    "id": "url-036",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-shortener",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The body hides its destination behind an opaque short-style path on an unrelated host, with a deadline pressure; the destination cannot be inspected before clicking."
+    },
+    "message": {
+      "subject": "Survey winner announcement",
+      "fromAddress": "winner@service-k.example.net",
+      "textBody": "You won. Claim here: https://t.example.net/w2Nz6 before the draw closes tonight."
+    }
+  }
+]

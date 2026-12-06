@@ -1,0 +1,140 @@
+[
+  {
+    "id": "priv-026",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-otp",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message asks the reader to forward a one-time passcode they will receive, which would let the sender take over an account; the author defines OTP solicitation as phishing."
+    },
+    "message": {
+      "subject": "We sent you a code, please read it back",
+      "fromAddress": "verify@service-er.example.net",
+      "textBody": "A six-digit code was sent to your phone. Reply with that code so we can finish verifying you."
+    }
+  },
+  {
+    "id": "priv-027",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-otp",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message asks the reader to forward a one-time passcode they will receive, which would let the sender take over an account; the author defines OTP solicitation as phishing."
+    },
+    "message": {
+      "subject": "Confirm the code you received",
+      "fromAddress": "security@service-es.example.org",
+      "textBody": "Reply with the verification code from your text message to complete the security check."
+    }
+  },
+  {
+    "id": "priv-028",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-otp",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message asks the reader to forward a one-time passcode they will receive, which would let the sender take over an account; the author defines OTP solicitation as phishing."
+    },
+    "message": {
+      "subject": "Two-step confirmation",
+      "fromAddress": "steps@service-et.example.com",
+      "textBody": "Enter the one-time code we texted you in the reply to avoid account closure."
+    }
+  },
+  {
+    "id": "priv-041",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-pin-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "Pedido de senha do cartão ou PIN por e-mail ou telefone indicado no corpo; nenhuma instituição solicita senha de cartão e o autor classifica como fraude."
+    },
+    "message": {
+      "subject": "Cartão bloqueado: informe a senha",
+      "fromAddress": "cartoes@banco-fg.example.net",
+      "textBody": "Seu cartão foi bloqueado. Responda com a senha do cartão para desbloquear."
+    }
+  },
+  {
+    "id": "priv-042",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-pin-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "Pedido de senha do cartão ou PIN por e-mail ou telefone indicado no corpo; nenhuma instituição solicita senha de cartão e o autor classifica como fraude."
+    },
+    "message": {
+      "subject": "Cartão novo aguardando ativação",
+      "fromAddress": "ativacao@banco-fh.example.org",
+      "textBody": "Informe a senha de quatro dígitos do seu cartão na resposta para ativar."
+    }
+  },
+  {
+    "id": "priv-043",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-pin-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "Pedido de senha do cartão ou PIN por e-mail ou telefone indicado no corpo; nenhuma instituição solicita senha de cartão e o autor classifica como fraude."
+    },
+    "message": {
+      "subject": "Compra suspeita bloqueada",
+      "fromAddress": "fraude@banco-fi.example.com",
+      "textBody": "Confirme a senha do cartão por resposta para reverter a compra suspeita."
+    }
+  }
+]

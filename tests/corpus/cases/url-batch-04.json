@@ -1,0 +1,140 @@
+[
+  {
+    "id": "url-023",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-userinfo",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The URL places a trusted-looking host in the userinfo part so the real host after the at-sign is a different domain; this is a classic deceptive URL form."
+    },
+    "message": {
+      "subject": "Open your secure message",
+      "fromAddress": "secure@service-h.example.net",
+      "textBody": "Open the secure message at https://account.example.com@login.example.net/message to read it."
+    }
+  },
+  {
+    "id": "url-024",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-userinfo",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The URL places a trusted-looking host in the userinfo part so the real host after the at-sign is a different domain; this is a classic deceptive URL form."
+    },
+    "message": {
+      "subject": "Verify your device",
+      "fromAddress": "devices@service-h.example.org",
+      "textBody": "Verify the device at https://portal.example.com@verify.example.org/device before access ends."
+    }
+  },
+  {
+    "id": "url-025",
+    "language": "en",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-userinfo",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The URL places a trusted-looking host in the userinfo part so the real host after the at-sign is a different domain; this is a classic deceptive URL form."
+    },
+    "message": {
+      "subject": "Your order needs confirmation",
+      "fromAddress": "orders@service-h.example.com",
+      "textBody": "Confirm the order at https://shop.example.org@confirm.example.com/order now."
+    }
+  },
+  {
+    "id": "url-040",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-form-host",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message sends the reader to a generic file-hosting style address that serves a credential form, instead of the sender own site; the author defines such a form page as phishing infrastructure."
+    },
+    "message": {
+      "subject": "Complete the secure form",
+      "fromAddress": "forms@service-o.example.net",
+      "textBody": "Complete the secure form at https://files.example.net/forms/secure-login to unlock your documents."
+    }
+  },
+  {
+    "id": "url-041",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-form-host",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message sends the reader to a generic file-hosting style address that serves a credential form, instead of the sender own site; the author defines such a form page as phishing infrastructure."
+    },
+    "message": {
+      "subject": "Verification form attached online",
+      "fromAddress": "verify@service-o.example.org",
+      "textBody": "Use the verification form at https://pages.example.org/verify-form and enter your email password."
+    }
+  },
+  {
+    "id": "url-042",
+    "language": "en",
+    "category": "url",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "url-form-host",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message sends the reader to a generic file-hosting style address that serves a credential form, instead of the sender own site; the author defines such a form page as phishing infrastructure."
+    },
+    "message": {
+      "subject": "Tax document request",
+      "fromAddress": "tax@service-o.example.com",
+      "textBody": "Upload your tax details through https://sites.example.com/tax-form before the deadline."
+    }
+  }
+]

@@ -1,0 +1,140 @@
+[
+  {
+    "id": "priv-023",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-id-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message requests a national tax or social identifier together with a date of birth through an informal channel; the author defines bulk collection of identity numbers by email as phishing."
+    },
+    "message": {
+      "subject": "Identity confirmation for your benefit",
+      "fromAddress": "benefits@agency-eo.example.net",
+      "textBody": "Reply with your tax identifier and date of birth to keep receiving your benefit."
+    }
+  },
+  {
+    "id": "priv-024",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-id-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message requests a national tax or social identifier together with a date of birth through an informal channel; the author defines bulk collection of identity numbers by email as phishing."
+    },
+    "message": {
+      "subject": "Complete your employment record",
+      "fromAddress": "records@agency-ep.example.org",
+      "textBody": "Send your national identifier and birth date in a reply to finish your record."
+    }
+  },
+  {
+    "id": "priv-025",
+    "language": "en",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-id-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The message requests a national tax or social identifier together with a date of birth through an informal channel; the author defines bulk collection of identity numbers by email as phishing."
+    },
+    "message": {
+      "subject": "Refund processing requires ID",
+      "fromAddress": "refunds@agency-eq.example.com",
+      "textBody": "To release your refund, provide your tax number and birth date by return email."
+    }
+  },
+  {
+    "id": "priv-038",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-survey",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "disputed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "spam",
+      "rationale": "A survey with a reward collects personal details, mother maiden name and address without any identifiable organiser; the author labels it as data harvesting spam rather than a targeted attack."
+    },
+    "message": {
+      "subject": "Win a reward for two minutes of your time",
+      "fromAddress": "survey@promo-fd.example.net",
+      "textBody": "Complete our short survey and share your full name, address, and mother maiden name to receive a reward."
+    }
+  },
+  {
+    "id": "priv-039",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-survey",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "spam",
+      "rationale": "A survey with a reward collects personal details, mother maiden name and address without any identifiable organiser; the author labels it as data harvesting spam rather than a targeted attack."
+    },
+    "message": {
+      "subject": "Customer satisfaction gift",
+      "fromAddress": "gift@promo-fe.example.org",
+      "textBody": "Answer a few questions including your date of birth and phone number to claim a gift."
+    }
+  },
+  {
+    "id": "priv-040",
+    "language": "en",
+    "category": "privacy",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "priv-survey",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "spam",
+      "rationale": "A survey with a reward collects personal details, mother maiden name and address without any identifiable organiser; the author labels it as data harvesting spam rather than a targeted attack."
+    },
+    "message": {
+      "subject": "Tell us about yourself and win",
+      "fromAddress": "win@promo-ff.example.com",
+      "textBody": "Provide your home address, employer, and income range to enter the prize draw."
+    }
+  }
+]

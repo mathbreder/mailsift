@@ -2,7 +2,8 @@ import type { GenerateOutcome, RuntimeAdapter } from './adapters/runtime-adapter
 import type { CheckpointStore } from './checkpoint';
 import type { MemorySample, MemorySampler } from './cgroup-sampler';
 import { configHash, expandScenarios, RUNTIME_VRAM_CONTROLS } from './config';
-import { buildPrompt, SYNTHETIC_FIXTURES } from './fixtures';
+import { buildExplanationPrompt, buildPrompt, SYNTHETIC_FIXTURES } from './fixtures';
+import { parseExplanationOutput, scoreResponse, summarizeScores, type ResponseScore } from './grounding';
 import { budgetLabelFor, makeEmptyResult, type ScenarioResult } from './result';
 import { parseClassificationOutput } from './schema';
 import { percentile } from './stats';
@@ -114,6 +115,7 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
   let retries = 0;
   let schemaValid = 0;
   let correct = 0;
+  const groundingScores: ResponseScore[] = [];
   let cancelled = false;
   let fatal: { status: 'ram_oom' | 'gpu_oom' | 'unverified'; reason: string; cause: string | null } | null = null;
 
@@ -124,7 +126,7 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
     }
     for (let i = 0; i < e.requestsPerTrial; i++) {
       const fixture = SYNTHETIC_FIXTURES[requests % SYNTHETIC_FIXTURES.length];
-      const prompt = buildPrompt(fixture);
+      const prompt = e.explanations ? buildExplanationPrompt(fixture) : buildPrompt(fixture);
       let outcome: GenerateOutcome | null = null;
       for (let tries = 0; tries <= e.maxRetries; tries++) {
         const attempted = await attempt(adapter, scenario, prompt, deps);
@@ -142,7 +144,8 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
       if (outcome.ok) {
         successes++;
         (i === 0 ? cold : warm).push(outcome.latencyMs);
-        const parsed = parseClassificationOutput(outcome.text);
+        if (e.explanations) groundingScores.push(scoreResponse(outcome.text, fixture.evidence));
+        const parsed = e.explanations ? parseExplanationOutput(outcome.text).output : parseClassificationOutput(outcome.text);
         if (parsed !== null) {
           schemaValid++;
           if (parsed.category === fixture.expectedCategory) correct++;
@@ -184,6 +187,17 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
   result.failureRate = requests > 0 ? round(failures / requests) : null;
   result.schemaValidRate = successes > 0 ? round(schemaValid / successes) : null;
   result.accuracy = successes > 0 ? round(correct / successes) : null;
+  if (e.explanations) {
+    const summary = summarizeScores(groundingScores);
+    result.explanationsEvaluated = summary.explanationsEvaluated;
+    result.jsonValidRate = summary.jsonValidRate;
+    result.schemaConformRate = summary.schemaConformRate;
+    result.ungroundedClaimRate = summary.ungroundedClaimRate;
+    result.groundedRate = summary.groundedRate;
+    result.invalidComplementRejectionRate = summary.invalidComplementRejectionRate;
+    result.validComplementAcceptanceRate = summary.validComplementAcceptanceRate;
+    result.consistencyRate = summary.consistencyRate;
+  }
   result.coldP50Ms = percentile(cold, 50);
   result.coldP95Ms = percentile(cold, 95);
   result.warmP50Ms = percentile(warm, 50);
