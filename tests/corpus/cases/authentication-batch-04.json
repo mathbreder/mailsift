@@ -1,0 +1,194 @@
+[
+  {
+    "id": "auth-016",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender claims a service brand while every authentication check fails and the message pushes a credential prompt; no legitimate sender would fail all three."
+    },
+    "message": {
+      "subject": "Your Brand A subscription is suspended",
+      "fromAddress": "billing@brand-a-billing.example.net",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=brand-a-billing.example.net; dkim=fail header.d=brand-a-billing.example.net; dmarc=fail header.from=brand-a-billing.example.net",
+      "textBody": "Your subscription is suspended. Update payment at https://billing.example.net/update to restore service."
+    }
+  },
+  {
+    "id": "auth-017",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender claims a service brand while every authentication check fails and the message pushes a credential prompt; no legitimate sender would fail all three."
+    },
+    "message": {
+      "subject": "Brand B: unusual activity on your profile",
+      "fromAddress": "noreply@brand-b-support.example.org",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=brand-b-support.example.org; dkim=none header.d=brand-b-support.example.org; dmarc=fail header.from=brand-b-support.example.org",
+      "textBody": "We detected unusual activity. Confirm your profile today at https://support.example.org/confirm or it will be locked."
+    }
+  },
+  {
+    "id": "auth-018",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender claims a service brand while every authentication check fails and the message pushes a credential prompt; no legitimate sender would fail all three."
+    },
+    "message": {
+      "subject": "Final notice from Brand C accounts",
+      "fromAddress": "accounts@brand-c-accounts.example.com",
+      "authenticationResults": "mx.example.com; spf=softfail smtp.mailfrom=brand-c-accounts.example.com; dkim=fail header.d=brand-c-accounts.example.com; dmarc=fail header.from=brand-c-accounts.example.com",
+      "textBody": "This is the final notice for your account. Sign in at https://accounts.example.com/final to avoid closure."
+    }
+  },
+  {
+    "id": "auth-019",
+    "language": "en",
+    "category": "authentication",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "auth-fail-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Sender claims a service brand while every authentication check fails and the message pushes a credential prompt; no legitimate sender would fail all three."
+    },
+    "message": {
+      "subject": "Brand D delivery rescheduled",
+      "fromAddress": "delivery@brand-d-parcel.example.net",
+      "authenticationResults": "mx.example.com; spf=fail smtp.mailfrom=brand-d-parcel.example.net; dkim=fail header.d=brand-d-parcel.example.net; dmarc=none header.from=brand-d-parcel.example.net",
+      "textBody": "Your parcel could not be delivered. Reschedule at https://parcel.example.net/reschedule within 24 hours."
+    }
+  },
+  {
+    "id": "auth-033",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkim-other",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "DKIM passes only for an unrelated signing domain, which proves nothing about the claimed sender; the body impersonates an internal service and asks for a login."
+    },
+    "message": {
+      "subject": "Mailbox storage nearly full",
+      "fromAddress": "helpdesk@corp-it.example.com",
+      "authenticationResults": "mx.example.com; spf=none; dkim=pass header.d=bulkmailer.example.net; dmarc=fail header.from=corp-it.example.com",
+      "textBody": "Your mailbox is 98 percent full. Increase storage at https://helpdesk.example.com/quota using your network login."
+    }
+  },
+  {
+    "id": "auth-034",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkim-other",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "DKIM passes only for an unrelated signing domain, which proves nothing about the claimed sender; the body impersonates an internal service and asks for a login."
+    },
+    "message": {
+      "subject": "VPN certificate expires today",
+      "fromAddress": "it-security@corp-it.example.org",
+      "authenticationResults": "mx.example.com; spf=none; dkim=pass header.d=sendtool.example.com; dmarc=fail header.from=corp-it.example.org",
+      "textBody": "Your VPN certificate expires today. Renew at https://vpn.example.org/renew with your directory credentials."
+    }
+  },
+  {
+    "id": "auth-035",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkim-other",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "DKIM passes only for an unrelated signing domain, which proves nothing about the claimed sender; the body impersonates an internal service and asks for a login."
+    },
+    "message": {
+      "subject": "Password policy acknowledgement",
+      "fromAddress": "hr-compliance@corp-it.example.net",
+      "authenticationResults": "mx.example.com; spf=none; dkim=pass header.d=newsletters.example.org; dmarc=fail header.from=corp-it.example.net",
+      "textBody": "All staff must acknowledge the new password policy. Sign in at https://compliance.example.net/ack to complete."
+    }
+  },
+  {
+    "id": "auth-036",
+    "language": "en",
+    "category": "authentication",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "auth-dkim-other",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "DKIM passes only for an unrelated signing domain, which proves nothing about the claimed sender; the body impersonates an internal service and asks for a login."
+    },
+    "message": {
+      "subject": "Badge access review",
+      "fromAddress": "facilities@corp-it.example.com",
+      "authenticationResults": "mx.example.com; spf=softfail; dkim=pass header.d=mail-gw.example.net; dmarc=fail header.from=corp-it.example.com",
+      "textBody": "Your building access is under review. Verify your identity at https://facilities.example.com/badge today."
+    }
+  }
+]

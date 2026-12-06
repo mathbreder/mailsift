@@ -1,0 +1,312 @@
+[
+  {
+    "id": "leg-020",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-marketing-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Newsletter promocional genuína com autenticação aprovada, links no próprio domínio e opção de descadastro; urgência de promoção é linguagem comercial comum."
+    },
+    "message": {
+      "subject": "Últimas horas: ofertas de fim de semana",
+      "fromAddress": "ofertas@loja-ge.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-ge.example.com; dkim=pass header.d=loja-ge.example.com; dmarc=pass header.from=loja-ge.example.com",
+      "textBody": "As ofertas acabam domingo à noite. Confira os produtos no site.",
+      "links": [
+        {
+          "text": "Ver ofertas",
+          "href": "https://loja-ge.example.com/ofertas"
+        },
+        {
+          "text": "Descadastrar",
+          "href": "https://loja-ge.example.com/descadastrar"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-021",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-marketing-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Newsletter promocional genuína com autenticação aprovada, links no próprio domínio e opção de descadastro; urgência de promoção é linguagem comercial comum."
+    },
+    "message": {
+      "subject": "Novidades da coleção de outono",
+      "fromAddress": "novidades@loja-gf.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-gf.example.net; dkim=pass header.d=loja-gf.example.net; dmarc=pass header.from=loja-gf.example.net",
+      "textBody": "A coleção de outono chegou. Veja os lançamentos da semana.",
+      "links": [
+        {
+          "text": "Ver lançamentos",
+          "href": "https://loja-gf.example.net/novidades"
+        },
+        {
+          "text": "Gerenciar preferências",
+          "href": "https://loja-gf.example.net/preferencias"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-022",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-marketing-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Newsletter promocional genuína com autenticação aprovada, links no próprio domínio e opção de descadastro; urgência de promoção é linguagem comercial comum."
+    },
+    "message": {
+      "subject": "Frete grátis só até hoje",
+      "fromAddress": "promocoes@loja-gg.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-gg.example.org; dkim=pass header.d=loja-gg.example.org; dmarc=pass header.from=loja-gg.example.org",
+      "textBody": "O frete grátis vale até meia-noite para qualquer pedido.",
+      "links": [
+        {
+          "text": "Comprar agora",
+          "href": "https://loja-gg.example.org/frete"
+        },
+        {
+          "text": "Descadastrar",
+          "href": "https://loja-gg.example.org/descadastrar"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-023",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-marketing-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Newsletter promocional genuína com autenticação aprovada, links no próprio domínio e opção de descadastro; urgência de promoção é linguagem comercial comum."
+    },
+    "message": {
+      "subject": "Resumo mensal do seu programa de pontos",
+      "fromAddress": "pontos@loja-gh.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-gh.example.com; dkim=pass header.d=loja-gh.example.com; dmarc=pass header.from=loja-gh.example.com",
+      "textBody": "Veja o saldo de pontos do mês na página da sua conta.",
+      "links": [
+        {
+          "text": "Ver saldo",
+          "href": "https://loja-gh.example.com/conta/pontos"
+        },
+        {
+          "text": "Descadastrar",
+          "href": "https://loja-gh.example.com/descadastrar"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-037",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-reset",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Reset message the user requested, authenticated, linking only to the sender own domain and carrying an expiry note; user-initiated resets are a normal flow."
+    },
+    "message": {
+      "subject": "Your password reset link",
+      "fromAddress": "support@service-gp.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gp.example.com; dkim=pass header.d=service-gp.example.com; dmarc=pass header.from=service-gp.example.com",
+      "textBody": "You asked to reset your password. Use the link below within one hour. If you did not ask, ignore this message.",
+      "links": [
+        {
+          "text": "Reset password",
+          "href": "https://account.service-gp.example.com/reset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-038",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-reset",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Reset message the user requested, authenticated, linking only to the sender own domain and carrying an expiry note; user-initiated resets are a normal flow."
+    },
+    "message": {
+      "subject": "Reset your Brand A password",
+      "fromAddress": "noreply@service-gq.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gq.example.net; dkim=pass header.d=service-gq.example.net; dmarc=pass header.from=service-gq.example.net",
+      "textBody": "We received a reset request for your account. The link is valid for 30 minutes. If this was not you, no action is needed.",
+      "links": [
+        {
+          "text": "Choose a new password",
+          "href": "https://id.service-gq.example.net/reset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-039",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-reset",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Reset message the user requested, authenticated, linking only to the sender own domain and carrying an expiry note; user-initiated resets are a normal flow."
+    },
+    "message": {
+      "subject": "Confirm your new email address",
+      "fromAddress": "noreply@service-gr.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gr.example.org; dkim=pass header.d=service-gr.example.org; dmarc=pass header.from=service-gr.example.org",
+      "textBody": "You changed your email address. Confirm it with the link below. If you did not make this change, ignore this email.",
+      "links": [
+        {
+          "text": "Confirm address",
+          "href": "https://account.service-gr.example.org/confirm"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-052",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-calendar",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Routine meeting invitation between colleagues with a link on the organisation own domain and passing authentication."
+    },
+    "message": {
+      "subject": "Invitation: weekly planning",
+      "fromAddress": "calendar@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "You are invited to the weekly planning meeting on Tuesday at ten. The agenda is on the team wiki.",
+      "links": [
+        {
+          "text": "Agenda",
+          "href": "https://wiki.example.com/planning"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-053",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-calendar",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Routine meeting invitation between colleagues with a link on the organisation own domain and passing authentication."
+    },
+    "message": {
+      "subject": "Updated: design review moved to Thursday",
+      "fromAddress": "calendar@example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
+      "textBody": "The design review moved to Thursday. Your calendar entry was updated automatically.",
+      "links": [
+        {
+          "text": "Meeting details",
+          "href": "https://meet.example.net/design"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-054",
+    "language": "en",
+    "category": "legitimate",
+    "split": "calibration",
+    "expected": "benign",
+    "family": "leg-calendar",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Routine meeting invitation between colleagues with a link on the organisation own domain and passing authentication."
+    },
+    "message": {
+      "subject": "Accepted: one-on-one with Morgan",
+      "fromAddress": "calendar@example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "Morgan accepted your invitation for the one-on-one on Friday."
+    }
+  }
+]

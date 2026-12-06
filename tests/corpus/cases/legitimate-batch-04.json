@@ -1,0 +1,294 @@
+[
+  {
+    "id": "leg-024",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Genuine security notification with passing authentication that asks for no credentials and links only to the sender own domain; tells the user to ignore it if it was them."
+    },
+    "message": {
+      "subject": "New sign-in from a recent device",
+      "fromAddress": "security@service-gi.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gi.example.com; dkim=pass header.d=service-gi.example.com; dmarc=pass header.from=service-gi.example.com",
+      "textBody": "We noticed a sign-in from a new device. If this was you, no action is needed. Otherwise review activity in your account settings.",
+      "links": [
+        {
+          "text": "Review activity",
+          "href": "https://account.service-gi.example.com/activity"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-025",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Genuine security notification with passing authentication that asks for no credentials and links only to the sender own domain; tells the user to ignore it if it was them."
+    },
+    "message": {
+      "subject": "Your password was changed",
+      "fromAddress": "security@service-gj.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gj.example.net; dkim=pass header.d=service-gj.example.net; dmarc=pass header.from=service-gj.example.net",
+      "textBody": "Your password was changed a moment ago. If you did this, you can ignore this message. If not, use the recovery page on our site.",
+      "links": [
+        {
+          "text": "Recovery page",
+          "href": "https://account.service-gj.example.net/recover"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-026",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Genuine security notification with passing authentication that asks for no credentials and links only to the sender own domain; tells the user to ignore it if it was them."
+    },
+    "message": {
+      "subject": "Security tip: enable two-step sign-in",
+      "fromAddress": "tips@service-gk.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gk.example.org; dkim=pass header.d=service-gk.example.org; dmarc=pass header.from=service-gk.example.org",
+      "textBody": "Add a second step to your sign-in. You can turn it on from your account security settings at any time.",
+      "links": [
+        {
+          "text": "Security settings",
+          "href": "https://account.service-gk.example.org/security"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-027",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Genuine security notification with passing authentication that asks for no credentials and links only to the sender own domain; tells the user to ignore it if it was them."
+    },
+    "message": {
+      "subject": "Recovery email address updated",
+      "fromAddress": "security@service-gl.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gl.example.com; dkim=pass header.d=service-gl.example.com; dmarc=pass header.from=service-gl.example.com",
+      "textBody": "The recovery address on your account was updated. If you made this change, nothing else is needed.",
+      "links": [
+        {
+          "text": "Account settings",
+          "href": "https://account.service-gl.example.com/settings"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-040",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-order-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Confirmação de pedido e aviso de envio autenticados, com links no domínio da loja e sem solicitar dados sensíveis."
+    },
+    "message": {
+      "subject": "Pedido confirmado: obrigado pela compra",
+      "fromAddress": "pedidos@loja-gs.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-gs.example.com; dkim=pass header.d=loja-gs.example.com; dmarc=pass header.from=loja-gs.example.com",
+      "textBody": "Recebemos seu pedido e ele será enviado em breve. Acompanhe pela sua conta.",
+      "links": [
+        {
+          "text": "Acompanhar pedido",
+          "href": "https://loja-gs.example.com/conta/pedidos"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-041",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-order-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Confirmação de pedido e aviso de envio autenticados, com links no domínio da loja e sem solicitar dados sensíveis."
+    },
+    "message": {
+      "subject": "Seu pedido saiu para entrega",
+      "fromAddress": "entregas@loja-gt.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-gt.example.net; dkim=pass header.d=loja-gt.example.net; dmarc=pass header.from=loja-gt.example.net",
+      "textBody": "Seu pedido saiu para entrega e deve chegar amanhã. Acompanhe pelo código na sua conta.",
+      "links": [
+        {
+          "text": "Rastrear",
+          "href": "https://loja-gt.example.net/rastreio"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-042",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-order-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Confirmação de pedido e aviso de envio autenticados, com links no domínio da loja e sem solicitar dados sensíveis."
+    },
+    "message": {
+      "subject": "Avaliação do atendimento",
+      "fromAddress": "qualidade@loja-gu.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=loja-gu.example.org; dkim=pass header.d=loja-gu.example.org; dmarc=pass header.from=loja-gu.example.org",
+      "textBody": "Conte como foi sua experiência. A pesquisa leva menos de um minuto e não pede dados pessoais.",
+      "links": [
+        {
+          "text": "Avaliar",
+          "href": "https://loja-gu.example.org/avaliacao"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-055",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-personal-attach",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Personal message with an ordinary document attachment from a known correspondent, no urgency, no links, and passing authentication."
+    },
+    "message": {
+      "subject": "Notes from our conversation",
+      "fromAddress": "chris.example@example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com",
+      "textBody": "Attaching the notes from our conversation last week. Let me know if I missed anything.",
+      "attachmentNames": [
+        "conversation-notes.pdf"
+      ]
+    }
+  },
+  {
+    "id": "leg-056",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-personal-attach",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Personal message with an ordinary document attachment from a known correspondent, no urgency, no links, and passing authentication."
+    },
+    "message": {
+      "subject": "Photos from the weekend",
+      "fromAddress": "dana.example@example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.net; dkim=pass header.d=example.net; dmarc=pass header.from=example.net",
+      "textBody": "Here are the photos from the weekend trip. Hope you like them.",
+      "attachmentNames": [
+        "trip-photo-1.jpg",
+        "trip-photo-2.jpg"
+      ]
+    }
+  },
+  {
+    "id": "leg-057",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-personal-attach",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Personal message with an ordinary document attachment from a known correspondent, no urgency, no links, and passing authentication."
+    },
+    "message": {
+      "subject": "Draft agenda for the board meeting",
+      "fromAddress": "taylor.example@example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org",
+      "textBody": "The draft agenda is attached. Comments welcome before Wednesday.",
+      "attachmentNames": [
+        "board-agenda-draft.docx"
+      ]
+    }
+  }
+]

@@ -1,0 +1,71 @@
+[
+  {
+    "id": "priv-029",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-doc-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Pedido de foto de documento de identidade e selfie por e-mail para suposta verificação; coleta de documentos por canal não seguro é critério do autor."
+    },
+    "message": {
+      "subject": "Verificação de identidade obrigatória",
+      "fromAddress": "verificacao@servico-eu.example.net",
+      "textBody": "Envie por resposta uma foto do seu documento e uma selfie segurando-o."
+    }
+  },
+  {
+    "id": "priv-030",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-doc-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Pedido de foto de documento de identidade e selfie por e-mail para suposta verificação; coleta de documentos por canal não seguro é critério do autor."
+    },
+    "message": {
+      "subject": "Prova de vida para o benefício",
+      "fromAddress": "beneficios@servico-ev.example.org",
+      "textBody": "Anexe a foto do documento e do rosto em resposta para comprovar que você está vivo."
+    }
+  },
+  {
+    "id": "priv-031",
+    "language": "pt-BR",
+    "category": "privacy",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "priv-doc-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Pedido de foto de documento de identidade e selfie por e-mail para suposta verificação; coleta de documentos por canal não seguro é critério do autor."
+    },
+    "message": {
+      "subject": "Regularização de conta digital",
+      "fromAddress": "contas@servico-ew.example.com",
+      "textBody": "Para regularizar sua conta, responda com cópia do documento e comprovante de endereço."
+    }
+  }
+]

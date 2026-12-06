@@ -5,6 +5,13 @@
     "category": "privacy",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-priv-011",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Confirm your profile for the refund",
       "fromAddress": "refunds@example.net",
@@ -17,6 +24,13 @@
     "category": "privacy",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-priv-012",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Atualização necessária para reembolso",
       "fromAddress": "beneficios@example.com",
@@ -29,6 +43,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-013",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Mailbox recovery identity check",
       "fromAddress": "recovery@example.org",
@@ -41,6 +62,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-014",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Health benefit eligibility review",
       "fromAddress": "benefits@example.net",
@@ -53,6 +81,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-015",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Revisão urgente do cadastro de entrega",
       "fromAddress": "cadastro@example.org",

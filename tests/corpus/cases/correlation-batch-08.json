@@ -1,0 +1,74 @@
+[
+  {
+    "id": "cor-027",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-hijack-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "Resposta que parece continuar conversa existente, mas troca os dados bancários de pagamento a partir de endereço de resposta diferente; o autor classifica como sequestro de conversa."
+    },
+    "message": {
+      "subject": "Re: Cotação de materiais",
+      "fromAddress": "vendas@fornecedor-dq.example.net",
+      "replyTo": "vendas@fornecedor-dq-pagamentos.example.org",
+      "textBody": "Em continuidade à cotação, os dados bancários mudaram. Use a nova conta informada por resposta."
+    }
+  },
+  {
+    "id": "cor-028",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-hijack-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "Resposta que parece continuar conversa existente, mas troca os dados bancários de pagamento a partir de endereço de resposta diferente; o autor classifica como sequestro de conversa."
+    },
+    "message": {
+      "subject": "Re: Fatura de março",
+      "fromAddress": "cobranca@fornecedor-dr.example.org",
+      "replyTo": "cobranca@fornecedor-dr-fin.example.com",
+      "textBody": "Sobre a fatura de março, atualizamos o banco. Aguarde instruções na resposta a esta mensagem."
+    }
+  },
+  {
+    "id": "cor-029",
+    "language": "pt-BR",
+    "category": "correlation",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "cor-hijack-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "fraud",
+      "rationale": "Resposta que parece continuar conversa existente, mas troca os dados bancários de pagamento a partir de endereço de resposta diferente; o autor classifica como sequestro de conversa."
+    },
+    "message": {
+      "subject": "Re: Reajuste do contrato",
+      "fromAddress": "comercial@fornecedor-ds.example.com",
+      "replyTo": "comercial@fornecedor-ds-pg.example.net",
+      "textBody": "Após o reajuste, a conta de recebimento mudou. Responda e enviaremos a nova conta."
+    }
+  }
+]
