@@ -1,7 +1,7 @@
 [
   {
     "namespace": "ollamaBridge",
-    "description": "Privileged local bridge to the Ollama HTTP API. Runs in the chrome/parent process, so it is not subject to the content-level Same-Origin Policy that blocks moz-extension:// origins.",
+    "description": "Privileged local bridge to fixed routes of local runtime HTTP APIs (loopback only, no generic fetch). Runs in the chrome/parent process, so it is not subject to the content-level Same-Origin Policy that blocks moz-extension:// origins.",
     "functions": [
       {
         "name": "chat",
@@ -14,7 +14,8 @@
             "type": "object",
             "properties": {
               "model": { "type": "string" },
-              "prompt": { "type": "string" }
+              "prompt": { "type": "string" },
+              "baseUrl": { "type": "string", "optional": true }
             },
             "required": ["model", "prompt"]
           }
