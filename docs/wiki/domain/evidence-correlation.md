@@ -27,7 +27,7 @@ The key is the **registrable domain (eTLD+1)** from the Public Suffix List (`reg
 
 Why this key:
 
-- The registrable domain is already the identity boundary in the detector (`checkDomainLookalike`, `assessAuthentication` alignment, `KNOWN_SHORTENERS`) and in the sender profile. No new normalization is introduced.
+- The registrable domain is already the identity boundary in the detector (`checkDomainLookalike`, `assessAuthentication` alignment, `SHORTENER_REGISTRABLE_DOMAINS`) and in the sender profile. No new normalization is introduced.
 - Attachments have no domain of their own, so they are owned by the sender. This is the only key that attachments can be correlated to without reading attachment bytes.
 - Empty or malformed domains map to `sender:unknown` or `link:unknown`, so malformed input forms one group instead of many.
 

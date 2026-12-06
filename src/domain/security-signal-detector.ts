@@ -24,6 +24,7 @@ import {
   type TrustFlagIndex,
 } from './sender-profile.js';
 import { normalizeHostname } from './domain/normalize-domain.js';
+import { SHORTENER_REGISTRABLE_DOMAINS } from './url-risk/reference-lists.js';
 import type { PublicSuffixLookup } from './domain/public-suffix.js';
 import { assessAuthentication } from './authentication/index.js';
 import { detectSocialEngineering } from './social-engineering/detector.js';
@@ -114,11 +115,6 @@ export const KNOWN_BRANDS: ReadonlyArray<{ keyword: string; realDomains: readonl
   { keyword: 'netflix', realDomains: ['netflix.com'] },
   { keyword: 'linkedin', realDomains: ['linkedin.com'] },
   { keyword: 'facebook', realDomains: ['facebook.com'] },
-];
-
-/** Known URL shorteners/redirectors — hiding a link's real destination is itself a mild signal. */
-export const KNOWN_SHORTENERS = [
-  'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'ow.ly', 'buff.ly', 'rebrand.ly',
 ];
 
 /** Extensions considered dangerous when they're the final extension of an attachment name. */
@@ -217,7 +213,7 @@ function checkLink(link: { text: string; href: string }): DetectedSignal | undef
     return undefined; // not a parseable absolute URL (mailto:, relative path, etc.) — skip
   }
 
-  if (KNOWN_SHORTENERS.includes(hrefDomain)) {
+  if (SHORTENER_REGISTRABLE_DOMAINS.has(hrefDomain)) {
     return {
       code: 'link_shortener',
       label: 'Link usa encurtador conhecido',

@@ -98,7 +98,7 @@ Os formatos das reescritas seguem a documentação pública de cada fornecedor e
 
 ## Relação com o detector de sinais
 
-`security-signal-detector.ts` já tem checagens de link próprias (`checkLink`): `link_shortener`, `ip_literal_link` e `link_text_mismatch`, além de `punycode_domain` para o domínio do remetente. Este módulo cobre os mesmos temas com códigos próprios e **não os substitui nem os duplica no detector**. A lista de encurtadores aqui (16 domínios) é maior que a `KNOWN_SHORTENERS` do detector (8). A consolidação das duas listas e dos dois conjuntos de sinais é trabalho posterior.
+`security-signal-detector.ts` já tem checagens de link próprias (`checkLink`): `link_shortener`, `ip_literal_link` e `link_text_mismatch`, além de `punycode_domain` para o domínio do remetente. Este módulo cobre os mesmos temas com códigos próprios e **não os substitui nem os duplica no detector**. A lista de encurtadores é a única `SHORTENER_REGISTRABLE_DOMAINS` (16 domínios, em `reference-lists.ts`), usada também pelo detector no sinal `link_shortener`. A consolidação dos dois conjuntos de sinais continua pendente.
 
 ## Migração
 
