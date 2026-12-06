@@ -102,8 +102,8 @@ export function describeModelValue(value: unknown, max: number = MAX_MODEL_VALUE
 
 /**
  * Removes userinfo, query and fragment from a URL while keeping the path,
- * for settings that must stay usable after re-import (e.g. an OpenRouter
- * base URL ending in `/api/v1`). Empty input stays empty; unparseable input
+ * for settings that must stay usable after re-import (e.g. a base URL
+ * ending in `/api/v1`). Empty input stays empty; unparseable input
  * becomes `REDACTED_URL`.
  */
 export function stripUrlQueryAndFragment(url: string): string {

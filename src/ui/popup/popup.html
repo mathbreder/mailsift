@@ -242,12 +242,12 @@
 
     <div id="settingsSection" class="tab-content settings" role="tabpanel" aria-labelledby="tabSettings" hidden>
       <div class="field">
-        <label class="field__label" for="settingsProvider">Provedor</label>
-        <select id="settingsProvider" class="field__select">
-          <option value="ollama">Ollama</option>
-          <option value="openrouter">OpenRouter</option>
-          <option value="deepseek">DeepSeek</option>
+        <label class="field__label" for="settingsPrivacyMode">Modo de segurança e privacidade</label>
+        <select id="settingsPrivacyMode" class="field__select">
+          <option value="offline">Offline (sem IA)</option>
+          <option value="local">IA local (Ollama ou llama.cpp)</option>
         </select>
+        <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
       </div>
 
       <div class="field">
@@ -263,18 +263,9 @@
           <option value="llama3.2:3b"></option>
           <option value="mistral:7b"></option>
           <option value="gemma3:12b"></option>
-          <option value="deepseek-r1:8b"></option>
           <option value="qwen2.5:7b"></option>
         </datalist>
         <div id="modelStatus" class="settings__model-status" role="status"></div>
-      </div>
-
-      <div id="apiKeyField" class="field" hidden>
-        <label class="field__label" for="settingsApiKey">Chave API</label>
-        <div class="field__password">
-          <input type="password" id="settingsApiKey" class="field__input" placeholder="sk-…" />
-          <button type="button" id="toggleApiKey" class="field__toggle" title="Mostrar/ocultar chave" aria-label="Mostrar ou ocultar chave"><span aria-hidden="true">👁</span></button>
-        </div>
       </div>
 
       <div class="field">

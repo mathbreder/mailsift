@@ -52,7 +52,7 @@ describe('Ollama client: configured baseUrl reaches the bridge', () => {
 
   it('factory passes AiSettings.baseUrl to the ollama client', async () => {
     const harness = wireRealBridge();
-    const client = createOllamaClient({ ...DEFAULT_SETTINGS, provider: 'ollama', baseUrl: 'http://127.0.0.1:12345' });
+    const client = createOllamaClient({ ...DEFAULT_SETTINGS, provider: 'ollama', privacyMode: 'local', baseUrl: 'http://127.0.0.1:12345' });
     await client.chat({ model: 'm', prompt: 'p' });
     expect(harness.calls[0].url).toBe('http://127.0.0.1:12345/api/chat');
   });

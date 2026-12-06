@@ -302,8 +302,8 @@ Some smaller models may struggle with the exact JSON format. Try:
 - ✅ **HTML→text conversion** — strips tags, scripts, and styles before sending to the AI
 - ✅ **Preserve existing tags** — tags are added without removing or altering existing ones; no email moving or deleting
 - ✅ **Replace stale tags on reclassification** — a superseded tag (e.g. `AI/Priority High` after a re-analysis says `medium`) is removed instead of piling up alongside the new one
-- ✅ **Multi-provider support** — Ollama, OpenRouter, and DeepSeek behind a common client interface (`ollama-client-factory.ts`)
-- ✅ **Settings UI** — preferences page (popup) to choose provider, model, endpoint, API key, and timeout
+- ✅ **Local AI runtimes** — Ollama and llama.cpp on loopback only; no external AI provider is supported (`ollama-client-factory.ts`)
+- ✅ **Settings UI** — preferences page (popup) to choose the privacy mode (Offline or Local AI), model, endpoint, and timeout
 - ✅ **Attachment metadata only** — attachment file names are given to the AI as context; content is never opened, read, or analyzed
 - ✅ **Sender/recipient awareness** — the AI is told the recipients and whether one of the user's own configured addresses is a direct recipient (vs. e.g. a mailing list)
 - ✅ **Context-menu targets the right email** — classifying via right-click uses the message actually clicked, not whatever happens to be selected/open elsewhere

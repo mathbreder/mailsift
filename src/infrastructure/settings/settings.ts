@@ -1,34 +1,37 @@
 /**
- * Settings storage layer for AI provider configuration.
+ * Settings storage layer for the local AI configuration.
  *
  * Persists user settings in Thunderbird's `storage.local` under the key
- * `ai_settings`. Supports multiple AI providers (Ollama, OpenRouter,
- * DeepSeek) with per-provider defaults.
+ * `ai_settings`. The only AI runtimes are local Ollama and local llama.cpp;
+ * the add-on has two privacy modes, `offline` (default) and `local`.
  *
- * SECURITY: All data stays local to the user's machine.
- * API keys are stored in the extension's isolated `storage.local`,
- * inaccessible to other extensions.
+ * SECURITY: All data stays local to the user's machine. The settings hold no
+ * credentials: any secret field or consent flag left by an older version is
+ * dropped on read and on save.
  */
 
 import { logger } from '../../shared/logger.js';
 import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
-import type { LocalAiRuntime } from '../../domain/local-ai/index.js';
+import { isLocalAiRuntime, type LocalAiRuntime } from '../../domain/local-ai/index.js';
+import {
+  DEFAULT_PRIVACY_MODE,
+  isPrivacyMode,
+  type PrivacyMode,
+} from '../../domain/privacy-mode.js';
 
 const log = logger.scoped('settings');
 
-/** Supported AI providers. */
-export type AiProvider = 'ollama' | 'openrouter' | 'deepseek';
+/** Supported AI provider: both local runtimes are selected through `runtime`. */
+export type AiProvider = 'ollama';
 
 /** Persisted AI settings. */
 export interface AiSettings {
-  /** Selected provider. */
+  /** Always `ollama`; the concrete runtime is `runtime`. */
   provider: AiProvider;
-  /** Base URL of the provider API. */
+  /** Loopback base URL of the Ollama API. */
   baseUrl: string;
   /** Model name to use. */
   model: string;
-  /** API key (optional — not used by Ollama). */
-  apiKey?: string;
   /** Request timeout in seconds. */
   timeout: number;
   /**
@@ -43,7 +46,7 @@ export interface AiSettings {
    */
   securityAiEnabled?: boolean;
   /**
-   * Local runtime used when `provider` is `ollama`. Absent means `ollama`.
+   * Local runtime used in `local` mode. Absent means `ollama`.
    * Chosen explicitly by the user; there is no automatic switch or failover.
    */
   runtime?: LocalAiRuntime;
@@ -53,36 +56,90 @@ export interface AiSettings {
    * `baseUrl` so the Ollama setting is never reused for another runtime.
    */
   llamacppBaseUrl?: string;
+  /**
+   * Security and privacy mode (MS-20): `offline` (deterministic only) or
+   * `local`. Always interpret it through `resolveAiPolicy`.
+   */
+  privacyMode: PrivacyMode;
 }
 
 /** Storage key used for the settings object. */
 const STORAGE_KEY = 'ai_settings';
 
-/** Default settings applied on first run or after reset. */
+const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
+
+/** Default settings applied on first run or after reset: Offline mode. */
 export const DEFAULT_SETTINGS: AiSettings = {
   provider: 'ollama',
-  baseUrl: 'http://127.0.0.1:11434',
+  baseUrl: DEFAULT_OLLAMA_BASE_URL,
   model: '',
-  apiKey: undefined,
   timeout: 300,
   myEmails: [],
   securityAiEnabled: true,
   runtime: 'ollama',
   llamacppBaseUrl: 'http://127.0.0.1:8080',
+  privacyMode: DEFAULT_PRIVACY_MODE,
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
- * Returns default base URL for a given provider.
+ * Normalizes whatever is stored (or about to be stored) into valid
+ * `AiSettings`. Pure, idempotent and never throws.
+ *
+ * Migration record (MS-20): the external providers that earlier versions
+ * offered (OpenRouter, DeepSeek) and any unknown or malformed provider value
+ * become `offline`, with the remote endpoint and model name reset to the local
+ * defaults. A stored `ollama` configuration without a mode becomes `local`
+ * with all its fields kept. A mode that is not `offline` or `local` becomes
+ * `offline`. The API key, the external consent flag and the obsolete
+ * `transportMode` are always removed. Unrelated fields (timeout, own
+ * addresses, runtime, llama.cpp endpoint, security complement flag) are kept
+ * when valid.
  */
-export function getProviderDefaults(provider: AiProvider): { baseUrl: string } {
-  switch (provider) {
-    case 'ollama':
-      return { baseUrl: 'http://127.0.0.1:11434' };
-    case 'openrouter':
-      return { baseUrl: 'https://openrouter.ai/api/v1' };
-    case 'deepseek':
-      return { baseUrl: 'https://api.deepseek.com' };
+export function normalizeAiSettings(raw: unknown): AiSettings {
+  if (!isRecord(raw)) {
+    return { ...DEFAULT_SETTINGS };
   }
+  const providerRetired = raw.provider !== undefined && raw.provider !== 'ollama';
+  const legacyLocal =
+    raw.provider === 'ollama' && (raw.privacyMode === undefined || raw.privacyMode === null);
+
+  let privacyMode: PrivacyMode = DEFAULT_PRIVACY_MODE;
+  if (!providerRetired) {
+    if (isPrivacyMode(raw.privacyMode)) {
+      privacyMode = raw.privacyMode;
+    } else if (legacyLocal) {
+      privacyMode = 'local';
+    }
+  }
+
+  const keepEndpoint = !providerRetired && typeof raw.baseUrl === 'string' && raw.baseUrl.length > 0;
+
+  return {
+    provider: 'ollama',
+    baseUrl: keepEndpoint ? sanitizeStoredBaseUrl(raw.baseUrl as string) : DEFAULT_OLLAMA_BASE_URL,
+    model: !providerRetired && typeof raw.model === 'string' ? raw.model : DEFAULT_SETTINGS.model,
+    timeout:
+      typeof raw.timeout === 'number' && Number.isFinite(raw.timeout) && raw.timeout > 0
+        ? raw.timeout
+        : DEFAULT_SETTINGS.timeout,
+    myEmails: Array.isArray(raw.myEmails)
+      ? raw.myEmails.filter((entry): entry is string => typeof entry === 'string')
+      : [],
+    securityAiEnabled:
+      typeof raw.securityAiEnabled === 'boolean'
+        ? raw.securityAiEnabled
+        : DEFAULT_SETTINGS.securityAiEnabled,
+    runtime: isLocalAiRuntime(raw.runtime) ? raw.runtime : DEFAULT_SETTINGS.runtime,
+    llamacppBaseUrl:
+      typeof raw.llamacppBaseUrl === 'string' && raw.llamacppBaseUrl.length > 0
+        ? sanitizeStoredBaseUrl(raw.llamacppBaseUrl)
+        : DEFAULT_SETTINGS.llamacppBaseUrl,
+    privacyMode,
+  };
 }
 
 /**
@@ -92,33 +149,27 @@ export function getProviderDefaults(provider: AiProvider): { baseUrl: string } {
  */
 export const settingsRepo = {
   /**
-   * Reads settings from storage.local.
-   * Returns defaults when no settings have been saved yet.
+   * Reads settings from storage.local, migrating and writing back once when
+   * the stored shape is not the normalized one.
+   * Returns defaults (Offline) when no settings have been saved yet.
    */
   async get(): Promise<AiSettings> {
     try {
       const result = await browser.storage.local.get(STORAGE_KEY);
       const data = result[STORAGE_KEY];
-      if (!data || typeof data !== 'object') {
+      if (!isRecord(data)) {
         return { ...DEFAULT_SETTINGS };
       }
-      const merged: AiSettings & { transportMode?: unknown } = { ...DEFAULT_SETTINGS, ...data };
-      const hasLegacyTransportMode = 'transportMode' in merged;
-      delete merged.transportMode;
-      const sanitizedUrl = sanitizeStoredBaseUrl(merged.baseUrl);
-      const urlChanged = sanitizedUrl !== merged.baseUrl;
-      if (urlChanged) {
-        merged.baseUrl = sanitizedUrl;
-      }
-      if (urlChanged || hasLegacyTransportMode) {
+      const normalized = normalizeAiSettings(data);
+      if (JSON.stringify(normalized) !== JSON.stringify(data)) {
         try {
-          await browser.storage.local.set({ [STORAGE_KEY]: merged });
+          await browser.storage.local.set({ [STORAGE_KEY]: normalized });
           log.info('AI settings normalized for storage.');
         } catch (error) {
           log.error('Failed to write back normalized AI settings:', error);
         }
       }
-      return merged;
+      return normalized;
     } catch (error) {
       log.error('Failed to read AI settings:', error);
       return { ...DEFAULT_SETTINGS };
@@ -126,12 +177,12 @@ export const settingsRepo = {
   },
 
   /**
-   * Persists settings to storage.local.
+   * Persists settings to storage.local after normalizing them, so retired
+   * providers, credentials and consent flags are never written.
    */
   async save(settings: AiSettings): Promise<void> {
     try {
-      const toStore = { ...settings, baseUrl: sanitizeStoredBaseUrl(settings.baseUrl) };
-      await browser.storage.local.set({ [STORAGE_KEY]: toStore });
+      await browser.storage.local.set({ [STORAGE_KEY]: normalizeAiSettings(settings) });
       log.info('AI settings saved.');
     } catch (error) {
       log.error('Failed to save AI settings:', error);

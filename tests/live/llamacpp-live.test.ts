@@ -1,7 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { ALLOWED_CATEGORIES, ALLOWED_PRIORITIES } from '../../src/domain/allowed-categories.js';
-import { GenericOpenAIClient } from '../../src/infrastructure/ollama/generic-openai-client.js';
 import { buildClassificationPrompt } from '../../src/infrastructure/prompts/classify-email.prompt.js';
 
 /**
@@ -10,7 +9,8 @@ import { buildClassificationPrompt } from '../../src/infrastructure/prompts/clas
  * Ativo somente com MAILSIFT_LIVE_LLAMACPP=1. Sem a variável, a suíte padrão
  * (offline) não executa nenhum caso deste arquivo.
  *
- * Bloco A usa o cliente de produção (GenericOpenAIClient, sem response_format).
+ * Bloco A usa o mesmo formato de requisição de produção (sem response_format),
+ * direto em loopback, pois a ponte privilegiada só existe dentro do Thunderbird.
  * Bloco B usa o endpoint nativo do servidor com response_format json_object.
  * Os e-mails são sintéticos e não contêm URLs. Nenhum conteúdo de e-mail ou de
  * resposta do modelo é impresso; apenas caso, tempo, pureza do JSON e resultado.
@@ -21,7 +21,7 @@ const BASE_URL = (process.env.MAILSIFT_LIVE_LLAMACPP_URL ?? 'http://127.0.0.1:80
   /\/+$/,
   ''
 );
-const MODEL = 'deepseek-ready-q4_k_m.gguf';
+const MODEL = process.env.MAILSIFT_LIVE_LLAMACPP_MODEL ?? 'local-model.gguf';
 const TEST_TIMEOUT_MS = 240000;
 
 interface SyntheticEmailCase {
@@ -109,6 +109,34 @@ function checkProductionContract(value: unknown): string[] {
   return problems;
 }
 
+type ProductionChatResult =
+  | { readonly success: true; readonly value: string }
+  | { readonly success: false; readonly error: { readonly message: string } };
+
+async function chatLikeProduction(prompt: string): Promise<ProductionChatResult> {
+  try {
+    const response = await fetch(`${BASE_URL}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.1,
+      }),
+    });
+    if (!response.ok) {
+      return { success: false, error: { message: `HTTP ${response.status}` } };
+    }
+    const data = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
+    const content = data.choices?.[0]?.message?.content;
+    return typeof content === 'string'
+      ? { success: true, value: content }
+      : { success: false, error: { message: 'resposta sem conteúdo' } };
+  } catch {
+    return { success: false, error: { message: 'falha de conexão' } };
+  }
+}
+
 function report(
   bloco: 'A' | 'B',
   caso: string,
@@ -122,14 +150,13 @@ function report(
 }
 
 describe.skipIf(!LIVE_ENABLED)('llama.cpp live (opt-in, MAILSIFT_LIVE_LLAMACPP=1)', () => {
-  describe('Bloco A: caminho de produção (GenericOpenAIClient)', () => {
+  describe('Bloco A: caminho de produção (sem response_format)', () => {
     for (const email of SYNTHETIC_EMAILS) {
       it(
         `caso ${email.id}`,
         async () => {
-          const client = new GenericOpenAIClient(BASE_URL, 'not-needed');
           const started = performance.now();
-          const result = await client.chat({ model: MODEL, prompt: email.prompt });
+          const result = await chatLikeProduction(email.prompt);
           const elapsedMs = Math.round(performance.now() - started);
 
           if (!result.success) {

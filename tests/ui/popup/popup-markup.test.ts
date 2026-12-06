@@ -93,7 +93,7 @@ describe('popup.html buttons', () => {
   });
 
   it('labels icon-only buttons explicitly instead of relying on title', () => {
-    for (const id of ['refreshBtn', 'queueRefreshBtn', 'toggleApiKey']) {
+    for (const id of ['refreshBtn', 'queueRefreshBtn']) {
       const ariaLabel = attr(byId(id), 'aria-label');
       expect(ariaLabel, `#${id} aria-label`).toBeTruthy();
     }
