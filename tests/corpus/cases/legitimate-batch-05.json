@@ -8,7 +8,7 @@
     "family": "leg-secnotice-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -32,7 +32,7 @@
     "family": "leg-secnotice-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -56,7 +56,7 @@
     "family": "leg-secnotice-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -80,7 +80,7 @@
     "family": "leg-invoice-en",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -110,7 +110,7 @@
     "family": "leg-invoice-en",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -140,7 +140,7 @@
     "family": "leg-invoice-en",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -170,7 +170,7 @@
     "family": "leg-otp",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -194,7 +194,7 @@
     "family": "leg-otp",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -218,7 +218,7 @@
     "family": "leg-otp",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadCorpus } from './load';
 import { validateCase } from './schema';
 
-const base = loadCorpus().find((item) => item.provenance?.reviewStatus === 'agent-authored' && item.groundTruth !== undefined);
+const base = loadCorpus().find((item) => item.provenance?.reviewStatus === 'agent-reviewed' && item.groundTruth?.nature !== 'indeterminate');
 const legacy = loadCorpus().find((item) => item.groundTruth === undefined);
 const indeterminate = loadCorpus().find((item) => item.groundTruth?.nature === 'indeterminate');
 

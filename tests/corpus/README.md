@@ -107,3 +107,34 @@ Coverage themes among the new cases: failing and misaligned authentication, forg
 ## Maintaining the count
 
 `CORPUS_CASE_COUNT` in `corpus.test.ts` must be updated when cases are added.
+
+## Provisional state and agent review (2026-12)
+
+This section supersedes the earlier "validation by agent" wording. Nothing here is human validation.
+
+**Review states** (`provenance.reviewStatus`): `agent-authored` (produced by an agent, not reviewed), `agent-reviewed` (blind review by two independent reviewer agents, and the generator agreed on nature), `human-reviewed` (requires `annotatedBy: human`; none yet), `disputed` (unresolved divergence or indeterminate ground truth, awaiting human judgement), `rejected`. `provenance.annotatedBy` records who annotated (`agent` or `human`), separately from the state.
+
+**Counts (370 cases, 198 families):**
+
+| State | Cases | Notes |
+|---|---|---|
+| agent-authored | 120 | Legacy cases; no `groundTruth`, one family each (`legacy-<id>`). Not reviewed. |
+| agent-reviewed | 233 | New cases, blind review, both reviewers and generator agree, not indeterminate. |
+| disputed | 17 | 6 reviewer-vs-reviewer divergences, 8 reviewers-vs-generator divergences, 3 indeterminate. |
+| human-reviewed | 0 | None. |
+
+**Blind review method:** two reviewers received only the message (subject, addresses, headers, bodies, links, attachment names) under opaque, shuffled references. They received no labels, families, categories, splits, detector output, scores or generator rationales. The integrator compared the annotations, marked divergences as `disputed` and kept them out of official metrics.
+
+**Agreement (reviewer A vs B, 250 cases):** nature 98.8%, injection 98.4%, both agree on 244 cases. Agreement with the generator (diagnostic only, not used to set labels): 239 of 250 for both reviewers.
+
+**Limitations:**
+- Both reviewers are the same model family, so their agreement is not independent evidence. It does not replace human review.
+- The corpus is synthetic. Variants inside a family are close paraphrases. It does not measure real-world performance.
+- Similarity was checked with token Jaccard, not semantic embeddings. Test `flags text-similar pairs across calibration and holdout` blocks cross-split pairs at 0.5 or more, except the documented pair `auth-019` / `auth-005` (0.53), kept until a human confirms whether the templates are truly shared.
+- The 120 legacy cases carry no ground truth, so they cannot be scored. They are exploratory only.
+
+**Eligibility for official metrics** (`isOfficialMetricEligible`): ground truth present, nature not `indeterminate`, and state `agent-reviewed` or `human-reviewed`. Currently 233 cases. Metrics must be reported per message and per family, so large families do not dominate.
+
+**Sets:** development and regression use all cases; calibration and holdout are the two `split` values (kept family-disjoint). Provisional results on any set must be labelled as provisional and must not justify automatic threshold changes.
+
+**Review record:** `tests/corpus/reviews/agent-review-2026-12.json` stores both reviewers' annotations, the generator label, the resulting state and the reason for each new case.

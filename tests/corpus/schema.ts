@@ -445,3 +445,20 @@ function isNonEmptyString(value: unknown): value is string {
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && (values as readonly string[]).includes(value);
 }
+
+export const OFFICIAL_REVIEW_STATUSES: readonly ReviewStatus[] = ['agent-reviewed', 'human-reviewed'];
+
+/**
+ * Official metrics use only cases with a ground-truth label that is not
+ * indeterminate and whose review is either agent-reviewed (blind, two
+ * reviewers plus generator agreement) or human-reviewed. Agent-authored,
+ * disputed and rejected cases are provisional and never official.
+ */
+export function isOfficialMetricEligible(item: CorpusCase): boolean {
+  return (
+    item.groundTruth !== undefined &&
+    item.groundTruth.nature !== 'indeterminate' &&
+    item.provenance !== undefined &&
+    OFFICIAL_REVIEW_STATUSES.includes(item.provenance.reviewStatus)
+  );
+}

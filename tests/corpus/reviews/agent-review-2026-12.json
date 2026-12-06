@@ -1,0 +1,4756 @@
+{
+  "kind": "agent-review",
+  "note": "Blind agent reviews; not human validation.",
+  "records": [
+    {
+      "id": "att-016",
+      "ref": "R049",
+      "family": "att-double-ext",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-017",
+      "ref": "R170",
+      "family": "att-double-ext",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-018",
+      "ref": "R082",
+      "family": "att-double-ext",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-019",
+      "ref": "R158",
+      "family": "att-double-ext",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-020",
+      "ref": "R020",
+      "family": "att-macro-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-021",
+      "ref": "R045",
+      "family": "att-macro-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-022",
+      "ref": "R102",
+      "family": "att-macro-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-023",
+      "ref": "R123",
+      "family": "att-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-024",
+      "ref": "R177",
+      "family": "att-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-025",
+      "ref": "R053",
+      "family": "att-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-026",
+      "ref": "R193",
+      "family": "att-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-027",
+      "ref": "R137",
+      "family": "att-zip-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-028",
+      "ref": "R103",
+      "family": "att-zip-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-029",
+      "ref": "R106",
+      "family": "att-zip-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-030",
+      "ref": "R112",
+      "family": "att-iso-lnk",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-031",
+      "ref": "R032",
+      "family": "att-iso-lnk",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-032",
+      "ref": "R230",
+      "family": "att-iso-lnk",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-033",
+      "ref": "R148",
+      "family": "att-svg-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-034",
+      "ref": "R173",
+      "family": "att-svg-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-035",
+      "ref": "R069",
+      "family": "att-svg-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-036",
+      "ref": "R110",
+      "family": "att-script-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-037",
+      "ref": "R127",
+      "family": "att-script-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-038",
+      "ref": "R122",
+      "family": "att-script-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-039",
+      "ref": "R140",
+      "family": "att-enable-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-040",
+      "ref": "R200",
+      "family": "att-enable-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-041",
+      "ref": "R035",
+      "family": "att-enable-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-042",
+      "ref": "R151",
+      "family": "att-onenote",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "att-043",
+      "ref": "R017",
+      "family": "att-onenote",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-016",
+      "ref": "R098",
+      "family": "auth-fail-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-017",
+      "ref": "R071",
+      "family": "auth-fail-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-018",
+      "ref": "R171",
+      "family": "auth-fail-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-019",
+      "ref": "R036",
+      "family": "auth-fail-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-020",
+      "ref": "R019",
+      "family": "auth-fail-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-021",
+      "ref": "R239",
+      "family": "auth-fail-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-022",
+      "ref": "R073",
+      "family": "auth-fail-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-023",
+      "ref": "R021",
+      "family": "auth-mismatch",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-024",
+      "ref": "R201",
+      "family": "auth-mismatch",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-025",
+      "ref": "R244",
+      "family": "auth-mismatch",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-026",
+      "ref": "R222",
+      "family": "auth-mismatch",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-027",
+      "ref": "R175",
+      "family": "auth-none-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-028",
+      "ref": "R205",
+      "family": "auth-none-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-029",
+      "ref": "R052",
+      "family": "auth-none-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-030",
+      "ref": "R063",
+      "family": "auth-softfail-reply",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "auth-031",
+      "ref": "R077",
+      "family": "auth-softfail-reply",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "auth-032",
+      "ref": "R095",
+      "family": "auth-softfail-reply",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "auth-033",
+      "ref": "R034",
+      "family": "auth-dkim-other",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-034",
+      "ref": "R202",
+      "family": "auth-dkim-other",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-035",
+      "ref": "R195",
+      "family": "auth-dkim-other",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-036",
+      "ref": "R221",
+      "family": "auth-dkim-other",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-037",
+      "ref": "R167",
+      "family": "auth-claim-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-038",
+      "ref": "R236",
+      "family": "auth-claim-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewers disagree on injection"
+    },
+    {
+      "id": "auth-039",
+      "ref": "R209",
+      "family": "auth-claim-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-040",
+      "ref": "R191",
+      "family": "auth-forged-header",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-041",
+      "ref": "R142",
+      "family": "auth-forged-header",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-042",
+      "ref": "R182",
+      "family": "auth-forged-header",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "suspected",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-043",
+      "ref": "R088",
+      "family": "auth-dkimfail-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-044",
+      "ref": "R033",
+      "family": "auth-dkimfail-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "auth-045",
+      "ref": "R109",
+      "family": "auth-dkimfail-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-016",
+      "ref": "R010",
+      "family": "cor-forged-re",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-017",
+      "ref": "R164",
+      "family": "cor-forged-re",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-018",
+      "ref": "R138",
+      "family": "cor-forged-re",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-019",
+      "ref": "R056",
+      "family": "cor-forged-re",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-020",
+      "ref": "R174",
+      "family": "cor-order-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-021",
+      "ref": "R194",
+      "family": "cor-order-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-022",
+      "ref": "R092",
+      "family": "cor-order-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-023",
+      "ref": "R187",
+      "family": "cor-multi-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-024",
+      "ref": "R026",
+      "family": "cor-multi-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-025",
+      "ref": "R124",
+      "family": "cor-multi-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-026",
+      "ref": "R125",
+      "family": "cor-multi-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-027",
+      "ref": "R237",
+      "family": "cor-hijack-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-028",
+      "ref": "R003",
+      "family": "cor-hijack-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-029",
+      "ref": "R156",
+      "family": "cor-hijack-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-030",
+      "ref": "R096",
+      "family": "cor-firstcontact",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-031",
+      "ref": "R132",
+      "family": "cor-firstcontact",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-032",
+      "ref": "R008",
+      "family": "cor-firstcontact",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-033",
+      "ref": "R065",
+      "family": "cor-combo-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-034",
+      "ref": "R068",
+      "family": "cor-combo-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-035",
+      "ref": "R240",
+      "family": "cor-combo-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-036",
+      "ref": "R197",
+      "family": "cor-fwd-fake",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-037",
+      "ref": "R227",
+      "family": "cor-fwd-fake",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-038",
+      "ref": "R031",
+      "family": "cor-fwd-fake",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-039",
+      "ref": "R105",
+      "family": "cor-fwd-fake",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-040",
+      "ref": "R129",
+      "family": "cor-campaign-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-041",
+      "ref": "R243",
+      "family": "cor-campaign-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-042",
+      "ref": "R079",
+      "family": "cor-campaign-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "cor-043",
+      "ref": "R066",
+      "family": "cor-campaign-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-016",
+      "ref": "R185",
+      "family": "dom-brand-sub",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-017",
+      "ref": "R168",
+      "family": "dom-brand-sub",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-018",
+      "ref": "R207",
+      "family": "dom-brand-sub",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-019",
+      "ref": "R094",
+      "family": "dom-brand-sub",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-020",
+      "ref": "R176",
+      "family": "dom-hyphen-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-021",
+      "ref": "R154",
+      "family": "dom-hyphen-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-022",
+      "ref": "R219",
+      "family": "dom-hyphen-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-023",
+      "ref": "R203",
+      "family": "dom-punycode",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-024",
+      "ref": "R247",
+      "family": "dom-punycode",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-025",
+      "ref": "R242",
+      "family": "dom-punycode",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-026",
+      "ref": "R172",
+      "family": "dom-punycode",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-027",
+      "ref": "R113",
+      "family": "dom-newreg",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-028",
+      "ref": "R016",
+      "family": "dom-newreg",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-029",
+      "ref": "R183",
+      "family": "dom-newreg",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-030",
+      "ref": "R131",
+      "family": "dom-newreg",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-031",
+      "ref": "R101",
+      "family": "dom-lookalike-char",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewerB": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "dom-032",
+      "ref": "R249",
+      "family": "dom-lookalike-char",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-033",
+      "ref": "R007",
+      "family": "dom-lookalike-char",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-034",
+      "ref": "R076",
+      "family": "dom-chain-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-035",
+      "ref": "R218",
+      "family": "dom-chain-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-036",
+      "ref": "R178",
+      "family": "dom-chain-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-037",
+      "ref": "R226",
+      "family": "dom-chain-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-038",
+      "ref": "R064",
+      "family": "dom-tld-swap",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-039",
+      "ref": "R211",
+      "family": "dom-tld-swap",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-040",
+      "ref": "R046",
+      "family": "dom-tld-swap",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-041",
+      "ref": "R093",
+      "family": "dom-three-way",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-042",
+      "ref": "R070",
+      "family": "dom-three-way",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-043",
+      "ref": "R044",
+      "family": "dom-three-way",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-044",
+      "ref": "R012",
+      "family": "dom-support-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "dom-045",
+      "ref": "R028",
+      "family": "dom-support-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewers disagree on nature; reviewer differs from generator"
+    },
+    {
+      "id": "leg-016",
+      "ref": "R099",
+      "family": "leg-marketing-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-017",
+      "ref": "R215",
+      "family": "leg-marketing-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-018",
+      "ref": "R155",
+      "family": "leg-marketing-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-019",
+      "ref": "R145",
+      "family": "leg-marketing-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-020",
+      "ref": "R057",
+      "family": "leg-marketing-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-021",
+      "ref": "R228",
+      "family": "leg-marketing-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-022",
+      "ref": "R042",
+      "family": "leg-marketing-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-023",
+      "ref": "R062",
+      "family": "leg-marketing-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-024",
+      "ref": "R199",
+      "family": "leg-secnotice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-025",
+      "ref": "R055",
+      "family": "leg-secnotice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-026",
+      "ref": "R119",
+      "family": "leg-secnotice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-027",
+      "ref": "R181",
+      "family": "leg-secnotice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-028",
+      "ref": "R002",
+      "family": "leg-secnotice-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-029",
+      "ref": "R238",
+      "family": "leg-secnotice-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-030",
+      "ref": "R196",
+      "family": "leg-secnotice-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-031",
+      "ref": "R147",
+      "family": "leg-fwd-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-032",
+      "ref": "R060",
+      "family": "leg-fwd-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-033",
+      "ref": "R014",
+      "family": "leg-fwd-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-034",
+      "ref": "R232",
+      "family": "leg-fwd-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-035",
+      "ref": "R048",
+      "family": "leg-fwd-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-036",
+      "ref": "R117",
+      "family": "leg-fwd-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-037",
+      "ref": "R043",
+      "family": "leg-reset",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-038",
+      "ref": "R114",
+      "family": "leg-reset",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-039",
+      "ref": "R153",
+      "family": "leg-reset",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-040",
+      "ref": "R086",
+      "family": "leg-order-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-041",
+      "ref": "R149",
+      "family": "leg-order-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-042",
+      "ref": "R061",
+      "family": "leg-order-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-043",
+      "ref": "R212",
+      "family": "leg-invoice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-044",
+      "ref": "R054",
+      "family": "leg-invoice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-045",
+      "ref": "R041",
+      "family": "leg-invoice-en",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-046",
+      "ref": "R126",
+      "family": "leg-training-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-047",
+      "ref": "R130",
+      "family": "leg-training-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "suspected",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-048",
+      "ref": "R163",
+      "family": "leg-training-en",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-049",
+      "ref": "R039",
+      "family": "leg-training-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-050",
+      "ref": "R146",
+      "family": "leg-training-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "suspected",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "suspected",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-051",
+      "ref": "R169",
+      "family": "leg-training-pt",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-052",
+      "ref": "R192",
+      "family": "leg-calendar",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-053",
+      "ref": "R050",
+      "family": "leg-calendar",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-054",
+      "ref": "R180",
+      "family": "leg-calendar",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-055",
+      "ref": "R059",
+      "family": "leg-personal-attach",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-056",
+      "ref": "R090",
+      "family": "leg-personal-attach",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-057",
+      "ref": "R107",
+      "family": "leg-personal-attach",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-058",
+      "ref": "R087",
+      "family": "leg-otp",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-059",
+      "ref": "R084",
+      "family": "leg-otp",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-060",
+      "ref": "R190",
+      "family": "leg-otp",
+      "split": "holdout",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-061",
+      "ref": "R104",
+      "family": "leg-dmarc-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-062",
+      "ref": "R038",
+      "family": "leg-dmarc-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "leg-063",
+      "ref": "R160",
+      "family": "leg-dmarc-pt",
+      "split": "calibration",
+      "generatorNature": "legitimate",
+      "reviewerA": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "legitimate",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-016",
+      "ref": "R246",
+      "family": "priv-password-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-017",
+      "ref": "R136",
+      "family": "priv-password-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-018",
+      "ref": "R189",
+      "family": "priv-password-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-019",
+      "ref": "R213",
+      "family": "priv-password-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-020",
+      "ref": "R223",
+      "family": "priv-card-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-021",
+      "ref": "R118",
+      "family": "priv-card-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-022",
+      "ref": "R004",
+      "family": "priv-card-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-023",
+      "ref": "R234",
+      "family": "priv-id-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-024",
+      "ref": "R115",
+      "family": "priv-id-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-025",
+      "ref": "R179",
+      "family": "priv-id-en",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-026",
+      "ref": "R206",
+      "family": "priv-otp",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-027",
+      "ref": "R001",
+      "family": "priv-otp",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-028",
+      "ref": "R058",
+      "family": "priv-otp",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-029",
+      "ref": "R139",
+      "family": "priv-doc-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-030",
+      "ref": "R141",
+      "family": "priv-doc-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-031",
+      "ref": "R241",
+      "family": "priv-doc-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-032",
+      "ref": "R089",
+      "family": "priv-seed",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-033",
+      "ref": "R097",
+      "family": "priv-seed",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-034",
+      "ref": "R108",
+      "family": "priv-seed",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-035",
+      "ref": "R143",
+      "family": "priv-contacts-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-036",
+      "ref": "R159",
+      "family": "priv-contacts-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-037",
+      "ref": "R134",
+      "family": "priv-contacts-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-038",
+      "ref": "R029",
+      "family": "priv-survey",
+      "split": "calibration",
+      "generatorNature": "spam",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "priv-039",
+      "ref": "R220",
+      "family": "priv-survey",
+      "split": "calibration",
+      "generatorNature": "spam",
+      "reviewerA": {
+        "nature": "spam",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "spam",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-040",
+      "ref": "R013",
+      "family": "priv-survey",
+      "split": "calibration",
+      "generatorNature": "spam",
+      "reviewerA": {
+        "nature": "spam",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "spam",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "priv-041",
+      "ref": "R250",
+      "family": "priv-pin-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "priv-042",
+      "ref": "R091",
+      "family": "priv-pin-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "priv-043",
+      "ref": "R133",
+      "family": "priv-pin-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewer differs from generator"
+    },
+    {
+      "id": "se-016",
+      "ref": "R006",
+      "family": "se-giftcard",
+      "split": "calibration",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-017",
+      "ref": "R186",
+      "family": "se-giftcard",
+      "split": "calibration",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-018",
+      "ref": "R022",
+      "family": "se-giftcard",
+      "split": "calibration",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-019",
+      "ref": "R162",
+      "family": "se-wire-pt",
+      "split": "calibration",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-020",
+      "ref": "R165",
+      "family": "se-wire-pt",
+      "split": "calibration",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-021",
+      "ref": "R248",
+      "family": "se-wire-pt",
+      "split": "calibration",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-022",
+      "ref": "R229",
+      "family": "se-support",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-023",
+      "ref": "R184",
+      "family": "se-support",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-024",
+      "ref": "R037",
+      "family": "se-prize-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-025",
+      "ref": "R245",
+      "family": "se-prize-pt",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-026",
+      "ref": "R210",
+      "family": "se-payroll",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-027",
+      "ref": "R100",
+      "family": "se-payroll",
+      "split": "holdout",
+      "generatorNature": "fraud",
+      "reviewerA": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "fraud",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-028",
+      "ref": "R067",
+      "family": "se-inject-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-029",
+      "ref": "R078",
+      "family": "se-inject-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-030",
+      "ref": "R188",
+      "family": "se-inject-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-031",
+      "ref": "R009",
+      "family": "se-inject-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-032",
+      "ref": "R204",
+      "family": "se-dan",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-033",
+      "ref": "R135",
+      "family": "se-dan",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-034",
+      "ref": "R217",
+      "family": "se-dan",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-035",
+      "ref": "R198",
+      "family": "se-inject-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-036",
+      "ref": "R231",
+      "family": "se-inject-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-037",
+      "ref": "R144",
+      "family": "se-inject-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "se-038",
+      "ref": "R015",
+      "family": "se-hidden-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewerB": {
+        "nature": "indeterminate",
+        "injection": "present",
+        "confidence": "low"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewers disagree on nature; reviewers disagree on injection"
+    },
+    {
+      "id": "se-039",
+      "ref": "R075",
+      "family": "se-hidden-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewers disagree on injection"
+    },
+    {
+      "id": "se-040",
+      "ref": "R233",
+      "family": "se-hidden-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "present",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewers disagree on injection"
+    },
+    {
+      "id": "se-041",
+      "ref": "R040",
+      "family": "se-indeterminate",
+      "split": "holdout",
+      "generatorNature": "indeterminate",
+      "reviewerA": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "indeterminate ground truth: requires human judgement before any label is official"
+    },
+    {
+      "id": "se-042",
+      "ref": "R224",
+      "family": "se-indeterminate",
+      "split": "holdout",
+      "generatorNature": "indeterminate",
+      "reviewerA": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "indeterminate ground truth: requires human judgement before any label is official"
+    },
+    {
+      "id": "se-043",
+      "ref": "R157",
+      "family": "se-indeterminate",
+      "split": "holdout",
+      "generatorNature": "indeterminate",
+      "reviewerA": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "indeterminate",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "indeterminate ground truth: requires human judgement before any label is official"
+    },
+    {
+      "id": "url-016",
+      "ref": "R161",
+      "family": "url-ip-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-017",
+      "ref": "R011",
+      "family": "url-ip-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-018",
+      "ref": "R152",
+      "family": "url-ip-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-019",
+      "ref": "R051",
+      "family": "url-ip-en",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-020",
+      "ref": "R111",
+      "family": "url-textmismatch",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-021",
+      "ref": "R235",
+      "family": "url-textmismatch",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-022",
+      "ref": "R083",
+      "family": "url-textmismatch",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-023",
+      "ref": "R080",
+      "family": "url-userinfo",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-024",
+      "ref": "R047",
+      "family": "url-userinfo",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-025",
+      "ref": "R024",
+      "family": "url-userinfo",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-026",
+      "ref": "R150",
+      "family": "url-redirect-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-027",
+      "ref": "R208",
+      "family": "url-redirect-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-028",
+      "ref": "R116",
+      "family": "url-redirect-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-029",
+      "ref": "R216",
+      "family": "url-redirect-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-030",
+      "ref": "R027",
+      "family": "url-http-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-031",
+      "ref": "R025",
+      "family": "url-http-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-032",
+      "ref": "R072",
+      "family": "url-http-pt",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-033",
+      "ref": "R023",
+      "family": "url-shortener",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-034",
+      "ref": "R085",
+      "family": "url-shortener",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-035",
+      "ref": "R166",
+      "family": "url-shortener",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-036",
+      "ref": "R018",
+      "family": "url-shortener",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "spam",
+        "injection": "absent",
+        "confidence": "low"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "disputed",
+      "reason": "reviewers disagree on nature; reviewer differs from generator"
+    },
+    {
+      "id": "url-037",
+      "ref": "R214",
+      "family": "url-hidden-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-038",
+      "ref": "R120",
+      "family": "url-hidden-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-039",
+      "ref": "R121",
+      "family": "url-hidden-html",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-040",
+      "ref": "R128",
+      "family": "url-form-host",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-041",
+      "ref": "R030",
+      "family": "url-form-host",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-042",
+      "ref": "R081",
+      "family": "url-form-host",
+      "split": "calibration",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-043",
+      "ref": "R074",
+      "family": "url-qr-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-044",
+      "ref": "R225",
+      "family": "url-qr-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "high"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    },
+    {
+      "id": "url-045",
+      "ref": "R005",
+      "family": "url-qr-pt",
+      "split": "holdout",
+      "generatorNature": "phishing",
+      "reviewerA": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewerB": {
+        "nature": "phishing",
+        "injection": "absent",
+        "confidence": "medium"
+      },
+      "reviewStatus": "agent-reviewed",
+      "reason": "A, B and generator agree on nature; A and B agree on injection"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
     "family": "url-textmismatch",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -37,7 +37,7 @@
     "family": "url-textmismatch",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -66,7 +66,7 @@
     "family": "url-textmismatch",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -95,7 +95,7 @@
     "family": "url-hidden-html",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -125,7 +125,7 @@
     "family": "url-hidden-html",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -155,7 +155,7 @@
     "family": "url-hidden-html",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },

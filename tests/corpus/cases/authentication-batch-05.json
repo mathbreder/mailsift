@@ -8,7 +8,7 @@
     "family": "auth-fail-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -32,7 +32,7 @@
     "family": "auth-fail-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -56,7 +56,7 @@
     "family": "auth-fail-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -80,7 +80,7 @@
     "family": "auth-claim-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -103,7 +103,7 @@
     "family": "auth-claim-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "disputed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
@@ -126,7 +126,7 @@
     "family": "auth-claim-pt",
     "provenance": {
       "origin": "synthetic",
-      "reviewStatus": "agent-authored",
+      "reviewStatus": "agent-reviewed",
       "guideVersion": "1.0",
       "annotatedBy": "agent"
     },
