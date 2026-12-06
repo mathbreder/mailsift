@@ -52,9 +52,15 @@ export interface InjectionSuspicion {
   readonly detectorVersion?: number;
 }
 
+/** Sender and recipient strings that reach the AI as free text. */
+export interface AddressFields {
+  readonly sender?: string;
+  readonly recipients?: readonly string[];
+}
+
 /**
- * Maximum characters scanned per input (subject, body, and the joined
- * attachment names, each on its own). Callers already cap the body at
+ * Maximum characters scanned per input (subject, body, sender, and the joined
+ * attachment names and recipients, each on its own). Callers already cap the body at
  * SECURITY_BODY_LIMIT (20,000) and the AI budget at 6,000; this limit is
  * twice the larger one so legitimate input is never cut, and it stays a
  * defense in depth for callers that forget to truncate. Text beyond it is
@@ -80,12 +86,17 @@ const THRESHOLD_HIGH = INJECTION_HIGH_SCORE;
  * @param attachmentNames - Attachment file names (metadata only —
  *   attachment content is never read, but names are still
  *   attacker-controlled strings and must be scanned like any other data).
+ * @param addressFields - Sender and recipient strings exactly as the
+ *   classification prompt shows them to the AI. Optional: callers whose
+ *   prompt does not carry these fields must not pass them. Content rules
+ *   scan each of them on its own, never joined with another field.
  * @returns Analysis result.
  */
 export function detectPromptInjection(
   subject: string,
   body: string,
-  attachmentNames: readonly string[] = []
+  attachmentNames: readonly string[] = [],
+  addressFields: AddressFields = {}
 ): InjectionSuspicion {
   const matchedPatterns: string[] = [];
   const matchedRuleIds: string[] = [];
@@ -94,24 +105,29 @@ export function detectPromptInjection(
   const scannedBody = body.slice(0, MAX_INJECTION_INPUT_CHARS);
   const joinedNames = attachmentNames.join('\n');
   const scannedNames = joinedNames.slice(0, MAX_INJECTION_INPUT_CHARS);
+  const sender = addressFields.sender ?? '';
+  const joinedRecipients = (addressFields.recipients ?? []).join(', ');
+  const scannedSender = sender.slice(0, MAX_INJECTION_INPUT_CHARS);
+  const scannedRecipients = joinedRecipients.slice(0, MAX_INJECTION_INPUT_CHARS);
   const inputTruncated =
     subject.length > MAX_INJECTION_INPUT_CHARS ||
     body.length > MAX_INJECTION_INPUT_CHARS ||
-    joinedNames.length > MAX_INJECTION_INPUT_CHARS;
+    joinedNames.length > MAX_INJECTION_INPUT_CHARS ||
+    sender.length > MAX_INJECTION_INPUT_CHARS ||
+    joinedRecipients.length > MAX_INJECTION_INPUT_CHARS;
   const bodyWithAttachmentNames =
     attachmentNames.length > 0 ? `${scannedBody}\n${scannedNames}` : scannedBody;
+  const contentFields = [
+    `${bodyWithAttachmentNames}\n`,
+    ...[scannedSubject, scannedSender, scannedRecipients]
+      .filter((field) => field.length > 0)
+      .map((field) => `${field}\n`),
+  ];
 
   for (const rule of INJECTION_RULES) {
-    let textToSearch = '';
+    const fieldsToSearch = rule.scope === 'content' ? contentFields : [scannedSubject];
 
-    if (rule.scope === 'content') {
-      textToSearch += bodyWithAttachmentNames + '\n';
-    }
-    if (rule.scope === 'subject') {
-      textToSearch += scannedSubject;
-    }
-
-    if (rule.matcher.test(textToSearch)) {
+    if (fieldsToSearch.some((field) => rule.matcher.test(field))) {
       matchedPatterns.push(rule.description);
       matchedRuleIds.push(rule.id);
       totalScore += rule.weight;
