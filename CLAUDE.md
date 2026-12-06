@@ -15,11 +15,9 @@ The build copies `manifests/manifest.integrated.json` to `dist/manifest.json`. `
 ```bash
 pnpm install
 
-pnpm build:integrated        # build -> dist/ (includes dist/experiment/)
+pnpm build                  # build -> dist/ (includes dist/experiment/)
 
-pnpm package:integrated      # -> dist/packages/mailsift-integrated.xpi
-
-pnpm build+package:integrated
+pnpm package                # build + package -> dist/packages/mailsift-integrated.xpi
 
 pnpm dev                     # vite build --watch (watches the default vite.config.ts entry)
 pnpm typecheck               # tsc --noEmit (also what `pnpm lint` runs)

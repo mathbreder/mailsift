@@ -8,7 +8,7 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 
 ## Regras de execução
 
-- Usar o build Integrated: `pnpm build+package:integrated`, carregando `dist/manifest.json` por Debug Add-ons ou instalando `dist/packages/mailsift-integrated.xpi`.
+- Usar o build Integrated: `pnpm package`, carregando `dist/manifest.json` por Debug Add-ons ou instalando `dist/packages/mailsift-integrated.xpi`.
 - Usar apenas e-mails sintéticos, com domínios example.com, example.net e example.org. Não colar assuntos, remetentes, endereços ou corpo de e-mail reais neste documento, em capturas ou em issues.
 - Preencher data, executor, versão do Thunderbird e sistema operacional em cada item executado.
 - Status permitidos: pendente (padrão), aprovado, reprovado, bloqueado. Alterar o status só depois da execução.
