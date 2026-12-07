@@ -742,11 +742,11 @@
   "schemaNote": "Fonte única para a comparação na interface (#88) e para docs/benchmarks/local-models.md. Edição manual a partir dos relatórios em scratchpad/bench (ver docs).",
   "metricDefinitions": {
     "fixtures": {
-      "count": 13,
-      "ids": "fx-01 a fx-13",
+      "count": 12,
+      "ids": "fx-01 a fx-12",
       "source": "tools/benchmarks/local-models/fixtures.ts (SYNTHETIC_FIXTURES)",
-      "assignment": "a requisição de índice r usa a fixture r mod 13, com r contado globalmente na rodada",
-      "occurrencesIn60Requests": "fx-01 a fx-08 aparecem 5 vezes; fx-09 a fx-13 aparecem 4 vezes"
+      "assignment": "a requisição de índice r usa a fixture r mod 12, com r contado globalmente na rodada",
+      "occurrencesIn60Requests": "cada fixture (fx-01 a fx-12) aparece 5 vezes"
     },
     "requestsPerRun": {
       "trials": 3,
