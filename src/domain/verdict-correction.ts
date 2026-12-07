@@ -1,0 +1,110 @@
+/**
+ * User corrections of security verdicts (#35).
+ *
+ * A correction is a separate, append-only record that points at a stored verdict.
+ * It never overwrites the verdict it corrects: the original classification stays
+ * in the verdict history, and the effective classification is derived from the
+ * latest correction when one exists. Recording the same correction again does not
+ * add a second record.
+ *
+ * Pure: no storage and no Thunderbird API. Records hold only the verdict id, the
+ * corrected classification and the time. No email text is stored.
+ */
+
+import { ALLOWED_SECURITY_CLASSIFICATIONS, type SecurityClassification } from './security-verdict.js';
+
+export interface VerdictCorrection {
+  readonly id: string;
+  readonly verdictId: string;
+  readonly correctedClassification: SecurityClassification;
+  readonly correctedAt: string;
+  readonly source: 'user';
+}
+
+export interface CorrectionInput {
+  readonly verdictId: string;
+  readonly classification: SecurityClassification;
+}
+
+export type CorrectionInputProblem =
+  | 'not_an_object'
+  | 'missing_verdict_id'
+  | 'unknown_verdict'
+  | 'invalid_classification';
+
+export type CorrectionInputResult =
+  | { readonly ok: true; readonly value: CorrectionInput }
+  | { readonly ok: false; readonly problem: CorrectionInputProblem };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isAllowedClassification(value: unknown): value is SecurityClassification {
+  return typeof value === 'string' && (ALLOWED_SECURITY_CLASSIFICATIONS as readonly string[]).includes(value);
+}
+
+/**
+ * Checks a correction request from the UI or the background script. Only the
+ * verdict id and the classification are read; any other field is ignored.
+ */
+export function validateCorrectionInput(
+  raw: unknown,
+  knownVerdictIds: ReadonlySet<string>
+): CorrectionInputResult {
+  if (!isRecord(raw)) return { ok: false, problem: 'not_an_object' };
+  const { verdictId, classification } = raw;
+  if (typeof verdictId !== 'string' || verdictId.trim() === '') {
+    return { ok: false, problem: 'missing_verdict_id' };
+  }
+  if (!knownVerdictIds.has(verdictId)) return { ok: false, problem: 'unknown_verdict' };
+  if (!isAllowedClassification(classification)) return { ok: false, problem: 'invalid_classification' };
+  return { ok: true, value: { verdictId, classification } };
+}
+
+export interface ApplyCorrectionOutcome {
+  readonly changed: boolean;
+  readonly correction: VerdictCorrection;
+  readonly corrections: readonly VerdictCorrection[];
+}
+
+/**
+ * Appends a correction unless the same verdict was already corrected to the same
+ * classification, in which case the existing record is returned and nothing changes.
+ */
+export function applyCorrection(
+  corrections: readonly VerdictCorrection[],
+  input: CorrectionInput,
+  correctedAt: string,
+  makeId: () => string
+): ApplyCorrectionOutcome {
+  const existing = corrections.find(
+    (c) => c.verdictId === input.verdictId && c.correctedClassification === input.classification
+  );
+  if (existing) return { changed: false, correction: existing, corrections: [...corrections] };
+
+  const correction: VerdictCorrection = {
+    id: makeId(),
+    verdictId: input.verdictId,
+    correctedClassification: input.classification,
+    correctedAt,
+    source: 'user',
+  };
+  return { changed: true, correction, corrections: [...corrections, correction] };
+}
+
+/**
+ * The classification to show for a verdict: the latest user correction when one
+ * exists, otherwise the original. The original value is never changed.
+ */
+export function effectiveClassification(
+  verdictId: string,
+  original: SecurityClassification | undefined,
+  corrections: readonly VerdictCorrection[]
+): SecurityClassification | undefined {
+  let latest: VerdictCorrection | undefined;
+  for (const correction of corrections) {
+    if (correction.verdictId === verdictId) latest = correction;
+  }
+  return latest?.correctedClassification ?? original;
+}

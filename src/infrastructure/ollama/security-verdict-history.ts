@@ -42,6 +42,10 @@ export interface SecurityHistoryEntry {
    * entries saved before this field existed.
    */
   messageId?: number;
+  /** How the verdict was produced: `auto` for a new email, `manual` for a reanalysis requested by the user (#35). Absent on older entries. */
+  trigger?: 'auto' | 'manual';
+  /** Id of the previous verdict for the same message, when this entry reanalyzes it (#35). The previous entry is kept. */
+  reanalysisOf?: string;
   model: string;
   emailSubject: string;
   emailFrom: string;
@@ -174,6 +178,24 @@ export const securityVerdictHistoryRepo = {
     } catch (error) {
       log.error('Failed to save security verdict history:', error);
       return '';
+    }
+  },
+
+  /** Returns the newest entry saved for a Thunderbird message, or null when there is none. */
+  async findLatestForMessage(messageId: number): Promise<SecurityHistoryEntry | null> {
+    try {
+      const entries = await readAllEntries();
+      let latest: SecurityHistoryEntry | null = null;
+      for (const entry of entries) {
+        if (entry.messageId !== messageId) continue;
+        if (latest === null || new Date(entry.timestamp).getTime() > new Date(latest.timestamp).getTime()) {
+          latest = entry;
+        }
+      }
+      return latest;
+    } catch (error) {
+      log.error('Failed to look up the previous security verdict:', error);
+      return null;
     }
   },
 
