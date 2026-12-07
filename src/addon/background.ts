@@ -25,6 +25,7 @@ import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
+import { verdictCorrectionRepo } from '../infrastructure/ollama/verdict-correction-repo.js';
 import { domainOf } from '../domain/email-address.js';
 import { logger, readLogBuffer } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
@@ -63,6 +64,7 @@ type ExtensionMessage =
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
   | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'security:correct'; verdictId: string; classification: string }
   | { type: 'queue:getStatus' }
   | { type: 'queue:pause' }
   | { type: 'queue:resume' }
@@ -100,6 +102,8 @@ type ExtensionResponse =
       settings?: AiSettings;
       queueStatus?: QueueStatusPayload;
       queueActionResult?: QueueActionResult;
+      changed?: boolean;
+      correctionId?: string;
     }
   | { ok: false; error: string };
 
@@ -358,6 +362,19 @@ async function handleMessage(
         }
         await notificationService.showSenderMarked(domain, msg.marked);
         return { ok: true };
+      }
+
+      case 'security:correct': {
+        const correction = await verdictCorrectionRepo.record({
+          verdictId: msg.verdictId,
+          classification: msg.classification,
+        });
+        if (!correction.success) return { ok: false, error: correction.error };
+        return {
+          ok: true,
+          changed: correction.value.changed,
+          correctionId: correction.value.correction.id,
+        };
       }
 
       case 'security:reanalyze': {

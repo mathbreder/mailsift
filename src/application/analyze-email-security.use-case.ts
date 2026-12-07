@@ -241,6 +241,20 @@ export class AnalyzeEmailSecurityUseCase {
     return runExclusive(`security:${messageId}`, guarded);
   }
 
+  /**
+   * Provenance of a history write (#35). A manual analysis of a message that already
+   * has a verdict is a reanalysis: the new entry points at the previous one and the
+   * previous entry is kept.
+   */
+  private async provenanceFor(
+    messageId: number,
+    trigger: 'manual' | 'auto'
+  ): Promise<{ trigger: 'manual' | 'auto'; reanalysisOf?: string }> {
+    if (trigger !== 'manual') return { trigger };
+    const previous = await securityVerdictHistoryRepo.findLatestForMessage(messageId);
+    return previous ? { trigger, reanalysisOf: previous.id } : { trigger };
+  }
+
   private async run(
     messageId: number | undefined,
     trigger: 'manual' | 'auto',
@@ -308,6 +322,7 @@ export class AnalyzeEmailSecurityUseCase {
           emailSubject: email.subject,
           emailFrom: email.sender,
           messageId: email.id,
+          ...(await this.provenanceFor(email.id, trigger)),
           success: false,
           error: injectionError.message,
         });
@@ -345,6 +360,7 @@ export class AnalyzeEmailSecurityUseCase {
           emailSubject: email.subject,
           emailFrom: email.sender,
           messageId: email.id,
+          ...(await this.provenanceFor(email.id, trigger)),
           success: false,
           error: tagResult.error.message,
           classification: verdict.classification,
@@ -381,6 +397,7 @@ export class AnalyzeEmailSecurityUseCase {
         emailSubject: email.subject,
         emailFrom: email.sender,
         messageId: email.id,
+        ...(await this.provenanceFor(email.id, trigger)),
         success: true,
         classification: verdict.classification,
         deterministicClassification: verdict.deterministicClassification,
