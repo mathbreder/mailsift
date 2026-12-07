@@ -153,7 +153,7 @@ const TEXTS: Record<DisplayLocale, ComparisonTexts> = {
       untested: 'Não testado',
     },
     caveat: {
-      syntheticOnly: 'Só fixtures sintéticas (13 casos).',
+      syntheticOnly: 'Só fixtures sintéticas (12 casos).',
       noRamVramRound: 'Sem medição de RAM/VRAM por rodada.',
       noRamVramRoundLogBuffers: 'Sem medição de RAM/VRAM por rodada além dos buffers do log.',
       noLlamacppResult: 'Sem resultado no llama.cpp neste build.',
@@ -200,7 +200,7 @@ const TEXTS: Record<DisplayLocale, ComparisonTexts> = {
       untested: 'Not tested',
     },
     caveat: {
-      syntheticOnly: 'Synthetic fixtures only (13 cases).',
+      syntheticOnly: 'Synthetic fixtures only (12 cases).',
       noRamVramRound: 'No RAM/VRAM measured per run.',
       noRamVramRoundLogBuffers: 'No RAM/VRAM measured per run beyond the log buffers.',
       noLlamacppResult: 'No llama.cpp result with this build.',

@@ -153,15 +153,15 @@ Resultado: a #87 pode ser fechada após a integração, com os itens de orçamen
 
 ## Contagem de fixtures e denominadores
 
-- O harness define 13 fixtures sintéticas, `fx-01` a `fx-13`, em `tools/benchmarks/local-models/fixtures.ts`.
-- Os "12 casos" citados em uma avaliação anterior de fundamentação não correspondem a este conjunto e não foram localizados no repositório nem nos artefatos desta rodada. Se forem outro conjunto (por exemplo, de explicações fundamentadas), não se misturam às métricas desta tabela. Nenhuma métrica da #87 usa 12 casos.
-- Cada cenário tem 3 trials de 20 requisições, ou seja, 60. A requisição de índice `r` usa a fixture `r mod 13`, contando `r` globalmente na rodada. Assim, `fx-01` a `fx-08` aparecem 5 vezes e `fx-09` a `fx-13` aparecem 4 vezes. A distribuição não é uniforme.
+- O harness define 12 fixtures sintéticas, `fx-01` a `fx-12`, em `tools/benchmarks/local-models/fixtures.ts`. O histórico do arquivo nunca teve uma `fx-13`.
+- Uma versão anterior deste documento e da interface dizia 13 casos. Isso era um erro de contagem e foi corrigido. Um teste compara a contagem do catálogo com `SYNTHETIC_FIXTURES`.
+- Cada cenário tem 3 trials de 20 requisições, ou seja, 60. A requisição de índice `r` usa a fixture `r mod 12`, contando `r` globalmente na rodada. Como 60 é múltiplo de 12, cada fixture aparece exatamente 5 vezes.
 - Denominadores: schema válido = respostas válidas ÷ `successes`; acurácia = acertos ÷ `successes`; taxa de falha = falhas ÷ `requests`. `successes` são as respostas com conteúdo do runtime; exclui timeouts, erros HTTP, respostas vazias e respostas truncadas.
 - Exemplo verificado: o GGUF de origem desconhecida, com 60 `successes`, teve schema válido de 0,9167 (55 respostas válidas) e acurácia de 0,8333 (50 acertos). A acurácia é 50 ÷ 60, não 55 ÷ 60.
 - Latência: cold é a primeira requisição de cada trial (3 amostras por cenário); warm são as demais (57 amostras com 60 requisições).
 ## Limitações dos dados
 
-- Fixtures sintéticas (13 casos). Não são e-mails reais. A revisão humana do corpus (#24) continua pendente.
+- Fixtures sintéticas (12 casos). Não são e-mails reais. A revisão humana do corpus (#24) continua pendente.
 - Nenhuma medição de pico de RAM ou VRAM por rodada. Sem telemetria de GPU.
 - Orçamento ilimitado em todas as rodadas. Não há perfis de RAM ou VRAM.
 - Limite de saída diferente entre as rodadas (ver a tabela de resultados).
