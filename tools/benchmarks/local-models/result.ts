@@ -50,6 +50,9 @@ export interface ScenarioResult {
   staleSamples: number;
   startedAt: string | null;
   finishedAt: string | null;
+  fixtureCount: number | null;
+  warmup: boolean;
+  reusedFrom: string | null;
 }
 
 export function budgetLabelFor(ram: Enforcement, vram: Enforcement): ScenarioResult['budgetLabel'] {
@@ -86,6 +89,9 @@ export function makeEmptyResult(scenario: Scenario, status: ScenarioStatus, stat
     statusReason,
     fit: 'unknown',
     coldMethod: 'first_request_unverified',
+    fixtureCount: null,
+    warmup: false,
+    reusedFrom: null,
     repetitions: e.repetitions,
     requests: 0,
     successes: 0,

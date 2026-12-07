@@ -52,6 +52,7 @@
 
 - [Security and privacy modes](domain/privacy-modes.md) — offline (default) and local AI
 - [History Popup](ui/popup.md) — classification history viewer
+- [Choosing a local model](ui/model-comparison.md) — the "Which model should I use?" comparison in settings, with conditional notes for your hardware
 
 ### Extension
 

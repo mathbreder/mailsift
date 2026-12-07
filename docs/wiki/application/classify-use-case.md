@@ -41,11 +41,7 @@ execute()
 
 ### Model
 
-```typescript
-private readonly model: string = 'gemma4:e4b';
-```
-
-Currently hardcoded. Must be kept in sync with the `DEFAULT_MODEL` constant in [OllamaClient](../infrastructure/ollama-client.md).
+The model is not hardcoded in the use case. It is resolved from the settings by `resolveModel(settings)` in `src/infrastructure/ollama/ollama-client-factory.ts`, which returns the configured model or `FALLBACK_MODEL` (`gemma4:e4b`) when the field is empty. Models are never selected or switched automatically.
 
 ## Prompt-injection gate
 

@@ -1,9 +1,8 @@
 import { assertLoopbackUrl } from '../network';
 import { classifyErrorBody, parseJson, requestText } from './http';
-import type { AdapterOptions, GenerateOutcome, GenerateRequest, ProbeResult, RuntimeAdapter } from './runtime-adapter';
+import { MAX_OUTPUT_TOKENS, type AdapterOptions, type GenerateOutcome, type GenerateRequest, type ProbeResult, type RuntimeAdapter } from './runtime-adapter';
 
 const PROBE_TIMEOUT_MS = 5000;
-const MAX_OUTPUT_TOKENS = 256;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,6 +61,8 @@ export function createLlamaCppAdapter(options: AdapterOptions): RuntimeAdapter {
       const first: unknown = choices[0];
       const message = isRecord(first) && isRecord(first.message) ? first.message : null;
       if (message === null || typeof message.content !== 'string') return { ok: false, code: 'invalid_response', latencyMs };
+      if (isRecord(first) && first.finish_reason === 'length') return { ok: false, code: 'truncated_output', latencyMs };
+      if (message.content.trim() === '') return { ok: false, code: 'empty_output', latencyMs };
       return { ok: true, text: message.content, latencyMs };
     },
   };

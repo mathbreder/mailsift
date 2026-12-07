@@ -5,6 +5,7 @@ import type {
   Experiment,
   Gates,
   MemoryProfile,
+  QuickSettings,
   RamMethod,
   RuntimeKind,
   Scenario,
@@ -179,6 +180,43 @@ function parseExperiment(raw: unknown, index: number): Experiment {
   return experiment;
 }
 
+const QUICK_FIXTURE_COUNTS: readonly number[] = [3, 4, 5];
+const QUICK_TIME_LIMIT_MIN_SEC = 60;
+const QUICK_TIME_LIMIT_MAX_SEC = 120;
+
+function parseQuick(raw: unknown, experiments: readonly Experiment[], problems: string[]): QuickSettings | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isRecord(raw)) {
+    problems.push('quick must be an object');
+    return null;
+  }
+  const fixtureCount = raw.fixtureCount;
+  if (typeof fixtureCount !== 'number' || !QUICK_FIXTURE_COUNTS.includes(fixtureCount)) problems.push('quick.fixtureCount must be 3, 4 or 5');
+  const totalTimeLimitSec = raw.totalTimeLimitSec;
+  if (
+    typeof totalTimeLimitSec !== 'number' ||
+    !Number.isInteger(totalTimeLimitSec) ||
+    totalTimeLimitSec < QUICK_TIME_LIMIT_MIN_SEC ||
+    totalTimeLimitSec > QUICK_TIME_LIMIT_MAX_SEC
+  ) {
+    problems.push(`quick.totalTimeLimitSec must be an integer from ${QUICK_TIME_LIMIT_MIN_SEC} to ${QUICK_TIME_LIMIT_MAX_SEC}`);
+  }
+  if (typeof raw.warmup !== 'boolean') problems.push('quick.warmup must be a boolean');
+  const reuseFrom = raw.reuseFrom ?? null;
+  if (reuseFrom !== null && (typeof reuseFrom !== 'string' || reuseFrom.trim() === '')) {
+    problems.push('quick.reuseFrom must be a non-empty path or null');
+  }
+  if (new Set(experiments.map((e) => e.runtime)).size > 1) {
+    problems.push('quick mode runs one runtime at a time: all experiments must use the same runtime');
+  }
+  return {
+    fixtureCount: fixtureCount as 3 | 4 | 5,
+    totalTimeLimitSec: totalTimeLimitSec as number,
+    warmup: raw.warmup === true,
+    reuseFrom: typeof reuseFrom === 'string' ? reuseFrom : null,
+  };
+}
+
 export function parseConfig(raw: unknown): BenchmarkConfig {
   if (!isRecord(raw)) throw new ConfigError(['config must be a JSON object']);
   const credentials: string[] = [];
@@ -223,9 +261,10 @@ export function parseConfig(raw: unknown): BenchmarkConfig {
     experimentIds.add(e.id);
     if (!profileIds.has(e.profile)) problems.push(`experiment ${e.id} references unknown profile ${e.profile}`);
   }
+  const quick = parseQuick(raw.quick, experiments, problems);
   if (problems.length > 0) throw new ConfigError(problems);
   const hardware = isRecord(raw.hardware) ? sanitizeHardware(raw.hardware) : {};
-  return { schemaVersion: 1, campaign, hardware, profiles, experiments };
+  return { schemaVersion: 1, campaign, hardware, profiles, experiments, quick };
 }
 
 function sanitizeHardware(raw: Rec): BenchmarkConfig['hardware'] {
@@ -246,9 +285,24 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
+const UNPINNED_VERSION = /REPLACE|unpinned|latest|unknown/i;
+
+export function pinningProblems(config: BenchmarkConfig): string[] {
+  const problems: string[] = [];
+  for (const e of config.experiments) {
+    if (UNPINNED_VERSION.test(e.runtimeVersion) || e.runtimeVersion.trim() === '') {
+      problems.push(`experiment "${e.id}": runtimeVersion "${e.runtimeVersion}" is not a pinned runtime version`);
+    }
+    if (/REPLACE/i.test(e.model.revision)) {
+      problems.push(`experiment "${e.id}": model.revision is a placeholder`);
+    }
+  }
+  return problems;
+}
+
 export function configHash(config: BenchmarkConfig): string {
-  const { profiles, experiments, campaign } = config;
-  return createHash('sha256').update(JSON.stringify(canonical({ campaign, profiles, experiments }))).digest('hex');
+  const { profiles, experiments, campaign, quick } = config;
+  return createHash('sha256').update(JSON.stringify(canonical({ campaign, profiles, experiments, quick }))).digest('hex');
 }
 
 export function expandScenarios(config: BenchmarkConfig): Scenario[] {

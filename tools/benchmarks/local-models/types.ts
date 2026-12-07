@@ -15,7 +15,7 @@ export type VramMethod = 'fit-margin' | 'gpu-overhead' | 'n-gpu-layers' | 'cpu-o
 export type SettingsMode = 'fixed' | 'tuned';
 export type Enforcement = 'enforced' | 'simulated' | 'unrestricted';
 export type FitState = 'within_budget' | 'over_budget' | 'unknown' | 'not_applicable';
-export type ColdMethod = 'first_request_unverified' | 'unload_between_trials';
+export type ColdMethod = 'first_request_unverified' | 'unload_between_trials' | 'after_warmup';
 
 export interface MemoryProfile {
   readonly id: string;
@@ -69,12 +69,20 @@ export interface HardwareInfo {
   readonly driverVersion: string | null;
 }
 
+export interface QuickSettings {
+  readonly fixtureCount: 3 | 4 | 5;
+  readonly totalTimeLimitSec: number;
+  readonly warmup: boolean;
+  readonly reuseFrom: string | null;
+}
+
 export interface BenchmarkConfig {
   readonly schemaVersion: 1;
   readonly campaign: string;
   readonly hardware: Partial<HardwareInfo>;
   readonly profiles: readonly MemoryProfile[];
   readonly experiments: readonly Experiment[];
+  readonly quick: QuickSettings | null;
 }
 
 export interface Scenario {

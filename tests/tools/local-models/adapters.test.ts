@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createOllamaAdapter } from '../../../tools/benchmarks/local-models/adapters/ollama-adapter';
 import { createLlamaCppAdapter } from '../../../tools/benchmarks/local-models/adapters/llamacpp-adapter';
 import { NonLoopbackEndpointError } from '../../../tools/benchmarks/local-models/network';
+import { MAX_OUTPUT_TOKENS } from '../../../tools/benchmarks/local-models/adapters/runtime-adapter';
 
 type Call = { url: string; init?: RequestInit };
 
@@ -45,7 +46,23 @@ describe('ollama adapter', () => {
     const out = await a.generate(req, new AbortController().signal);
     expect(out).toMatchObject({ ok: true, text: '{"a":1}', latencyMs: 10 });
     const body = JSON.parse(String(calls[0].init?.body));
-    expect(body).toMatchObject({ model: 'm', stream: false, format: 'json', options: { num_ctx: 4096, seed: 1, temperature: 0 } });
+    expect(body).toMatchObject({ model: 'm', stream: false, format: 'json', options: { num_ctx: 4096, num_predict: MAX_OUTPUT_TOKENS, seed: 1, temperature: 0 } });
+  });
+
+  it('treats empty and length-truncated Ollama replies as failures, not successes', async () => {
+    const sig = new AbortController().signal;
+    const empty = stubFetch(() => json({ response: '  ', done_reason: 'stop' }));
+    const cut = stubFetch(() => json({ response: '', done_reason: 'length' }));
+    expect(await createOllamaAdapter({ baseUrl: 'http://127.0.0.1:11434', fetchFn: empty.fn }).generate(req, sig)).toMatchObject({ ok: false, code: 'empty_output' });
+    expect(await createOllamaAdapter({ baseUrl: 'http://127.0.0.1:11434', fetchFn: cut.fn }).generate(req, sig)).toMatchObject({ ok: false, code: 'truncated_output' });
+  });
+
+  it('treats empty and length-truncated llama.cpp replies as failures, not successes', async () => {
+    const sig = new AbortController().signal;
+    const empty = stubFetch(() => json({ choices: [{ message: { content: '' }, finish_reason: 'stop' }] }));
+    const cut = stubFetch(() => json({ choices: [{ message: { content: '{"category":' }, finish_reason: 'length' }] }));
+    expect(await createLlamaCppAdapter({ baseUrl: 'http://127.0.0.1:8080', fetchFn: empty.fn }).generate(req, sig)).toMatchObject({ ok: false, code: 'empty_output' });
+    expect(await createLlamaCppAdapter({ baseUrl: 'http://127.0.0.1:8080', fetchFn: cut.fn }).generate(req, sig)).toMatchObject({ ok: false, code: 'truncated_output' });
   });
 
   it('maps host and gpu OOM messages to codes without keeping text', async () => {
@@ -103,7 +120,7 @@ describe('llama.cpp adapter', () => {
     expect(await a.generate(req, new AbortController().signal)).toMatchObject({ ok: true, text: '{"x":1}' });
     expect(calls[0].url).toBe('http://127.0.0.1:8080/v1/chat/completions');
     const body = JSON.parse(String(calls[0].init?.body));
-    expect(body).toMatchObject({ temperature: 0, seed: 1, stream: false, response_format: { type: 'json_object' } });
+    expect(body).toMatchObject({ temperature: 0, seed: 1, stream: false, max_tokens: MAX_OUTPUT_TOKENS, response_format: { type: 'json_object' } });
   });
 
   it('maps OOM and errors, has no unload', async () => {

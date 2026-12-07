@@ -69,9 +69,9 @@ The **"Classify with Ollama"** button will appear in the toolbar.
    ollama serve
    ```
 
-2. Verify the default model is available:
+2. Verify the default model is available (the model used when the settings field is empty):
    ```bash
-   ollama pull qwen3.5:9b
+   ollama pull gemma4:e4b
    ```
 
 3. In Thunderbird, **select an email** in your inbox
@@ -276,19 +276,18 @@ All tags use the `AI/` prefix for easy identification:
 
 Install the model:
 ```bash
-ollama pull qwen3.5:9b
+ollama pull gemma4:e4b
 ```
+
+To compare the measured local models before choosing one, see [Choosing a local model](docs/wiki/ui/model-comparison.md). The comparison is shown in the popup under Settings → Local model → "Which model should I use?"; it does not download, select or change any model.
 
 ### "The AI returned an invalid response"
 
-Some smaller models may struggle with the exact JSON format. Try:
-- Using a larger model (e.g., `qwen3.5:9b` instead of `qwen3:4b`)
-- Checking if the model supports format instructions
+Some models may struggle with the exact JSON format. Check whether the model supports format instructions. The measured candidates are listed in the comparison in the settings: Gemma 4 E4B is the recommended model and Qwen3 4B the fast alternative. Qwen3.5 9B is an untested candidate: it has no measurement in this project.
 
 ## MVP limitations
 
-- **Fixed model**: uses `qwen3.5:9b` — to change, edit `DEFAULT_MODEL` in `src/infrastructure/ollama/ollama-client.ts`
-- **No settings UI**: changing the model requires editing the source code
+- **Model**: set in the settings. When the field is empty, the add-on uses `FALLBACK_MODEL` (`gemma4:e4b`, in `src/infrastructure/ollama/ollama-client.ts`). Models are never selected or switched automatically.
 - **No history**: each classification is independent
 - **Tags are only added**: no automatic removal of previous tags
 - **Toolbar button**: uses `browser_action` (not `message_display_action`)

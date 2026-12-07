@@ -22,7 +22,7 @@ Sends prompts to the local Ollama API and returns the response text. Contains no
 
 ```typescript
 class OllamaClient {
-  constructor(model: string = DEFAULT_MODEL);
+  constructor(model: string);
   async chat(prompt: string): Promise<Result<string>>;
 }
 ```

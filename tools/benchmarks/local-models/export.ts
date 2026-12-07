@@ -79,6 +79,7 @@ export const CSV_COLUMNS = [
   'status', 'statusReason', 'fit', 'coldMethod', 'repetitions', 'requests', 'successes', 'retries', 'failureRate', 'schemaValidRate', 'accuracy',
   'explanationsEvaluated', 'jsonValidRate', 'schemaConformRate', 'ungroundedClaimRate', 'groundedRate', 'invalidComplementRejectionRate', 'validComplementAcceptanceRate', 'consistencyRate',
   'coldP50Ms', 'coldP95Ms', 'warmP50Ms', 'warmP95Ms', 'peakRamMiB', 'peakVramMiB', 'headroomMiB', 'terminationCause', 'staleSamples',
+  'fixtureCount', 'warmup', 'reusedFrom',
 ] as const;
 
 function cell(value: unknown): string {

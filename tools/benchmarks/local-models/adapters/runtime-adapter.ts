@@ -1,3 +1,9 @@
+/**
+ * Output budget for every runtime, so the same prompt gets the same room to
+ * answer. Thinking models spend part of it on reasoning before the answer.
+ */
+export const MAX_OUTPUT_TOKENS = 1024;
+
 export type FailureCode =
   | 'connection_refused'
   | 'timeout'
@@ -6,6 +12,8 @@ export type FailureCode =
   | 'runtime_oom'
   | 'gpu_oom'
   | 'invalid_response'
+  | 'empty_output'
+  | 'truncated_output'
   | 'process_terminated';
 
 export interface ProbeResult {

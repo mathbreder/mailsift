@@ -8,7 +8,7 @@ import { budgetLabelFor, makeEmptyResult, type ScenarioResult } from './result';
 import { parseClassificationOutput } from './schema';
 import { percentile } from './stats';
 import { classifyTermination, type ProcessObservation } from './termination';
-import type { BenchmarkConfig, Enforcement, FitState, Scenario } from './types';
+import type { BenchmarkConfig, Enforcement, FitState, QuickSettings, Scenario } from './types';
 import { runWithWatchdog } from './watchdog';
 
 export interface ProcessObserver {
@@ -26,6 +26,7 @@ export interface RunnerDeps {
   signal?: AbortSignal;
   watchdogGraceMs?: number;
   log?: (line: string) => void;
+  reuse?: readonly ScenarioResult[];
 }
 
 export interface CampaignOutcome {
@@ -72,11 +73,18 @@ function isRetryable(outcome: GenerateOutcome): boolean {
   return outcome.code === 'http_error' && (outcome.httpStatus === undefined || outcome.httpStatus >= 500);
 }
 
-async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: RunnerDeps): Promise<ScenarioResult> {
+async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: RunnerDeps, quick: QuickSettings | null): Promise<ScenarioResult> {
   const { experiment: e, profile: p } = scenario;
   const result = makeEmptyResult(scenario, 'unverified', '');
   result.startedAt = new Date(deps.now()).toISOString();
   result.coldMethod = e.unloadBetweenTrials && adapter.unload !== undefined ? 'unload_between_trials' : 'first_request_unverified';
+  const fixtures = quick ? SYNTHETIC_FIXTURES.slice(0, quick.fixtureCount) : SYNTHETIC_FIXTURES;
+  const deadline = quick ? deps.now() + quick.totalTimeLimitSec * 1000 : null;
+  if (quick) {
+    result.fixtureCount = quick.fixtureCount;
+    result.warmup = quick.warmup;
+    if (quick.warmup && result.coldMethod === 'first_request_unverified') result.coldMethod = 'after_warmup';
+  }
 
   const limitBefore = deps.limitProbe ? await deps.limitProbe() : null;
   let peakRam: number | null = null;
@@ -119,13 +127,23 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
   let cancelled = false;
   let fatal: { status: 'ram_oom' | 'gpu_oom' | 'unverified'; reason: string; cause: string | null } | null = null;
 
-  trials: for (let trial = 0; trial < e.repetitions; trial++) {
+  if (quick?.warmup) {
+    const warmup = await attempt(adapter, scenario, buildPrompt(fixtures[0]), deps);
+    await take();
+    if (warmup.cancelled) cancelled = true;
+  }
+
+  trials: for (let trial = 0; trial < e.repetitions && !cancelled; trial++) {
     if (e.unloadBetweenTrials && adapter.unload) {
       const unloadAbort = new AbortController();
       await adapter.unload(e.model.name, unloadAbort.signal);
     }
     for (let i = 0; i < e.requestsPerTrial; i++) {
-      const fixture = SYNTHETIC_FIXTURES[requests % SYNTHETIC_FIXTURES.length];
+      if (deadline !== null && deps.now() >= deadline) {
+        fatal = { status: 'unverified', reason: 'quick_time_limit', cause: null };
+        break trials;
+      }
+      const fixture = fixtures[requests % fixtures.length];
       const prompt = e.explanations ? buildExplanationPrompt(fixture) : buildPrompt(fixture);
       let outcome: GenerateOutcome | null = null;
       for (let tries = 0; tries <= e.maxRetries; tries++) {
@@ -264,6 +282,28 @@ function unsupportedReason(scenario: Scenario): string | null {
   return null;
 }
 
+function findReusable(scenario: Scenario, quick: QuickSettings | null, reuse: readonly ScenarioResult[] | undefined): ScenarioResult | null {
+  if (!quick || !reuse) return null;
+  const { experiment: e, profile: p } = scenario;
+  const match = reuse.find(
+    (r) =>
+      r.experimentId === e.id &&
+      r.runtime === e.runtime &&
+      r.modelRevision === e.model.revision &&
+      r.contextTokens === e.model.contextTokens &&
+      r.profileId === p.id &&
+      r.seed === e.seed &&
+      r.repetitions === e.repetitions &&
+      r.requests === e.repetitions * e.requestsPerTrial &&
+      r.fixtureCount === quick.fixtureCount &&
+      r.warmup === quick.warmup &&
+      r.status !== 'not_run' &&
+      !r.statusReason.startsWith('quick_time_limit') &&
+      !r.statusReason.startsWith('runtime_terminated')
+  );
+  return match ? { ...match, reusedFrom: quick.reuseFrom ?? 'previous run' } : null;
+}
+
 /**
  * Runs every scenario in order. One failing scenario never aborts the
  * campaign; only cancellation stops it. Completed scenarios are checkpointed,
@@ -295,6 +335,12 @@ export async function runCampaign(config: BenchmarkConfig, deps: RunnerDeps): Pr
       cancelled = true;
       break;
     }
+    const reused = findReusable(scenario, config.quick, deps.reuse);
+    if (reused) {
+      results.push(reused);
+      deps.log?.(`${id}: reused from ${reused.reusedFrom ?? 'previous run'}`);
+      continue;
+    }
     const unsupported = unsupportedReason(scenario);
     let result: ScenarioResult;
     if (unsupported !== null) {
@@ -306,7 +352,7 @@ export async function runCampaign(config: BenchmarkConfig, deps: RunnerDeps): Pr
         result = makeEmptyResult(scenario, 'not_run', 'runtime_absent');
         blocker = 'runtime_absent';
       } else {
-        result = await runScenario(scenario, adapter, deps);
+        result = await runScenario(scenario, adapter, deps, config.quick);
         result.observedRuntimeVersion = probe.version;
       }
     }
