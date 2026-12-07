@@ -58,6 +58,7 @@ export default defineConfig({
         copyFileSync(resolve(srcDir, 'ui', 'popup', 'popup.html'), resolve(dist, 'popup.html'));
         copyFileSync(resolve(srcDir, 'ui', 'popup', 'popup.css'), resolve(dist, 'popup.css'));
         copyFileSync(resolve(srcDir, 'ui', 'popup', 'design-system.css'), resolve(dist, 'design-system.css'));
+        copyFileSync(resolve(srcDir, 'ui', 'popup', 'model-comparison.css'), resolve(dist, 'model-comparison.css'));
 
         // Copy background.html (persistent background page — event pages with
         // "scripts" can be unloaded during long-running Ollama requests,

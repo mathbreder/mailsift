@@ -6,6 +6,7 @@
   <title>Histórico — Mailsift</title>
   <link rel="stylesheet" href="./design-system.css" />
   <link rel="stylesheet" href="./popup.css" />
+  <link rel="stylesheet" href="./model-comparison.css" />
 </head>
 <body>
   <div id="app">
@@ -323,6 +324,66 @@
           <button type="button" id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
           <div id="testResult" class="settings__test-result" role="status"></div>
         </div>
+
+        <details class="settings__compare" id="modelCompare">
+          <summary data-i18n="compare.summary">Qual modelo usar?</summary>
+          <p class="field__hint" data-i18n="compare.intro">Compara os modelos medidos em testes sintéticos. Informe seu hardware para ver leituras condicionais. Nenhuma recomendação é garantia de funcionamento, e nada é baixado ou trocado automaticamente.</p>
+
+          <fieldset class="compare__group">
+            <legend class="compare__legend" data-i18n="compare.hardwareLegend">Seu hardware</legend>
+            <label class="field__label" for="compareRamInput" data-i18n="compare.ramLabel">RAM disponível (MiB)</label>
+            <input type="text" inputmode="numeric" id="compareRamInput" class="field__input field__input--short" data-i18n-placeholder="compare.ramPlaceholder" placeholder="ex.: 16384" aria-describedby="compareHardwareHint" />
+            <label class="field__label" for="compareVramInput" data-i18n="compare.vramLabel">VRAM dedicada (MiB)</label>
+            <input type="text" inputmode="numeric" id="compareVramInput" class="field__input field__input--short" data-i18n-placeholder="compare.vramPlaceholder" placeholder="vazio = desconhecida; 0 = sem GPU dedicada" aria-describedby="compareHardwareHint" />
+            <div class="field">
+              <input type="checkbox" id="compareSharedInput" />
+              <label for="compareSharedInput" data-i18n="compare.sharedLabel">Memória compartilhada ou unificada</label>
+            </div>
+            <p id="compareHardwareHint" class="field__hint" data-i18n="compare.hardwareHint">Use MiB. A comparação usa só o tamanho estimado dos pesos do modelo; não estima desempenho.</p>
+            <p id="compareHardwareError" class="field__error" role="alert"></p>
+          </fieldset>
+
+          <fieldset class="compare__group">
+            <legend class="compare__legend" data-i18n="compare.filtersLegend">Filtros</legend>
+            <label class="field__label" for="compareRuntimeFilter" data-i18n="compare.runtimeLabel">Runtime</label>
+            <select id="compareRuntimeFilter" class="field__input field__input--short">
+              <option value="all" data-i18n="compare.runtimeAll">Todos</option>
+              <option value="ollama">Ollama</option>
+              <option value="llamacpp">llama.cpp</option>
+            </select>
+            <div class="field">
+              <input type="checkbox" id="compareMeasuredOnly" />
+              <label for="compareMeasuredOnly" data-i18n="compare.measuredOnlyLabel">Somente com medição no ranking</label>
+            </div>
+            <div class="field">
+              <input type="checkbox" id="compareFitsVramOnly" aria-describedby="compareFitsVramHint" />
+              <label for="compareFitsVramOnly" data-i18n="compare.fitsVramLabel">Somente tamanho estimado dos pesos até a VRAM informada</label>
+              <p id="compareFitsVramHint" class="field__hint" data-i18n="compare.fitsVramHint">Compara apenas o tamanho estimado dos pesos do modelo com a VRAM. Não mede nem estima o consumo total do runtime. Compatibilidade não é garantida.</p>
+            </div>
+          </fieldset>
+
+          <p id="compareSummary" class="settings__model-status" role="status"></p>
+
+          <div class="compare-table-wrap">
+            <table class="compare-table">
+              <caption data-i18n="compare.tableCaption">Modelos e runtimes medidos ou testados</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="compare.colModel">Modelo</th>
+                  <th scope="col" data-i18n="compare.colRuntime">Runtime</th>
+                  <th scope="col" data-i18n="compare.colData">Dados</th>
+                  <th scope="col" data-i18n="compare.colWeights">Pesos (estimado)</th>
+                  <th scope="col" data-i18n="compare.colSchema">Schema válido</th>
+                  <th scope="col" data-i18n="compare.colAccuracy">Acurácia sintética</th>
+                  <th scope="col" data-i18n="compare.colLatency">p50 quente</th>
+                  <th scope="col" data-i18n="compare.colReading">Leitura condicional</th>
+                </tr>
+              </thead>
+              <tbody id="compareTableBody"></tbody>
+            </table>
+          </div>
+          <p class="field__hint" data-i18n="compare.tableNote">Acurácia sintética = acertos ÷ respostas com conteúdo (respostas fora do schema contam como erro). Schema válido = respostas válidas ÷ respostas com conteúdo. 13 fixtures sintéticas, 60 requisições por combinação. Resultados versionados em src/shared/benchmarks/local-models.json.</p>
+        </details>
       </fieldset>
 
       <fieldset class="settings__section">

@@ -8,6 +8,8 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import localModelCatalog from '../../shared/benchmarks/local-models.json';
+import { initModelComparison } from './model-comparison-dom.js';
 import { resolveAiPolicy, type PrivacyMode } from '../../domain/privacy-mode.js';
 import { settingsRepo, type AiSettings } from '../../infrastructure/settings/settings.js';
 import {
@@ -1870,6 +1872,7 @@ threatIntelApiKeyEl.addEventListener('input', () => {
 document.addEventListener('DOMContentLoaded', () => {
   loadHistory();
   loadSettings();
+  initModelComparison(localModelCatalog, currentDisplayLocale());
   loadAutoAnalysisSettings();
   loadAutomaticActionsSettings();
   loadThreatIntelSettings();
