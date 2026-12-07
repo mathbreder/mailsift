@@ -1,6 +1,6 @@
 import { assertLoopbackUrl } from '../network';
 import { classifyErrorBody, parseJson, requestText } from './http';
-import type { AdapterOptions, GenerateOutcome, GenerateRequest, ProbeResult, RuntimeAdapter } from './runtime-adapter';
+import { MAX_OUTPUT_TOKENS, type AdapterOptions, type GenerateOutcome, type GenerateRequest, type ProbeResult, type RuntimeAdapter } from './runtime-adapter';
 
 const PROBE_TIMEOUT_MS = 5000;
 
@@ -34,7 +34,7 @@ export function createOllamaAdapter(options: AdapterOptions): RuntimeAdapter {
           prompt: request.prompt,
           stream: false,
           format: 'json',
-          options: { num_ctx: request.contextTokens, seed: request.seed, temperature: 0 },
+          options: { num_ctx: request.contextTokens, num_predict: MAX_OUTPUT_TOKENS, seed: request.seed, temperature: 0 },
         },
         signal,
         request.timeoutMs
@@ -46,6 +46,8 @@ export function createOllamaAdapter(options: AdapterOptions): RuntimeAdapter {
       }
       const body = parseJson(result.text);
       if (!isRecord(body) || typeof body.response !== 'string') return { ok: false, code: 'invalid_response', latencyMs };
+      if (body.done_reason === 'length') return { ok: false, code: 'truncated_output', latencyMs };
+      if (body.response.trim() === '') return { ok: false, code: 'empty_output', latencyMs };
       return { ok: true, text: body.response, latencyMs };
     },
 

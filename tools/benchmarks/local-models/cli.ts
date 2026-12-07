@@ -3,10 +3,18 @@ import { join } from 'node:path';
 import { createAdapter } from './adapters/index';
 import { createCgroupLimitProbe, createCgroupSampler } from './cgroup-sampler';
 import { createFileCheckpointStore } from './checkpoint';
-import { ConfigError, expandScenarios, parseConfig } from './config';
+import { ConfigError, expandScenarios, parseConfig, pinningProblems } from './config';
 import { buildExport, toCsv, toJson } from './export';
 import { collectHardware } from './hardware';
 import { runCampaign } from './runner';
+import type { ScenarioResult } from './result';
+
+async function loadReuse(path: string): Promise<ScenarioResult[]> {
+  const doc: unknown = JSON.parse(await readFile(path, 'utf8'));
+  const results = typeof doc === 'object' && doc !== null ? (doc as { results?: unknown }).results : undefined;
+  if (!Array.isArray(results)) throw new ConfigError(['quick.reuseFrom must point to a results.json file']);
+  return results as ScenarioResult[];
+}
 
 export interface CliArgs {
   config: string;
@@ -53,15 +61,24 @@ export function parseArgs(argv: readonly string[]): CliArgs {
 export async function main(argv: readonly string[], io: CliIo): Promise<number> {
   let args: CliArgs;
   let config;
+  let reuse: ScenarioResult[] | undefined;
   try {
     args = parseArgs(argv);
     config = parseConfig(JSON.parse(await readFile(args.config, 'utf8')));
+    if (config.quick?.reuseFrom) reuse = await loadReuse(config.quick.reuseFrom);
   } catch (error) {
     io.log(error instanceof ConfigError || error instanceof Error ? `error: ${error.message}` : 'error: invalid input');
     return 1;
   }
 
+  const pins = pinningProblems(config);
+  if (!args.dryRun && pins.length > 0) {
+    for (const problem of pins) io.log(`error: ${problem}`);
+    return 1;
+  }
+
   if (args.dryRun) {
+    for (const problem of pins) io.log(`warning: ${problem} (real runs are refused until it is pinned)`);
     for (const { experiment: e, profile: p } of expandScenarios(config)) {
       const budget = `ram=${p.ramCapMiB ?? 'unrestricted'}MiB(${p.ramMethod}) vram=${p.vramBudgetMiB ?? 'unrestricted'}MiB(${p.vramMethod}) SIMULATED-unless-verified`;
       io.log(`${e.id} runtime=${e.runtime} model=${e.model.name} profile=${p.id} ${budget} trials=${e.repetitions}x${e.requestsPerTrial}`);
@@ -80,6 +97,7 @@ export async function main(argv: readonly string[], io: CliIo): Promise<number> 
     limitProbe: args.cgroupDir ? createCgroupLimitProbe(args.cgroupDir) : undefined,
     signal: io.signal,
     log: io.log,
+    reuse,
   });
 
   const doc = buildExport(outcome.results, { hardware: collectHardware(config.hardware), date: new Date().toISOString(), campaign: config.campaign });
