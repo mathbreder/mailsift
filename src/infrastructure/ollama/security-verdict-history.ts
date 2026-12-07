@@ -17,6 +17,7 @@ import { migrateLegacyEntries, stripLegacyContent } from '../../shared/redaction
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 import type { AnalysisConfidence, AnalysisCoverage } from '../../domain/analysis-coverage.js';
 import type { AiComplementStatus } from '../../domain/security-verdict.js';
+import type { AiAuditRecord } from '../../domain/ai-audit.js';
 import type {
   AuthenticationFailureState,
   HistorySignal,
@@ -57,6 +58,13 @@ export interface SecurityHistoryEntry {
   confidence?: string;
   /** Deterministic confidence read from `coverage` (MS-16). Absent on older entries. */
   analysisConfidence?: AnalysisConfidence;
+  /**
+   * Model self-report, uncalibrated (#93). Present only when the AI complement
+   * was applied. Absent on older entries, whose `confidence` may be either value.
+   */
+  modelConfidence?: string;
+  /** Audit of the AI step: fixed codes and a digest, no response text (#92 trail). */
+  aiAudit?: AiAuditRecord;
   /** Coverage of the analysis (MS-16). Absent on older entries. */
   coverage?: AnalysisCoverage;
   /**

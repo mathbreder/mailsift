@@ -49,6 +49,8 @@ import { EmailMessage, truncateSecurityBody } from '../domain/email-message.js';
 import type { SenderObservation } from '../domain/sender-profile.js';
 import { reconcileSuggestedAction } from '../domain/suggested-action.js';
 import { analysisConfidenceOf } from '../domain/analysis-coverage.js';
+import type { AiAuditOutcome, AiAuditRecord } from '../domain/ai-audit.js';
+import { responseDigest } from '../shared/response-digest.js';
 import { authenticationFailureOf, toHistorySignals } from '../domain/security-history-evidence.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
 import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
@@ -108,6 +110,8 @@ interface AiOutcome {
   status: AiComplementStatus;
   content?: Pick<SecurityVerdictContentV2, 'classification' | 'confidence'>;
   observations?: readonly GroundedObservation[];
+  /** Audit of the AI step: fixed codes and a digest, never the response text. Absent when AI was disabled. */
+  audit?: AiAuditRecord;
 }
 
 /** Maps a failed AI request to the reason recorded on the verdict. Fixed codes only. */
@@ -348,10 +352,12 @@ export class AnalyzeEmailSecurityUseCase {
           aiStatus: verdict.aiStatus,
           riskScore: verdict.riskScore,
           confidence: verdict.confidence,
+          modelConfidence: verdict.modelConfidence,
           summary: verdict.summary,
           reasons: verdict.reasons,
           explanationsVersion: 2,
           observations: verdict.groundedObservations ?? [],
+          aiAudit: aiOutcome.audit,
         });
         await this.notificationService.showError(tagResult.error, { silent: silentErrors });
         return { outcome: 'error', errorKind: 'content', error: tagResult.error };
@@ -381,6 +387,7 @@ export class AnalyzeEmailSecurityUseCase {
         aiStatus: verdict.aiStatus,
         riskScore: verdict.riskScore,
         confidence: verdict.confidence,
+        modelConfidence: verdict.modelConfidence,
         analysisConfidence: verdict.analysisConfidence,
         coverage: verdict.coverage,
         signals: toHistorySignals(verdict.detectedSignals),
@@ -391,6 +398,7 @@ export class AnalyzeEmailSecurityUseCase {
         reasons: verdict.reasons,
         explanationsVersion: 2,
         observations: verdict.groundedObservations ?? [],
+        aiAudit: aiOutcome.audit,
       });
 
       await autoAnalysisStateRepo.setStageState(email.headerMessageId, 'security', {
@@ -440,6 +448,19 @@ export class AnalyzeEmailSecurityUseCase {
       return { status: { state: 'skipped', reason: 'disabled' } };
     }
 
+    let attempts = 0;
+    let lastResponse: string | undefined;
+    const auditOf = async (outcome: AiAuditOutcome, code: string): Promise<AiAuditRecord> => {
+      if (lastResponse === undefined) return { outcome, code, attempts };
+      return {
+        outcome,
+        code,
+        attempts,
+        responseLength: lastResponse.length,
+        responseDigest: await responseDigest(lastResponse),
+      };
+    };
+
     try {
       const client = this.createAiClient(settings);
       const model = resolveModel(settings);
@@ -452,30 +473,37 @@ export class AnalyzeEmailSecurityUseCase {
         availableEvidenceIds: availableEvidenceIds(evidence),
       });
 
-      const result = await requestContractResponse(SECURITY_CONTRACT_V2, () =>
-        client.chat({ model, prompt })
-      );
+      const result = await requestContractResponse(SECURITY_CONTRACT_V2, async () => {
+        attempts++;
+        const sent = await client.chat({ model, prompt });
+        if (sent.success) lastResponse = sent.value;
+        return sent;
+      });
       if (result.success) {
         const grounding = groundObservations(result.value.observations, evidence);
         if (!grounding.success) {
           log.warn(`AI explanation discarded (${grounding.code}); using the deterministic verdict.`);
-          return { status: { state: 'unavailable', reason: 'ai_unsupported_explanation' } };
+          return {
+            status: { state: 'unavailable', reason: 'ai_unsupported_explanation' },
+            audit: await auditOf('discarded', grounding.code),
+          };
         }
         const { classification, confidence } = result.value;
         return {
           status: { state: 'applied' },
           content: { classification, confidence },
           observations: grounding.observations,
+          audit: await auditOf('applied', 'applied'),
         };
       }
 
       const reason = unavailableReasonOf(result.error);
       log.warn(`AI complement unavailable (${reason}); using the deterministic verdict.`);
-      return { status: { state: 'unavailable', reason } };
+      return { status: { state: 'unavailable', reason }, audit: await auditOf('unavailable', reason) };
     } catch (error) {
       const reason = unavailableReasonOf(error);
       log.warn(`AI complement unavailable (${reason}); using the deterministic verdict.`);
-      return { status: { state: 'unavailable', reason } };
+      return { status: { state: 'unavailable', reason }, audit: await auditOf('unavailable', reason) };
     }
   }
 
@@ -558,7 +586,8 @@ export class AnalyzeEmailSecurityUseCase {
       deterministicClassification,
       aiStatus: outcome.status,
       riskScore,
-      confidence: content.confidence,
+      confidence: analysisConfidence,
+      modelConfidence: content.confidence,
       analysisConfidence,
       coverage,
       summary: deterministicSummary(classification),

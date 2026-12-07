@@ -88,8 +88,14 @@ export interface SecurityVerdict {
   aiStatus: AiComplementStatus;
   /** 0-100, summed from detectedSignals' scoreImpact, capped. */
   riskScore: number;
-  /** AI self-report, as before MS-16. Not used by the deterministic policy. */
+  /** Deterministic reading of the analysis, from `coverage` alone. Shown as "Confiança da análise". */
   confidence: 'low' | 'medium' | 'high';
+  /**
+   * Model self-report (#93). Uncalibrated and not used by any policy. Present
+   * only when the AI complement was applied, and never shown as the analysis
+   * confidence.
+   */
+  modelConfidence?: 'low' | 'medium' | 'high';
   /**
    * Deterministic reading of `coverage` (MS-16). Optional: verdicts and history
    * records saved before MS-16 do not carry it.

@@ -1,6 +1,7 @@
 import type { EmailClassification } from '../../domain/email-classification.js';
 import type { InjectionSuspicion } from '../../domain/prompt-injection-detector.js';
 import type { SecurityVerdict } from '../../domain/security-verdict.js';
+import { DISPLAY_TEXTS } from '../../domain/security-display-text.js';
 import { logger } from '../../shared/logger.js';
 
 const log = logger.scoped('thunderbird');
@@ -97,10 +98,13 @@ export class ThunderbirdNotificationService {
     const messageParts: string[] = [
       `Classificação: ${verdict.classification}`,
       `Score de risco: ${verdict.riskScore}/100 ${emoji}`,
-      `Confiança: ${verdict.confidence}`,
+      `${DISPLAY_TEXTS.pt.analysisConfidenceLabel}: ${DISPLAY_TEXTS.pt.analysisConfidence[verdict.confidence]}`,
       '',
       `📝 ${verdict.summary}`,
     ];
+    if (verdict.modelConfidence !== undefined) {
+      messageParts.splice(3, 0, `${DISPLAY_TEXTS.pt.modelConfidenceLabel}: ${DISPLAY_TEXTS.pt.analysisConfidence[verdict.modelConfidence]}`);
+    }
     if (reasonsList) {
       messageParts.push('', 'Motivos:', reasonsList);
     }

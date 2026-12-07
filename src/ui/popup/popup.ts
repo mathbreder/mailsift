@@ -74,6 +74,7 @@ import {
   type ThreatIntelSettings,
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
+import { resolveDisplayLocale, type DisplayLocale } from '../../domain/security-display-text.js';
 import {
   readLogBuffer,
   clearLogBuffer,
@@ -545,6 +546,10 @@ function isFiltered(): boolean {
  * Renders the current page of the table: filter by search and status, sort,
  * then paginate. Only the rows of the page are built into the DOM.
  */
+function currentDisplayLocale(): DisplayLocale {
+  return resolveDisplayLocale(navigator.language);
+}
+
 function renderHistoryTable(): void {
   const matched = filterHistoryRows(tableState.records, tableState.query);
   const filtered = filterHistoryByStatus(matched, tableState.filters);
@@ -562,6 +567,7 @@ function renderHistoryTable(): void {
         selected: tableState.selected.has(record.key),
         actions,
         onSelectChange: handleRowSelection,
+        locale: currentDisplayLocale(),
       })
     );
   }

@@ -210,3 +210,43 @@ export function groundObservations(
 
   return { success: true, observations: grounded };
 }
+
+const EXPLANATION_TEXT_EN: Readonly<Record<ExplanationReasonCode, string>> = {
+  AUTH_DMARC_FAIL: 'A trusted receiving server recorded a DMARC failure for the sender domain.',
+  PUNYCODE_DOMAIN: 'The sender domain uses punycode encoding (xn--).',
+  BRAND_LOOKALIKE: 'The sender domain contains a well-known brand name but is not an official domain of that brand.',
+  REPLY_TO_MISMATCH: 'The Reply-To domain differs from the sender domain.',
+  LINK_SHORTENER: 'A shortened link hides the destination.',
+  IP_LITERAL_LINK: 'A link points to an IP address instead of a domain.',
+  LINK_TEXT_MISMATCH: 'The text of a link shows a different destination than the real one.',
+  DANGEROUS_ATTACHMENT: 'An attachment has a file name with a dangerous extension.',
+  URGENT_ACCOUNT_THREAT: 'The text uses urgency tied to a threat against the account.',
+  CREDENTIAL_REQUEST: 'The text asks for credentials or access data.',
+  UNEXPECTED_BILLING: 'The text refers to unexpected billing or payment.',
+  ARTIFICIAL_URGENCY: 'The text uses generic urgency language.',
+  FIRST_CONTACT:
+    'First contact: there is no earlier local record of this sender in this history. This does not indicate domain age.',
+  KNOWN_BLOCKED_SENDER: 'You marked this sender as blocked.',
+  KNOWN_TRUSTED_SENDER: 'You marked this sender as trusted.',
+  UNUSUAL_LINK_DOMAIN: 'There is a link to a domain this sender does not usually use.',
+  UNUSUAL_ATTACHMENT_TYPE: 'There is an attachment type this sender does not usually send.',
+  CREDENTIAL_IMPERSONATION: 'A credential request combined with signs of identity impersonation.',
+  AUTHENTICATION_UNVERIFIED: 'The sender authentication could not be verified in this analysis.',
+  LINKS_PARTIALLY_ANALYZED: 'Not all links in the message could be analyzed.',
+  ATTACHMENTS_NAME_ONLY: 'Attachments were assessed by name only; their content was not inspected.',
+};
+
+/**
+ * Text of a grounded observation in the requested locale. Built only from the
+ * app's own templates, selected by the validated code. Returns undefined for a
+ * code this version does not know.
+ */
+export function explanationTextOf(code: string, locale: 'pt' | 'en'): string | undefined {
+  if (!isExplanationReasonCode(code)) return undefined;
+  return locale === 'pt' ? EXPLANATION_REASONS[code].template : EXPLANATION_TEXT_EN[code];
+}
+
+/** Portuguese template texts, used to tell observation texts apart from other stored reasons. */
+export function explanationTemplateTexts(): ReadonlySet<string> {
+  return new Set(EXPLANATION_REASON_CODES.map((code) => EXPLANATION_REASONS[code].template));
+}
