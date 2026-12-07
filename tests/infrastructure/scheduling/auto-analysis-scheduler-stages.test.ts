@@ -357,3 +357,38 @@ describe('privacy of the persisted stage state', () => {
     expect(Object.keys(stored[ID].security as object).sort()).toEqual(['attempts', 'state', 'updatedAt']);
   });
 });
+
+describe('pause gates the scheduled tick (#29)', () => {
+  it('processes nothing while paused, and keeps the queue', async () => {
+    const { runAutoAnalysisTick } = await import('../../../src/infrastructure/scheduling/auto-analysis-scheduler');
+    const { autoAnalysisControlRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-control');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 7, 12, 0));
+    try {
+      await stub.storage.local.set({
+        auto_analysis_settings: {
+          enabled: true,
+          startTime: '00:00',
+          endTime: '23:59',
+          activeDays: [0, 1, 2, 3, 4, 5, 6],
+          batchLimitPerRun: 50,
+          intervalBetweenAnalysesSeconds: 0,
+        },
+      });
+      await setSettings({});
+      await autoAnalysisQueueRepo.enqueue(ITEM);
+      await autoAnalysisControlRepo.setPaused(true);
+
+      await runAutoAnalysisTick(
+        org as unknown as ClassifySelectedEmailUseCase,
+        security as unknown as AnalyzeEmailSecurityUseCase,
+        keepalive
+      );
+
+      expect(calls).toEqual([]);
+      expect(await autoAnalysisQueueRepo.contains(ID)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

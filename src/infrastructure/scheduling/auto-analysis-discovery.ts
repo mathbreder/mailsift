@@ -117,7 +117,13 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
             continue;
           }
 
-          await autoAnalysisQueueRepo.enqueue({ headerMessageId, accountId, folderPath });
+          await autoAnalysisQueueRepo.enqueue({
+            headerMessageId,
+            accountId,
+            folderPath,
+            subject: typeof message.subject === 'string' ? message.subject : undefined,
+            sender: typeof message.author === 'string' ? message.author : undefined,
+          });
           stats.enqueued++;
           added++;
         }

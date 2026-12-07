@@ -35,7 +35,8 @@ export type AnalysisState =
   | 'in_progress'
   | 'analyzed'
   | 'failed'
-  | 'ignored';
+  | 'ignored'
+  | 'skipped';
 
 export type AnalysisStage = 'organizational' | 'security';
 
@@ -59,10 +60,13 @@ export interface EmailAnalysisRecord {
   updatedAt: string;
   /** Security stage. Absent on records written before stages were tracked. */
   security?: StageRecord;
+  /** Subject and sender, kept for the queue view so a failed email can be named (#29). */
+  subject?: string;
+  sender?: string;
 }
 
 /** States after which discovery and the queue never touch the email again. */
-export const TERMINAL_ANALYSIS_STATES: readonly AnalysisState[] = ['analyzed', 'failed', 'ignored'];
+export const TERMINAL_ANALYSIS_STATES: readonly AnalysisState[] = ['analyzed', 'failed', 'ignored', 'skipped'];
 
 const ANALYSIS_STATES: readonly AnalysisState[] = [
   'not_analyzed',
@@ -70,6 +74,7 @@ const ANALYSIS_STATES: readonly AnalysisState[] = [
   'analyzed',
   'failed',
   'ignored',
+  'skipped',
 ];
 
 const STORAGE_KEY = 'auto_analysis_state';
@@ -118,6 +123,8 @@ function normalizeRecord(value: unknown): EmailAnalysisRecord | undefined {
   };
   const security = normalizeStage(raw.security);
   if (security) record.security = security;
+  if (typeof raw.subject === 'string') record.subject = raw.subject;
+  if (typeof raw.sender === 'string') record.sender = raw.sender;
   return record;
 }
 
@@ -204,6 +211,13 @@ interface StageUpdate {
   attempts: number;
 }
 
+function titleOf(record: EmailAnalysisRecord | undefined): { subject?: string; sender?: string } {
+  const title: { subject?: string; sender?: string } = {};
+  if (record?.subject !== undefined) title.subject = record.subject;
+  if (record?.sender !== undefined) title.sender = record.sender;
+  return title;
+}
+
 async function updateStage(
   headerMessageId: string,
   stage: AnalysisStage,
@@ -225,6 +239,7 @@ async function updateStage(
         ? securityStageOf(existing)
         : { state: 'not_analyzed', attempts: 0, updatedAt: now };
 
+  const title = titleOf(existing);
   all[headerMessageId] =
     stage === 'security'
       ? {
@@ -234,6 +249,7 @@ async function updateStage(
           attempts: existing?.attempts ?? 0,
           updatedAt: existing?.updatedAt ?? now,
           security,
+          ...title,
         }
       : {
           state: update.state,
@@ -242,6 +258,7 @@ async function updateStage(
           attempts: update.attempts,
           updatedAt: now,
           security,
+          ...title,
         };
   await writeAll(all);
   return update;
@@ -292,6 +309,34 @@ export const autoAnalysisStateRepo = {
   },
 
   /** Sets one stage's state, preserving that stage's attempt count. */
+  /** Stores the subject and sender of a message for the queue view. Keeps the stage data. */
+  async rememberTitle(
+    headerMessageId: string,
+    fields: { accountId: string; folderPath: string; subject?: string; sender?: string }
+  ): Promise<void> {
+    try {
+      await mutate(async () => {
+        const all = await readAll();
+        const existing = all[headerMessageId];
+        const base: EmailAnalysisRecord = existing ?? {
+          state: 'not_analyzed',
+          accountId: fields.accountId,
+          folderPath: fields.folderPath,
+          attempts: 0,
+          updatedAt: new Date().toISOString(),
+        };
+        all[headerMessageId] = {
+          ...base,
+          ...(fields.subject !== undefined ? { subject: fields.subject } : {}),
+          ...(fields.sender !== undefined ? { sender: fields.sender } : {}),
+        };
+        await writeAll(all);
+      });
+    } catch (error) {
+      log.error(`Failed to remember title for ${headerMessageId}:`, error);
+    }
+  },
+
   async setStageState(
     headerMessageId: string,
     stage: AnalysisStage,
@@ -306,6 +351,24 @@ export const autoAnalysisStateRepo = {
       );
     } catch (error) {
       log.error(`Failed to set ${stage} state for ${headerMessageId}:`, error);
+    }
+  },
+
+  /** Sets one stage back to `not_analyzed` with a fresh attempt budget (manual retry). */
+  async resetStage(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    fields: { accountId: string; folderPath: string }
+  ): Promise<void> {
+    try {
+      await mutate(() =>
+        updateStage(headerMessageId, stage, fields.accountId, fields.folderPath, () => ({
+          state: 'not_analyzed',
+          attempts: 0,
+        }))
+      );
+    } catch (error) {
+      log.error(`Failed to reset ${stage} state for ${headerMessageId}:`, error);
     }
   },
 

@@ -17,10 +17,12 @@ import type {
 } from '../../application/analyze-email-security.use-case.js';
 import { settingsRepo } from '../settings/settings.js';
 import { resolveAiPolicy } from '../../domain/privacy-mode.js';
-import { autoAnalysisSettingsRepo, type AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
+import { autoAnalysisSettingsRepo } from '../settings/auto-analysis-settings.js';
 import { autoAnalysisQueueRepo, type QueuedEmail } from './auto-analysis-queue.js';
 import { autoAnalysisStateRepo, type AnalysisStage } from './auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from './auto-analysis-session.js';
+import { autoAnalysisControlRepo } from './auto-analysis-control.js';
+import { isWithinWindow } from '../../domain/auto-analysis-schedule.js';
 import { discoverPendingEmails } from './auto-analysis-discovery.js';
 import { resolveMessageId } from './email-identity-resolver.js';
 import { logger } from '../../shared/logger.js';
@@ -32,41 +34,6 @@ const QUEUE_REFILL_THRESHOLD = 20;
 
 /** Content errors are retried up to this many times before becoming terminal. */
 const MAX_CONTENT_ATTEMPTS = 3;
-
-function isWithinWindow(
-  settings: Pick<AutoAnalysisSettings, 'startTime' | 'endTime' | 'activeDays'>,
-  now: Date
-): boolean {
-  if (!settings.activeDays.includes(now.getDay())) {
-    return false;
-  }
-  const [startH, startM] = settings.startTime.split(':').map(Number);
-  const [endH, endM] = settings.endTime.split(':').map(Number);
-  const startMinutes = startH * 60 + startM;
-  const endMinutes = endH * 60 + endM;
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-
-  if (startMinutes <= endMinutes) {
-    return nowMinutes >= startMinutes && nowMinutes < endMinutes;
-  }
-
-  return isWithinOvernightWindow(startMinutes, endMinutes, nowMinutes);
-}
-
-/**
- * Checks whether `nowMinutes` falls within an overnight window that
- * crosses midnight (e.g. 22:00–06:00). The `activeDays` check in
- * the caller already verified today's weekday — the post-midnight
- * portion of the window is bound to today's date, not the previous
- * night's configured day.
- */
-function isWithinOvernightWindow(
-  startMinutes: number,
-  endMinutes: number,
-  nowMinutes: number
-): boolean {
-  return nowMinutes >= startMinutes || nowMinutes < endMinutes;
-}
 
 /**
  * Runs one scheduling tick. Safe to call repeatedly (e.g. every alarm
@@ -82,6 +49,10 @@ export async function runAutoAnalysisTick(
   const settings = await autoAnalysisSettingsRepo.get();
 
   if (!settings.enabled) {
+    return;
+  }
+
+  if (await autoAnalysisControlRepo.isPaused()) {
     return;
   }
 
@@ -275,6 +246,15 @@ export async function processQueuedEmail(
   item: QueuedEmail,
   keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
+  if (item.subject !== undefined || item.sender !== undefined) {
+    await autoAnalysisStateRepo.rememberTitle(item.headerMessageId, {
+      accountId: item.accountId,
+      folderPath: item.folderPath,
+      subject: item.subject,
+      sender: item.sender,
+    });
+  }
+
   const aiAllowed = resolveAiPolicy(await settingsRepo.get()).allowed;
   const organizationalPending =
     aiAllowed &&

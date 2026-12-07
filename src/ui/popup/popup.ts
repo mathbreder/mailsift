@@ -76,6 +76,13 @@ import {
 import type { SecurityClassification } from '../../domain/security-verdict.js';
 import { resolveDisplayLocale, type DisplayLocale } from '../../domain/security-display-text.js';
 import {
+  buildQueueRows,
+  nextRunText,
+  paginate,
+  QUEUE_PAGE_SIZE,
+  type QueueRowView,
+} from './queue-view.js';
+import {
   readLogBuffer,
   clearLogBuffer,
   readLogResolutions,
@@ -139,10 +146,23 @@ const queueInProgressCount = $('queueInProgressCount');
 const queueProgress = $('queueProgress');
 const queueRefreshBtn = $('queueRefreshBtn') as HTMLButtonElement;
 const queueRetryBtn = $('queueRetryBtn') as HTMLButtonElement;
+const queuePauseBtn = $('queuePauseBtn') as HTMLButtonElement;
+const queueNextRunEl = $('queueNextRun');
+const queueLiveStatusEl = $('queueLiveStatus');
+const queueItemListEl = $('queueItemList') as HTMLUListElement;
+const queueItemsEmptyEl = $('queueItemsEmpty');
+const queuePrevBtn = $('queuePrevBtn') as HTMLButtonElement;
+const queueNextBtn = $('queueNextBtn') as HTMLButtonElement;
+const queuePageInfoEl = $('queuePageInfo');
+
+let queuePage = 1;
+let lastQueueStatus: QueueStatusPayload | null = null;
 
 // ── Background communication ────────────────────────────────
 interface QueueStatusRecord extends AnalysisStateView {
   attempts: number;
+  securityState: string;
+  securityAttempts: number;
 }
 
 interface QueueStatusPayload {
@@ -150,7 +170,12 @@ interface QueueStatusPayload {
   records: QueueStatusRecord[];
   session: AutoAnalysisSession;
   batchLimitPerRun: number;
+  paused: boolean;
+  enabled: boolean;
+  nextRunAt: string | null;
 }
+
+type QueueActionResult = { success: true } | { success: false; error: 'invalid_id' | 'not_queued' | 'not_failed' };
 
 type BackgroundResponse =
   | {
@@ -159,6 +184,7 @@ type BackgroundResponse =
       securityEntries?: SecurityHistoryEntry[];
       settings?: AiSettings;
       queueStatus?: QueueStatusPayload;
+      queueActionResult?: QueueActionResult;
     }
   | { ok: false; error: string };
 
@@ -173,6 +199,11 @@ type BackgroundMessage =
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
   | { type: 'security:reanalyze'; messageId: number }
   | { type: 'queue:getStatus' }
+  | { type: 'queue:pause' }
+  | { type: 'queue:resume' }
+  | { type: 'queue:skip'; headerMessageId: string }
+  | { type: 'queue:retry'; headerMessageId: string }
+  | { type: 'queue:prioritize'; headerMessageId: string }
   | { type: 'settings:get' };
 
 /**
@@ -306,6 +337,7 @@ function renderQueueProgress(session: AutoAnalysisSession, batchLimitPerRun: num
 }
 
 function renderQueueStatus(status: QueueStatusPayload): void {
+  lastQueueStatus = status;
   const groups = groupAnalyses({ queue: status.queue, records: status.records, past: [] });
 
   queueLoadingState.hidden = true;
@@ -314,6 +346,111 @@ function renderQueueStatus(status: QueueStatusPayload): void {
   queuePendingCount.textContent = String(groups.pending.length);
   queueInProgressCount.textContent = String(groups.inProgress.length);
   queueProgress.innerHTML = renderQueueProgress(status.session, status.batchLimitPerRun);
+  queueNextRunEl.textContent = nextRunText(status, new Date());
+  queuePauseBtn.textContent = status.paused ? 'Retomar fila' : 'Pausar fila';
+  queuePauseBtn.setAttribute('aria-pressed', String(status.paused));
+  renderQueueItems();
+}
+
+const QUEUE_ACTION_LABELS: Record<'prioritize' | 'skip' | 'retry', string> = {
+  prioritize: 'Priorizar',
+  skip: 'Pular',
+  retry: 'Tentar novamente',
+};
+
+function queueActionLabelFor(action: 'prioritize' | 'skip' | 'retry', row: QueueRowView): string {
+  return QUEUE_ACTION_LABELS[action] + ': ' + row.title;
+}
+
+function buildQueueItem(row: QueueRowView): HTMLLIElement {
+  const item = el('li', 'queue-item') as HTMLLIElement;
+  item.appendChild(el('div', 'queue-item__title', row.title));
+  item.appendChild(el('div', 'queue-item__sender', row.sender));
+
+  const meta = el('div', 'queue-item__meta');
+  const statusClass =
+    row.tone === 'in_progress' ? 'badge--status-in-progress' : row.tone === 'pending' ? 'badge--status-pending' : 'badge--status-failed';
+  meta.appendChild(badge(row.statusLabel, statusClass));
+  meta.appendChild(el('span', undefined, ' · ' + row.stageLabel + ' · ' + row.attemptsLabel));
+  if (row.elapsedLabel) meta.appendChild(el('span', undefined, ' · ' + row.elapsedLabel));
+  meta.appendChild(el('span', undefined, ' · ' + row.folderPath));
+  item.appendChild(meta);
+
+  const actions = el('div', 'queue-item__actions');
+  const buttons: Array<['prioritize' | 'skip' | 'retry', boolean]> = [
+    ['prioritize', row.canPrioritize],
+    ['skip', row.canSkip],
+    ['retry', row.canRetry],
+  ];
+  for (const [action, allowed] of buttons) {
+    if (!allowed) continue;
+    const button = el('button', 'btn btn--small btn--secondary', QUEUE_ACTION_LABELS[action]) as HTMLButtonElement;
+    button.type = 'button';
+    button.setAttribute('data-queue-action', action);
+    button.setAttribute('data-queue-id', row.headerMessageId);
+    button.setAttribute('aria-label', queueActionLabelFor(action, row));
+    actions.appendChild(button);
+  }
+  if (actions.childNodes.length > 0) item.appendChild(actions);
+  return item;
+}
+
+function renderQueueItems(): void {
+  if (!lastQueueStatus) return;
+  const rows = buildQueueRows(
+    { queue: lastQueueStatus.queue, records: lastQueueStatus.records, paused: lastQueueStatus.paused, enabled: lastQueueStatus.enabled, nextRunAt: lastQueueStatus.nextRunAt },
+    new Date()
+  );
+  const page = paginate(rows, queuePage, QUEUE_PAGE_SIZE);
+  queuePage = page.page;
+
+  queueItemListEl.replaceChildren(...page.items.map((row) => buildQueueItem(row)));
+  queueItemsEmptyEl.hidden = rows.length > 0;
+  queuePageInfoEl.textContent = `Página ${page.page} de ${page.pageCount} · ${page.total} itens`;
+  queuePrevBtn.disabled = page.page <= 1;
+  queueNextBtn.disabled = page.page >= page.pageCount;
+}
+
+function showQueueLive(text: string): void {
+  queueLiveStatusEl.textContent = text;
+}
+
+const QUEUE_ACTION_RESULT_TEXT: Record<'prioritize' | 'skip' | 'retry', string> = {
+  prioritize: 'E-mail movido para o início da fila.',
+  skip: 'E-mail removido da fila. Ele não será analisado automaticamente.',
+  retry: 'Etapas com falha reenfileiradas.',
+};
+
+const QUEUE_ERROR_TEXT: Record<'invalid_id' | 'not_queued' | 'not_failed', string> = {
+  invalid_id: 'Identificador de e-mail inválido.',
+  not_queued: 'Este e-mail não está mais na fila.',
+  not_failed: 'Nenhuma etapa com falha para tentar de novo.',
+};
+
+async function runQueueAction(action: 'prioritize' | 'skip' | 'retry', headerMessageId: string): Promise<void> {
+  const response = await sendToBackground({
+    type: action === 'skip' ? 'queue:skip' : action === 'retry' ? 'queue:retry' : 'queue:prioritize',
+    headerMessageId,
+  });
+  if (!response.ok) {
+    showQueueLive('Não foi possível atualizar a fila: ' + response.error);
+    return;
+  }
+  if (response.queueStatus) renderQueueStatus(response.queueStatus);
+  const result = response.queueActionResult;
+  if (!result) return;
+  showQueueLive(result.success ? QUEUE_ACTION_RESULT_TEXT[action] : QUEUE_ERROR_TEXT[result.error]);
+}
+
+async function toggleQueuePause(): Promise<void> {
+  const paused = lastQueueStatus?.paused ?? false;
+  const response = await sendToBackground({ type: paused ? 'queue:resume' : 'queue:pause' });
+  if (!response.ok) {
+    showQueueLive('Não foi possível alterar a fila: ' + response.error);
+    return;
+  }
+  if (response.queueStatus) renderQueueStatus(response.queueStatus);
+  showQueueLive(paused ? 'Fila retomada.' : 'Fila pausada.');
 }
 
 function showQueueError(msg: string): void {
@@ -951,6 +1088,23 @@ logsExportBtn.addEventListener('click', exportLogs);
 logsClearBtn.addEventListener('click', clearLogs);
 queueRefreshBtn.addEventListener('click', loadQueueStatus);
 queueRetryBtn.addEventListener('click', loadQueueStatus);
+queuePauseBtn.addEventListener('click', () => void toggleQueuePause());
+queuePrevBtn.addEventListener('click', () => {
+  queuePage = Math.max(1, queuePage - 1);
+  renderQueueItems();
+});
+queueNextBtn.addEventListener('click', () => {
+  queuePage += 1;
+  renderQueueItems();
+});
+queueItemListEl.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-queue-action]');
+  if (!target) return;
+  const action = target.getAttribute('data-queue-action') as 'prioritize' | 'skip' | 'retry';
+  const headerMessageId = target.getAttribute('data-queue-id');
+  if (!headerMessageId) return;
+  void runQueueAction(action, headerMessageId);
+});
 
 // ── Settings ────────────────────────────────────────────────
 

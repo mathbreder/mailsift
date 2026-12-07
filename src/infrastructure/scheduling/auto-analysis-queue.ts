@@ -15,6 +15,9 @@ export interface QueuedEmail {
   headerMessageId: string;
   accountId: string;
   folderPath: string;
+  /** Subject and sender taken from the message header, for the queue view. Absent on older items. */
+  subject?: string;
+  sender?: string;
 }
 
 const STORAGE_KEY = 'auto_analysis_queue';
@@ -85,6 +88,37 @@ export const autoAnalysisQueueRepo = {
     } catch (error) {
       log.error('Failed to dequeue email for auto-analysis:', error);
       return undefined;
+    }
+  },
+
+  /** Removes a queued item. Returns it, or undefined when it was not queued. */
+  async remove(headerMessageId: string): Promise<QueuedEmail | undefined> {
+    try {
+      const queue = await readAll();
+      const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+      if (index < 0) return undefined;
+      const [removed] = queue.splice(index, 1);
+      await writeAll(queue);
+      return removed;
+    } catch (error) {
+      log.error('Failed to remove email from auto-analysis queue:', error);
+      return undefined;
+    }
+  },
+
+  /** Moves a queued item to the front, so it is the next one processed. False when it is not queued. */
+  async moveToFront(headerMessageId: string): Promise<boolean> {
+    try {
+      const queue = await readAll();
+      const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+      if (index < 0) return false;
+      const [item] = queue.splice(index, 1);
+      queue.unshift(item);
+      await writeAll(queue);
+      return true;
+    } catch (error) {
+      log.error('Failed to prioritize email in auto-analysis queue:', error);
+      return false;
     }
   },
 

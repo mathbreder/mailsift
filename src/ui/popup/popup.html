@@ -160,6 +160,22 @@
         </article>
       </div>
 
+      <div class="queue-controls">
+        <p id="queueNextRun" class="queue-controls__next" aria-live="off"></p>
+        <button id="queuePauseBtn" type="button" class="btn btn--secondary">Pausar fila</button>
+      </div>
+      <p id="queueLiveStatus" class="queue-live" role="status" aria-live="polite"></p>
+
+      <section id="queueItems" class="queue-items" aria-label="Itens da análise automática">
+        <ul id="queueItemList" class="queue-items__list"></ul>
+        <p id="queueItemsEmpty" class="history-group__empty" hidden>Nenhum e-mail na fila.</p>
+        <nav class="queue-pager" aria-label="Páginas da fila">
+          <button id="queuePrevBtn" type="button" class="btn btn--secondary">Anterior</button>
+          <span id="queuePageInfo" class="queue-pager__info"></span>
+          <button id="queueNextBtn" type="button" class="btn btn--secondary">Próxima</button>
+        </nav>
+      </section>
+
       <div class="queue-options">
         <div class="field">
           <label class="field__label">

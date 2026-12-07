@@ -35,9 +35,17 @@ import { settingsRepo } from '../infrastructure/settings/settings.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
-import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES, openStateOf } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES, openStateOf, securityStageOf } from '../infrastructure/scheduling/auto-analysis-state.js';
 import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
+import { autoAnalysisControlRepo } from '../infrastructure/scheduling/auto-analysis-control.js';
+import {
+  prioritizeQueuedEmail,
+  retryFailedStages,
+  skipQueuedEmail,
+  type QueueActionResult,
+} from '../infrastructure/scheduling/auto-analysis-actions.js';
+import { nextWindowOpening } from '../domain/auto-analysis-schedule.js';
 import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
 import { autoAnalysisSettingsRepo } from '../infrastructure/settings/auto-analysis-settings.js';
 
@@ -56,6 +64,11 @@ type ExtensionMessage =
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
   | { type: 'security:reanalyze'; messageId: number }
   | { type: 'queue:getStatus' }
+  | { type: 'queue:pause' }
+  | { type: 'queue:resume' }
+  | { type: 'queue:skip'; headerMessageId: string }
+  | { type: 'queue:retry'; headerMessageId: string }
+  | { type: 'queue:prioritize'; headerMessageId: string }
   | { type: 'settings:get' }
   | { type: 'settings:save'; settings: AiSettings };
 
@@ -63,6 +76,8 @@ interface QueueStatusRecord extends QueuedEmail {
   state: EmailAnalysisRecord['state'];
   attempts: number;
   updatedAt: string;
+  securityState: string;
+  securityAttempts: number;
 }
 
 interface QueueStatusPayload {
@@ -70,6 +85,10 @@ interface QueueStatusPayload {
   records: QueueStatusRecord[];
   session: AutoAnalysisSession;
   batchLimitPerRun: number;
+  paused: boolean;
+  enabled: boolean;
+  /** ISO time of the next window opening, or null when none is scheduled. */
+  nextRunAt: string | null;
 }
 
 /** Response sent back to the popup. */
@@ -80,6 +99,7 @@ type ExtensionResponse =
       securityEntries?: SecurityHistoryEntry[];
       settings?: AiSettings;
       queueStatus?: QueueStatusPayload;
+      queueActionResult?: QueueActionResult;
     }
   | { ok: false; error: string };
 
@@ -227,35 +247,55 @@ async function runStartupPrivacyMigration(): Promise<void> {
   }
 }
 
+function hasFailedStage(record: EmailAnalysisRecord): boolean {
+  return record.state === 'failed' || securityStageOf(record).state === 'failed';
+}
+
 function openRecords(
   stateRecords: Record<string, EmailAnalysisRecord>
 ): QueueStatusRecord[] {
   return Object.entries(stateRecords)
-    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(openStateOf(record)))
-    .map(([headerMessageId, record]) => ({
-      headerMessageId,
-      accountId: record.accountId,
-      folderPath: record.folderPath,
-      state: openStateOf(record),
-      attempts: record.attempts,
-      updatedAt: record.updatedAt,
-    }));
+    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(openStateOf(record)) || hasFailedStage(record))
+    .map(([headerMessageId, record]) => {
+      const security = securityStageOf(record);
+      return {
+        headerMessageId,
+        accountId: record.accountId,
+        folderPath: record.folderPath,
+        state: openStateOf(record),
+        attempts: record.attempts,
+        updatedAt: record.updatedAt,
+        securityState: security.state,
+        securityAttempts: security.attempts,
+        subject: record.subject,
+        sender: record.sender,
+      };
+    });
 }
 
 async function getQueueStatus(): Promise<QueueStatusPayload> {
-  const [queue, stateRecords, session, settings] = await Promise.all([
+  const [queue, stateRecords, session, settings, paused] = await Promise.all([
     autoAnalysisQueueRepo.getAll(),
     autoAnalysisStateRepo.getAll(),
     autoAnalysisSessionRepo.getCurrent(),
     autoAnalysisSettingsRepo.get(),
+    autoAnalysisControlRepo.isPaused(),
   ]);
+  const opening = settings.enabled && !paused ? nextWindowOpening(settings, new Date()) : null;
 
   return {
     queue,
     records: openRecords(stateRecords),
     session,
     batchLimitPerRun: settings.batchLimitPerRun,
+    paused,
+    enabled: settings.enabled,
+    nextRunAt: opening ? opening.toISOString() : null,
   };
+}
+
+function isHeaderMessageId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 512;
 }
 
 // ── Message handler ─────────────────────────────────────────────
@@ -337,6 +377,28 @@ async function handleMessage(
       case 'queue:getStatus': {
         const queueStatus = await getQueueStatus();
         return { ok: true, queueStatus };
+      }
+
+      case 'queue:pause':
+      case 'queue:resume': {
+        await autoAnalysisControlRepo.setPaused(msg.type === 'queue:pause');
+        return { ok: true, queueStatus: await getQueueStatus() };
+      }
+
+      case 'queue:skip':
+      case 'queue:retry':
+      case 'queue:prioritize': {
+        if (!isHeaderMessageId(msg.headerMessageId)) {
+          return { ok: false, error: 'Identificador de e-mail inválido.' };
+        }
+        const action =
+          msg.type === 'queue:skip'
+            ? skipQueuedEmail
+            : msg.type === 'queue:retry'
+              ? retryFailedStages
+              : prioritizeQueuedEmail;
+        const queueActionResult = await action(msg.headerMessageId);
+        return { ok: true, queueActionResult, queueStatus: await getQueueStatus() };
       }
 
       case 'settings:get': {
