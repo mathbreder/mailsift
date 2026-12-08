@@ -18,8 +18,8 @@ function stubNetwork() {
 }
 
 describe('createOllamaClient', () => {
-  it('clean install defaults to local AI: the client is the local bridge client', () => {
-    expect(createOllamaClient({ ...DEFAULT_SETTINGS })).toBeInstanceOf(ExperimentOllamaClient);
+  it('clean install defaults to offline: no local AI client is selected', () => {
+    expect(createOllamaClient({ ...DEFAULT_SETTINGS })).not.toBeInstanceOf(ExperimentOllamaClient);
   });
 
   it('with local AI switched off the client fails without any network call', async () => {

@@ -68,7 +68,7 @@ const STORAGE_KEY = 'ai_settings';
 
 const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
-/** Default settings applied on first run or after reset: local AI mode. */
+/** Default settings applied on first run or after reset: offline mode. */
 export const DEFAULT_SETTINGS: AiSettings = {
   provider: 'ollama',
   baseUrl: DEFAULT_OLLAMA_BASE_URL,
@@ -92,9 +92,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Migration record (MS-20): the external providers that earlier versions
  * offered (OpenRouter, DeepSeek) and any unknown or malformed provider value
  * become `offline`, with the remote endpoint and model name reset to the local
- * defaults. A stored `ollama` configuration or a new installation without a
- * mode becomes `local` (the default) with all its fields kept. A mode that is
- * not `offline` or `local` becomes `offline`. The API key, the external consent flag and the obsolete
+ * defaults. A valid existing Ollama configuration without a mode is migrated
+ * to `local` to preserve its prior opt-in; new installations without stored
+ * settings use `offline`. Invalid modes become `offline`. The API key, the external consent flag and the obsolete
  * `transportMode` are always removed. Unrelated fields (timeout, own
  * addresses, runtime, llama.cpp endpoint, security complement flag) are kept
  * when valid.
@@ -109,7 +109,7 @@ export function normalizeAiSettings(raw: unknown): AiSettings {
     if (isPrivacyMode(raw.privacyMode)) {
       privacyMode = raw.privacyMode;
     } else if (raw.privacyMode === undefined || raw.privacyMode === null) {
-      privacyMode = DEFAULT_PRIVACY_MODE;
+      privacyMode = raw.provider === 'ollama' ? 'local' : DEFAULT_PRIVACY_MODE;
     }
   }
 
@@ -148,7 +148,7 @@ export const settingsRepo = {
   /**
    * Reads settings from storage.local, migrating and writing back once when
    * the stored shape is not the normalized one.
-   * Returns defaults (local AI) when no settings have been saved yet; a stored
+   * Returns offline defaults when no settings have been saved yet; a stored
    * value that is not a record falls back to offline.
    */
   async get(): Promise<AiSettings> {

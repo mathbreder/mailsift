@@ -89,6 +89,7 @@ const SYNTHETIC_SETTINGS = {
   model: 'synthetic-model',
   timeout: 30,
   myEmails: ['owner@example.net'],
+  privacyMode: 'local',
 };
 
 type FakeOllamaFetch = (input: string | URL | Request, init?: RequestInit) => Promise<unknown>;

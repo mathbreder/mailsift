@@ -24,7 +24,7 @@ A blocked policy never degrades to another runtime. No mode adds a network call:
 
 | Stored settings | Result |
 |---|---|
-| `provider: 'ollama'`, no `privacyMode` | `local`; model, endpoint, runtime, `llamacppBaseUrl`, timeout and the other fields are kept. |
+| `provider: 'ollama'`, no `privacyMode` | `local`, preserving the prior valid local configuration; model, endpoint, runtime, `llamacppBaseUrl`, timeout and the other fields are kept. |
 | `provider: 'ollama'` with `privacyMode` `offline` or `local` | Kept as is. |
 | Any other `provider` (the retired OpenRouter and DeepSeek values, unknown, malformed) | `offline`; `baseUrl` and `model` reset to the local defaults (cloud values are never converted to local ones). |
 | `privacyMode` anything but `offline`/`local` | `offline`. |

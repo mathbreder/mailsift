@@ -88,6 +88,7 @@ beforeEach(async () => {
       model: 'synthetic-model',
       timeout: 30,
       myEmails: ['owner@example.net'],
+      privacyMode: 'local',
     },
   });
 });

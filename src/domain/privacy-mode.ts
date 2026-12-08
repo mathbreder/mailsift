@@ -4,7 +4,6 @@
  * - `offline`: no AI call at all; only the static (deterministic) analysis runs.
  *   Shown to the user as "análise estática", never as "offline".
  * - `local`: AI only through a local runtime (Ollama or llama.cpp on loopback).
- *   This is the default for new installations.
  *
  * There is no mode that sends email content to a remote provider. Pure
  * rules, no Thunderbird or network dependency. Nothing here switches runtime
@@ -16,7 +15,7 @@ export const PRIVACY_MODES = ['offline', 'local'] as const;
 export type PrivacyMode = (typeof PRIVACY_MODES)[number];
 
 /** Mode applied for new installations and for any unrecognized stored value. */
-export const DEFAULT_PRIVACY_MODE: PrivacyMode = 'local';
+export const DEFAULT_PRIVACY_MODE: PrivacyMode = 'offline';
 
 export function isPrivacyMode(value: unknown): value is PrivacyMode {
   return typeof value === 'string' && (PRIVACY_MODES as readonly string[]).includes(value);

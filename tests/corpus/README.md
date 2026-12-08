@@ -12,6 +12,7 @@ evaluation seed, not a representative sample (see "Limitations").
 - `load.ts` - `loadCorpus()` reads every `cases/*.json` file, validates each case, and throws one error listing all problems if any case is invalid.
 - `cases/*.json` - JSON arrays grouped by category and batch: `authentication`, `domain`, `url`, `attachment`, `social-engineering`, `correlation`, `privacy`, `legitimate`.
 - `corpus.test.ts` - regression assertions over the whole corpus (run with `pnpm test`).
+- `pnpm corpus:prepare-review` - writes an ignored, local-only blind packet for the 120 legacy, 17 disputed and 1 supplemental family-review case. Distribute only `blind-packet.json` first; the sibling adjudication keys contain prior labels and family metadata.
 
 ## Case format
 
@@ -66,7 +67,7 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 - Splits are assigned **per family** (`family` field): every case of a family lives in one split, so templates cannot leak from calibration into holdout. The test suite enforces this, and also forbids a repeated message body across different families.
 - Calibration and holdout must not share an `id` or a normalized subject (lowercase, collapsed whitespace). The test suite enforces this.
 - **Holdout cases are not used for tuning.** Thresholds, keyword lists, weights, and prompt wording are adjusted only against calibration cases. If a holdout case is inspected to diagnose a miss, it must be moved out of holdout (and replaced) before any further tuning uses it.
-- The 120 legacy cases were written before families existed; each is its own family (`legacy-<id>`), so possible template overlap among them cannot be ruled out.
+- The 120 legacy cases were written before families existed and use `legacy-<id>` except `auth-005`, provisionally grouped with `auth-019` in calibration to quarantine their text-similar pair from cross-split evaluation. Human review of that relationship is still pending.
 
 ## Annotation protocol (guide version 1.0)
 
@@ -75,11 +76,11 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 - Educational quotations of phishing wording (`leg-*` training cases) are legitimate by ground truth even though current policy may flag them.
 - Validation by agent: all 250 new cases were authored by an AI agent and checked only structurally (schema, synthetic domains, uniqueness, split integrity). Validation by human: **pending for every case**; no second independent review and no adjudication has happened. The 120 legacy cases have no `groundTruth` and are `agent-authored`.
 
-## Counts (verified by `loadCorpus()`: 370 cases, 198 families)
+## Counts (verified by `loadCorpus()`: 370 cases, 197 families)
 
 | Category | Total | Calibration | Holdout |
 | --- | --- | --- | --- |
-| authentication | 45 | 19 | 26 |
+| authentication | 45 | 20 | 25 |
 | domain | 45 | 21 | 24 |
 | url | 45 | 19 | 26 |
 | attachment | 43 | 19 | 24 |
@@ -87,7 +88,7 @@ Unknown fields are rejected. `links[].href` must be an http(s) URL.
 | correlation | 43 | 16 | 27 |
 | privacy | 43 | 19 | 24 |
 | legitimate | 63 | 29 | 34 |
-| **Total** | **370** | **158** | **212** |
+| **Total** | **370** | **159** | **211** |
 
 By language: `en` 224, `pt-BR` 146. Per category, language and split the exact breakdown is derived from `loadCorpus()`. By ground truth (new 250 only): phishing 174, fraud 22, spam 3, legitimate 48, indeterminate 3; legacy 120 are unannotated. Expected family overall: suspicious 304, benign 63, indeterminate 3.
 
@@ -114,11 +115,11 @@ This section supersedes the earlier "validation by agent" wording. Nothing here 
 
 **Review states** (`provenance.reviewStatus`): `agent-authored` (produced by an agent, not reviewed), `agent-reviewed` (blind review by two independent reviewer agents, and the generator agreed on nature), `human-reviewed` (requires `annotatedBy: human`; none yet), `disputed` (unresolved divergence or indeterminate ground truth, awaiting human judgement), `rejected`. `provenance.annotatedBy` records who annotated (`agent` or `human`), separately from the state.
 
-**Counts (370 cases, 198 families):**
+**Counts (370 cases, 197 families):**
 
 | State | Cases | Notes |
 |---|---|---|
-| agent-authored | 120 | Legacy cases; no `groundTruth`, one family each (`legacy-<id>`). Not reviewed. |
+| agent-authored | 120 | Legacy cases; no `groundTruth`; one provisional family grouping with `auth-019`. Not reviewed. |
 | agent-reviewed | 233 | New cases, blind review, both reviewers and generator agree, not indeterminate. |
 | disputed | 17 | 6 reviewer-vs-reviewer divergences, 8 reviewers-vs-generator divergences, 3 indeterminate. |
 | human-reviewed | 0 | None. |
@@ -130,7 +131,7 @@ This section supersedes the earlier "validation by agent" wording. Nothing here 
 **Limitations:**
 - Both reviewers are the same model family, so their agreement is not independent evidence. It does not replace human review.
 - The corpus is synthetic. Variants inside a family are close paraphrases. It does not measure real-world performance.
-- Similarity was checked with token Jaccard, not semantic embeddings. Test `flags text-similar pairs across calibration and holdout` blocks cross-split pairs at 0.5 or more, except the documented pair `auth-019` / `auth-005` (0.53), kept until a human confirms whether the templates are truly shared.
+- Similarity was checked with token Jaccard, not semantic embeddings. All pairs at 0.5 or more are kept in one split. The `auth-019` / `auth-005` pair (0.529) is provisionally grouped in calibration and awaits human review of the family relationship; this is not human validation.
 - The 120 legacy cases carry no ground truth, so they cannot be scored. They are exploratory only.
 
 **Eligibility for official metrics** (`isOfficialMetricEligible`): ground truth present, nature not `indeterminate`, and state `human-reviewed` only. Agent-reviewed cases are provisional: they support exploratory analysis and never definitive evidence of efficacy, and must not justify automatic threshold changes. Currently **0 cases are official**, because no human has reviewed any label. Metrics must be reported per message and per family, so large families do not dominate.

@@ -60,7 +60,7 @@ async function setup(aiEnabled: boolean) {
       model: 'synthetic-model',
       timeout: 30,
       myEmails: ['owner@example.net'],
-      ...(aiEnabled ? {} : { privacyMode: 'offline' }),
+      privacyMode: aiEnabled ? 'local' : 'offline',
     },
   });
   const messages = {

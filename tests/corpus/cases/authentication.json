@@ -96,9 +96,9 @@
     "id": "auth-005",
     "language": "en",
     "category": "authentication",
-    "split": "holdout",
+    "split": "calibration",
     "expected": "suspicious",
-    "family": "legacy-auth-005",
+    "family": "auth-parcel-reschedule-en",
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-authored",

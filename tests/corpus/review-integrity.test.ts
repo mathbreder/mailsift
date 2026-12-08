@@ -20,13 +20,6 @@ const review = JSON.parse(readFileSync(REVIEW_FILE, 'utf8')) as {
 const corpus = loadCorpus();
 const byId = new Map(corpus.map((item) => [item.id, item]));
 
-/**
- * Known cross-split text-similar pair flagged by the audit (token Jaccard
- * 0.529 between calibration and holdout). Kept as an explicit, documented
- * exception until a human reviews whether the templates are truly shared.
- */
-const CONTAMINATION_ALLOWLIST: ReadonlyArray<readonly [string, string]> = [['auth-019', 'auth-005']];
-
 function textOf(item: CorpusCase): string {
   return [item.message.subject, item.message.textBody, item.message.htmlBody]
     .filter((value): value is string => typeof value === 'string')
@@ -132,18 +125,29 @@ describe('contamination guards (MS-22)', () => {
     }
   });
 
-  it('flags text-similar pairs across calibration and holdout beyond the documented exception', () => {
-    const allowed = new Set(CONTAMINATION_ALLOWLIST.map(([a, b]) => [a, b].sort().join('|')));
+  it('keeps every text-similar pair out of cross-split evaluation', () => {
     const sets = corpus.map(tokens);
     const offenders: string[] = [];
     for (let i = 0; i < corpus.length; i++) {
       for (let j = i + 1; j < corpus.length; j++) {
         if (corpus[i].split === corpus[j].split) continue;
         if (jaccard(sets[i], sets[j]) < 0.5) continue;
-        const key = [corpus[i].id, corpus[j].id].sort().join('|');
-        if (!allowed.has(key)) offenders.push(key);
+        offenders.push([corpus[i].id, corpus[j].id].sort().join('|'));
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('quarantines auth-019 and auth-005 in one provisional family and split until human review', () => {
+    const first = byId.get('auth-019');
+    const second = byId.get('auth-005');
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    expect(first?.split).toBe('calibration');
+    expect(second?.split).toBe('calibration');
+    expect(first?.family).toBe('auth-parcel-reschedule-en');
+    expect(second?.family).toBe(first?.family);
+    expect(first?.provenance?.reviewStatus).not.toBe('human-reviewed');
+    expect(second?.provenance?.reviewStatus).not.toBe('human-reviewed');
   });
 });

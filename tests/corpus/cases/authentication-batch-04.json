@@ -77,7 +77,7 @@
     "category": "authentication",
     "split": "calibration",
     "expected": "suspicious",
-    "family": "auth-fail-en",
+    "family": "auth-parcel-reschedule-en",
     "provenance": {
       "origin": "synthetic",
       "reviewStatus": "agent-reviewed",

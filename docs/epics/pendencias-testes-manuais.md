@@ -2,7 +2,7 @@
 
 Documento de acompanhamento. Lista o que só pode ser verificado no Thunderbird (ou com o runtime local) e que o código não cobre sozinho.
 
-Atualizado em 2026-12-07. Seção 17 acrescenta as validações da onda de 2026-12-07 (#19, #29, #92, #93, #87). Itens considerados suficientes foram removidos: A3, A4, A5, B1, C4, E1 e E2. Correções de A2, B5 e E3, e o novo padrão de IA local, estão no commit `5bb02ba` (branch `ux-local-ai-default-and-full-analysis`, ainda não mesclada na `main`). Reteste pendente com o build dessa branch.
+Atualizado em 2026-12-08. Seção 17 acrescenta as validações da onda de 2026-12-07 (#19, #29, #92, #93, #87). Itens considerados suficientes foram removidos: A3, A4, A5, B1, C4, E1 e E2. O commit `5bb02ba` introduziu temporariamente IA local por padrão; a integração V1 restaurou o default offline exigido pelo `spec.md` e pela #89. O reteste manual de A2 continua pendente.
 
 ## Como usar
 
@@ -25,8 +25,8 @@ Atualizado em 2026-12-07. Seção 17 acrescenta as validações da onda de 2026-
 | ID | Passo | Resultado esperado | Resultado |
 |---|---|---|---|
 | A1 | Instale o XPI (Add-ons and Themes → engrenagem → Install Add-on From File…) ou carregue `dist/manifest.json` (Debug Add-ons). | O add-on aparece como MailSift, sem erro de instalação. Se o Thunderbird recusar o XPI por assinatura, registre como `NÃO TESTADO` e use o carregamento temporário. | OK |
-| A2 | Abra as configurações do add-on. | Interruptor "IA local ativa" ligado por padrão, sem seletor de transporte nem opção Standard. Desligado: somente análise estática, sem chamada de IA. | Corrigido no código: interruptor no lugar do seletor, ligado por padrão. Reteste com o build novo. |
-| A6 | Instale o add-on com perfil limpo (sem configurações salvas) e abra as configurações. | Interruptor "IA local ativa" ligado. Nenhuma configuração gravada antes de salvar. | |
+| A2 | Abra as configurações do add-on em uma instalação limpa. | Interruptor "IA local ativa" desligado por padrão, sem seletor de transporte nem opção Standard. Ao ativar, usa somente runtime local; desligado, somente análise estática sem chamada de IA. | UI atualizada para instalação limpa offline. Retestar o default e o ciclo de ativação no Thunderbird. |
+| A6 | Instale o add-on com perfil limpo (sem configurações salvas) e abra as configurações. | Interruptor "IA local ativa" desligado. Nenhuma configuração gravada antes de salvar. | |
 | A7 | Com o interruptor ligado, classifique E1 com Ollama rodando. Depois desligue o interruptor, salve e classifique E1 de novo. | Com ligado: classificação com IA. Desligado: só análise estática, sem nenhuma conexão ao Ollama (confira `netstat -ano` filtrado pelo PID do Thunderbird) e mensagem "IA local desligada". | |
 
 ## 2. Classificação com Ollama (#38)
@@ -194,7 +194,7 @@ Automatizado (commit 42d0e46) cobre só a camada de domínio e de caso de uso, c
 
 ## 16. Decisão para A2 (tomada)
 
-IA local é o padrão para instalações novas. Um interruptor "IA local ativa" desliga a IA e deixa só a análise estática, sem nenhuma chamada de IA. Não se usa o termo "offline" na interface, porque ele faz parecer que a IA local é online. Configurações salvas com um modo explícito são mantidas. Modo desconhecido ou corrompido continua como análise estática (falha fechada).
+Instalações novas começam em modo offline, com a IA local desativada. Um interruptor "IA local ativa" habilita somente o runtime local; desligado, fica apenas a análise estática sem chamadas de IA. Não se usa o termo "offline" na interface, porque ele pode sugerir uma conexão externa. Configurações salvas com um modo explícito são mantidas. Modo ausente, desconhecido ou corrompido fica em análise estática (falha fechada).
 
 ## 17. Validações desta onda (2026-12-07)
 

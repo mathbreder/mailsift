@@ -10,6 +10,7 @@
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
     "typecheck:tools": "tsc -p tsconfig.tools.json",
+    "corpus:prepare-review": "tsx scripts/prepare-human-review.ts",
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

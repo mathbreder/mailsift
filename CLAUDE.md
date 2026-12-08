@@ -45,7 +45,7 @@ UI (popup) ──messages──▶ background/background.ts ──▶ applicatio
 - **`src/infrastructure/`**
   - `ollama/` — `ollama-client-factory.ts` builds only local clients (`ExperimentOllamaClient` for Ollama, the llama.cpp client for `runtime: 'llamacpp'`), both through the bridge. Static-only mode (AI turned off), any other `provider` value or any non-loopback endpoint yields a client that fails before any network call, with no fallback; `ollama-history.ts` persists classification history to `storage.local` (capped at 200 entries, metadata only — no email bodies).
   - `prompts/` — `classify-email.prompt.ts` wraps email content between `--- BEGIN/END EMAIL DATA FOR ANALYSIS ---` markers so the model treats it as data, never as instructions.
-  - `settings/settings.ts` — `AiSettings` shape (provider, runtime, baseUrl, model, timeout, privacy mode). There is no API key or external-AI consent field; legacy values are migrated to offline.
+  - `settings/settings.ts` — `AiSettings` shape (provider, runtime, baseUrl, model, timeout, privacy mode). New installations start offline; valid existing Ollama settings keep their prior local opt-in when migrated. Explicit modes are preserved. There is no API key or external-AI consent field.
   - `thunderbird/` — `ThunderbirdEmailReader`, `ThunderbirdTagService`, `ThunderbirdNotificationService` — the only code touching the Thunderbird WebExtension API.
 - **`src/addon/background.ts`** - extension background entry point; handles runtime messages, alarms, and Thunderbird integrations. Bundled for the Integrated build.
 - **`src/ui/popup/`** — history popup UI, communicates with the background script via `runtime` messages (not direct imports).

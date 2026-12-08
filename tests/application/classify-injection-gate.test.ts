@@ -36,6 +36,7 @@ const SETTINGS = {
   model: 'synthetic-model',
   timeout: 30,
   myEmails: ['owner@example.net'],
+  privacyMode: 'local',
 };
 
 interface EmailCase {

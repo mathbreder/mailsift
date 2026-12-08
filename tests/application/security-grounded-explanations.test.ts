@@ -69,6 +69,7 @@ async function setup(runtime: 'ollama' | 'llamacpp', fullMessage = CLEAN_MESSAGE
       model: 'synthetic-model',
       timeout: 30,
       myEmails: ['owner@example.net'],
+      privacyMode: 'local',
     },
   });
   const messages = {

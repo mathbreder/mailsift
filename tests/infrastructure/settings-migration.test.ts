@@ -29,10 +29,10 @@ async function stored(): Promise<Record<string, unknown>> {
 }
 
 describe('clean install', () => {
-  it('defaults to local AI and writes nothing until the user saves', async () => {
+  it('defaults to offline and writes nothing until the user saves', async () => {
     const result = await settingsRepo.get();
     expect(result).toEqual(DEFAULT_SETTINGS);
-    expect(resolveAiPolicy(result)).toMatchObject({ mode: 'local', allowed: true });
+    expect(resolveAiPolicy(result)).toMatchObject({ mode: 'offline', allowed: false });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await stub.storage.local.get(SETTINGS_KEY)).toEqual({});
   });
@@ -102,8 +102,8 @@ describe('migration of retired external providers', () => {
   });
 });
 
-describe('migration of existing local configurations', () => {
-  it('an ollama configuration becomes local with model, endpoint and runtime preserved', async () => {
+describe('migration of legacy configurations without an explicit privacy mode', () => {
+  it('an existing ollama configuration stays local while preserving model, endpoint and runtime', async () => {
     await stub.storage.local.set({
       [SETTINGS_KEY]: {
         provider: 'ollama',
