@@ -33,7 +33,7 @@ const log = logger.scoped('auto-analysis');
 const QUEUE_REFILL_THRESHOLD = 20;
 
 /** Content errors are retried up to this many times before becoming terminal. */
-const MAX_CONTENT_ATTEMPTS = 3;
+const MAX_STAGE_ATTEMPTS = 3;
 
 /**
  * Runs one scheduling tick. Safe to call repeatedly (e.g. every alarm
@@ -116,7 +116,7 @@ async function recordContentFailure(item: QueuedEmail, stage: AnalysisStage): Pr
     item.accountId,
     item.folderPath
   );
-  if (attempts >= MAX_CONTENT_ATTEMPTS) {
+  if (attempts >= MAX_STAGE_ATTEMPTS) {
     await autoAnalysisStateRepo.setStageState(item.headerMessageId, stage, {
       state: 'failed',
       accountId: item.accountId,
@@ -129,7 +129,7 @@ async function recordContentFailure(item: QueuedEmail, stage: AnalysisStage): Pr
 
 /**
  * Organizational stage. Returns whether to retry it via the front of the
- * queue (connection failure, no attempt burned) or the back (content
+ * queue (runtime connection failure, attempt burned) or the back (content
  * failure, attempt burned).
  */
 async function runOrganizationalStage(
@@ -165,13 +165,9 @@ async function runOrganizationalStage(
   }
 
   if (outcome.errorKind === 'connection') {
-    await autoAnalysisStateRepo.setStageState(item.headerMessageId, 'organizational', {
-      state: 'not_analyzed',
-      accountId: item.accountId,
-      folderPath: item.folderPath,
-    });
-    log.warn(`Auto-analysis: connection error, pausing the organizational stage. ${outcome.error.message}`);
-    return 'retry_front';
+    const retry = await recordContentFailure(item, 'organizational');
+    log.warn(`Auto-analysis: organizational runtime unavailable; ${retry ? 'retrying' : 'retry budget exhausted'}. ${outcome.error.message}`);
+    return retry ? 'retry_front' : 'done';
   }
 
   return (await recordContentFailure(item, 'organizational')) ? 'retry_back' : 'done';
@@ -256,6 +252,18 @@ export async function processQueuedEmail(
   }
 
   const aiAllowed = resolveAiPolicy(await settingsRepo.get()).allowed;
+  if (
+    !aiAllowed &&
+    !(await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, 'organizational'))
+  ) {
+    // Configuration intentionally disabled AI for this queued message. Mark
+    // that choice as terminal so enabling local AI later does not backfill it.
+    await autoAnalysisStateRepo.setStageState(item.headerMessageId, 'organizational', {
+      state: 'ignored',
+      accountId: item.accountId,
+      folderPath: item.folderPath,
+    });
+  }
   const organizationalPending =
     aiAllowed &&
     !(await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, 'organizational'));

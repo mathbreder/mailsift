@@ -86,6 +86,24 @@ describe('stage independence', () => {
     await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
     expect(await autoAnalysisStateRepo.getStage(OTHER_ID, 'security')).toBeUndefined();
   });
+
+  it('retains queue labels while work is open and removes them when both stages finish', async () => {
+    await autoAnalysisStateRepo.rememberTitle(ID, { ...WHERE, subject: 'synthetic subject', sender: 'sender@example.test' });
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    expect((await autoAnalysisStateRepo.get(ID))?.subject).toBe('synthetic subject');
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+    expect((await autoAnalysisStateRepo.get(ID))?.subject).toBeUndefined();
+    expect((await autoAnalysisStateRepo.get(ID))?.sender).toBeUndefined();
+    await autoAnalysisStateRepo.rememberTitle(ID, { ...WHERE, subject: 'again', sender: 'again@example.test' });
+    expect((await autoAnalysisStateRepo.get(ID))?.subject).toBeUndefined();
+  });
+
+  it('retains labels on failed stages that still support explicit retry', async () => {
+    await autoAnalysisStateRepo.rememberTitle(ID, { ...WHERE, subject: 'retryable', sender: 'sender@example.test' });
+    await autoAnalysisStateRepo.setState(ID, { state: 'failed', ...WHERE });
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+    expect((await autoAnalysisStateRepo.get(ID))?.subject).toBe('retryable');
+  });
 });
 
 describe('migration of records written before stage tracking', () => {
@@ -128,18 +146,27 @@ describe('migration of records written before stage tracking', () => {
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
   });
 
-  it('a legacy failed record becomes eligible again in both stages', async () => {
+  it('a legacy failed record preserves its terminal organizational state and attempts', async () => {
     await seed({ [ID]: legacy('failed', 3) });
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
-    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
     expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'organizational'))?.attempts).toBe(3);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.attempts).toBe(0);
   });
 
-  it('an organizational record written while AI was off is pending again', async () => {
+  it('an organizational record written while AI was off stays ignored after AI is enabled', async () => {
     await seed({ [ID]: { ...legacy('ignored'), security: { state: 'analyzed', attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } } });
-    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
     expect(await autoAnalysisStateRepo.isTerminal(ID, false)).toBe(true);
-    expect(await autoAnalysisStateRepo.isTerminal(ID, true)).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true)).toBe(true);
+  });
+
+  it('recovers a legacy in_progress organizational stage without resetting attempts', async () => {
+    await seed({ [ID]: legacy('in_progress', 2) });
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'organizational'))?.attempts).toBe(2);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.attempts).toBe(0);
   });
 });
 
