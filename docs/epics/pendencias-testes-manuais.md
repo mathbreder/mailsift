@@ -198,15 +198,15 @@ Instalações novas começam em modo offline, com a IA local desativada. Um inte
 
 ## 17. Validações desta onda (2026-12-07)
 
-Código mesclado na `main` (commits `b23f332` para #92/#93 e `d5e8334` para #29). Verificado fora do Thunderbird: typecheck, 2640 testes, build e package. Falta a validação no add-on instalado. Use o build `dist/packages/mailsift-integrated.xpi` e anote a versão.
+Estado em 2026-12-08: os commits locais `b23f332` (#92/#93) e `d5e8334` (#29) estão na `main` local e em `integration/v1`, mas ainda não em `origin/main`. A referência remota confirmada é `42ea0544c1a3977b86519b0de3b9de473c288167`; não há branch de integração nem PR remota. Na revisão daqueles commits, typecheck, 2.640 testes, build e package passaram. A validação no add-on instalado continua pendente. Use o build `dist/packages/mailsift-integrated.xpi` e anote a versão.
 
 ### 17.1 Backlog e retomada da IA (#19)
 
 | ID | Passo | Resultado esperado | Resultado |
 |---|---|---|---|
-| N1 | Tenha um e-mail com etapa de segurança `failed` (de build antigo). Com o build novo, deixe a fila rodar (ou aguarde o próximo tick). | A etapa volta a ser analisada, com tentativas zeradas. | |
+| N1 | Prepare um registro sintético legado `failed` com 3 tentativas e aguarde o próximo tick. | Só a etapa sem evidência de conclusão (segurança) roda. A etapa organizacional continua `failed` com as 3 tentativas preservadas. Para um registro legado `in_progress`, retoma-se a mesma etapa com o orçamento já consumido. | |
 | N2 | Desligue a IA local. Chegue um e-mail novo e confira a aba Análise automática. | A etapa organizacional não entra na fila. A análise de segurança continua. | |
-| N3 | Ligue a IA local de novo. | Os itens que ficaram sem a etapa organizacional voltam a ser analisados. | |
+| N3 | Ligue a IA local de novo após N2. | A etapa organizacional marcada `ignored` continua ignorada e não é reenfileirada retroativamente. Só trabalho previamente autorizado pode retomar; nova classificação retroativa exige ação explícita do usuário. | |
 
 ### 17.2 Fila da análise automática (#29)
 
