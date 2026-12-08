@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Thunderbird add-on (MV3 WebExtension) with an offline-first, deterministic email security engine. Optional local AI (Ollama or llama.cpp) supports organizational classification; it is disabled when the user chooses offline-only operation. There is no external AI or remote inference. The extension applies classification tags and shows security/organizational results. Email content stays on the machine.
+A Thunderbird add-on (MV3 WebExtension) with an offline-first, deterministic email security engine. New installations default to offline; local AI (Ollama or llama.cpp) for organizational classification starts only after explicit activation, while a valid saved local preference is preserved. There is no external AI or remote inference. The extension applies classification tags and shows security/organizational results. Email content stays on the machine.
 
 The add-on ships as a **single Integrated build**: it talks to the local runtime (Ollama or llama.cpp) via a Thunderbird Experiment API bridge (`browser.ollamaBridge`, in `experiment/`), which runs in the privileged process and needs no `OLLAMA_ORIGINS` config, at the cost of Thunderbird's "full, unrestricted access" install warning.
 
