@@ -92,6 +92,9 @@ export interface EmailMessage {
    * successful read. Absent on messages built without the reader.
    */
   readonly textStatus?: EmailTextStatus;
+
+  /** Bounded extraction metadata used to distinguish risk from inspection coverage. */
+  readonly contentCoverage?: { text: 'analyzed' | 'truncated' | 'absent' | 'malformed'; html: 'analyzed' | 'truncated' | 'absent'; mime: 'analyzed' | 'truncated' | 'malformed' };
 }
 
 /**

@@ -23,12 +23,15 @@ export type CoverageLevel = 'complete' | 'partial' | 'unknown';
 export type AnalysisConfidence = 'high' | 'medium' | 'low';
 
 export type AuthenticationCoverage = 'verified' | 'unverified';
+export type ContentCoverage = 'analyzed' | 'truncated' | 'absent' | 'malformed' | 'unknown';
 
 export interface AnalysisCoverage {
   level: CoverageLevel;
   authentication: AuthenticationCoverage;
   links: { total: number; analyzed: number };
   attachments: { total: number; inspected: number };
+  /** Optional for compatibility with verdicts persisted before #54. */
+  content?: { text: ContentCoverage; html: ContentCoverage; mime: ContentCoverage };
 }
 
 export interface CoverageFacts {
@@ -37,6 +40,7 @@ export interface CoverageFacts {
   linkAnalyzed: number;
   attachmentTotal: number;
   attachmentInspected: number;
+  content?: { text: ContentCoverage; html: ContentCoverage; mime: ContentCoverage };
 }
 
 const COVERAGE_LEVELS: readonly string[] = ['complete', 'partial', 'unknown'];
@@ -60,11 +64,14 @@ export function buildAnalysisCoverage(facts: CoverageFacts): AnalysisCoverage {
   let level: CoverageLevel = 'complete';
   if (!facts.authenticationVerified) {
     level = 'unknown';
-  } else if (links.analyzed < links.total || attachments.inspected < attachments.total) {
+  } else if (
+    links.analyzed < links.total || attachments.inspected < attachments.total ||
+    (facts.content && Object.values(facts.content).some((state) => state !== 'analyzed' && state !== 'absent'))
+  ) {
     level = 'partial';
   }
 
-  return { level, authentication, links, attachments };
+  return { level, authentication, links, attachments, ...(facts.content ? { content: facts.content } : {}) };
 }
 
 /** Deterministic confidence that follows the coverage level. */
@@ -101,11 +108,25 @@ export function parseAnalysisCoverage(raw: unknown): AnalysisCoverage | undefine
   }
   if (links.analyzed > links.total || attachments.inspected > attachments.total) return undefined;
 
+  let content: AnalysisCoverage['content'];
+  if (record.content !== undefined) {
+    if (!record.content || typeof record.content !== 'object' || Array.isArray(record.content)) return undefined;
+    const rawContent = record.content as Record<string, unknown>;
+    const states = ['analyzed', 'truncated', 'absent', 'malformed', 'unknown'];
+    if (!['text', 'html', 'mime'].every((key) => typeof rawContent[key] === 'string' && states.includes(rawContent[key] as string))) return undefined;
+    content = {
+      text: rawContent.text as ContentCoverage,
+      html: rawContent.html as ContentCoverage,
+      mime: rawContent.mime as ContentCoverage,
+    };
+  }
+
   return {
     level: record.level as CoverageLevel,
     authentication: record.authentication as AuthenticationCoverage,
     links: { total: links.total, analyzed: links.analyzed },
     attachments: { total: attachments.total, inspected: attachments.inspected },
+    ...(content ? { content } : {}),
   };
 }
 
