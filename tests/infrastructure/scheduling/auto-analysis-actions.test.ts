@@ -40,6 +40,27 @@ describe('prioritize', () => {
   });
 });
 
+describe('queue persistence under concurrent mutations', () => {
+  it('keeps independent enqueues and deduplicates concurrent retries', async () => {
+    const items = Array.from({ length: 40 }, (_, index) => ({
+      headerMessageId: `<synthetic-concurrent-${index}@example.com>`,
+      ...WHERE,
+    }));
+    await Promise.all(items.map((item) => autoAnalysisQueueRepo.enqueue(item)));
+    expect(await autoAnalysisQueueRepo.size()).toBe(40);
+
+    await autoAnalysisQueueRepo.dequeue();
+    const retry = items[0];
+    await Promise.all([
+      autoAnalysisQueueRepo.requeueBack(retry),
+      autoAnalysisQueueRepo.requeueBack(retry),
+    ]);
+    const queue = await autoAnalysisQueueRepo.getAll();
+    expect(queue.filter((item) => item.headerMessageId === retry.headerMessageId)).toHaveLength(1);
+    expect(queue).toHaveLength(40);
+  });
+});
+
 describe('skip', () => {
   it('removes the queued email and marks its pending stages skipped, so discovery does not requeue it', async () => {
     await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE, subject: 'Pular' });
@@ -113,13 +134,13 @@ describe('retry', () => {
 });
 
 describe('title and stage writes do not overwrite each other', () => {
-  it('keeps the stage data when the title is remembered, and the title when a stage changes', async () => {
+  it('keeps stage data and drops mailbox labels after both stages complete', async () => {
     await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'analyzed', ...WHERE });
     await autoAnalysisStateRepo.rememberTitle(A, { ...WHERE, subject: 'Título' });
     await autoAnalysisStateRepo.setStageState(A, 'organizational', { state: 'analyzed', ...WHERE });
 
     const record = (await autoAnalysisStateRepo.getAll())[A];
-    expect(record.subject).toBe('Título');
+    expect(record.subject).toBeUndefined();
     expect(record.security?.state).toBe('analyzed');
     expect(record.state).toBe('analyzed');
   });

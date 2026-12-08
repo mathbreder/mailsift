@@ -131,33 +131,27 @@ function normalizeRecord(value: unknown): EmailAnalysisRecord | undefined {
 /**
  * Security stage of a record, with the migration applied. A record that
  * already carries `security` wins. For a legacy record, `analyzed` and
- * `ignored` carry over (the backlog is never reprocessed); `failed`,
- * `in_progress` and `not_analyzed` mean the security stage never completed,
- * so it is pending with no attempts spent.
+ * `ignored` carry over; the other states have no evidence that security
+ * completed, so that independent stage remains pending.
  */
 export function securityStageOf(record: EmailAnalysisRecord): StageRecord {
   if (record.security) return record.security;
   const carried = record.state === 'analyzed' || record.state === 'ignored';
   return {
     state: carried ? record.state : 'not_analyzed',
+    // Legacy attempts belonged only to the organizational stage.
     attempts: 0,
     updatedAt: record.updatedAt,
   };
 }
 
 /**
- * Organizational stage with the backlog migration applied. `ignored` was
- * written while local AI was off; it is pending again so it runs once AI is
- * available. A legacy record (no security sub-record) that was `failed` or
- * `in_progress` gets a fresh attempt budget.
+ * Organizational stage with legacy state preserved. In particular, `ignored`
+ * records were intentionally skipped while AI was disabled and must not become
+ * retroactive work when AI is enabled. `in_progress` is recoverable, retaining
+ * its attempt budget; `failed` remains terminal until the user retries it.
  */
 function organizationalStageOf(record: EmailAnalysisRecord): StageRecord {
-  if (record.state === 'ignored') {
-    return { state: 'not_analyzed', attempts: 0, updatedAt: record.updatedAt };
-  }
-  if (!record.security && (record.state === 'failed' || record.state === 'in_progress')) {
-    return { state: 'not_analyzed', attempts: 0, updatedAt: record.updatedAt };
-  }
   return { state: record.state, attempts: record.attempts, updatedAt: record.updatedAt };
 }
 
@@ -240,26 +234,37 @@ async function updateStage(
         : { state: 'not_analyzed', attempts: 0, updatedAt: now };
 
   const title = titleOf(existing);
-  all[headerMessageId] =
-    stage === 'security'
-      ? {
-          state: existing?.state ?? 'not_analyzed',
-          accountId,
-          folderPath,
-          attempts: existing?.attempts ?? 0,
-          updatedAt: existing?.updatedAt ?? now,
-          security,
-          ...title,
-        }
-      : {
-          state: update.state,
-          accountId,
-          folderPath,
-          attempts: update.attempts,
-          updatedAt: now,
-          security,
-          ...title,
-        };
+  const updated: EmailAnalysisRecord = stage === 'security'
+    ? {
+        state: existing?.state ?? 'not_analyzed',
+        accountId,
+        folderPath,
+        attempts: existing?.attempts ?? 0,
+        updatedAt: existing?.updatedAt ?? now,
+        security,
+        ...title,
+      }
+    : {
+        state: update.state,
+        accountId,
+        folderPath,
+        attempts: update.attempts,
+        updatedAt: now,
+        security,
+        ...title,
+      };
+  // Queue labels are useful only while work is open or retryable. Remove
+  // mailbox-derived subject/sender once both stages finish without failure.
+  if (
+    isTerminalState(updated.state) &&
+    isTerminalState(security.state) &&
+    updated.state !== 'failed' &&
+    security.state !== 'failed'
+  ) {
+    delete updated.subject;
+    delete updated.sender;
+  }
+  all[headerMessageId] = updated;
   await writeAll(all);
   return update;
 }
@@ -318,6 +323,15 @@ export const autoAnalysisStateRepo = {
       await mutate(async () => {
         const all = await readAll();
         const existing = all[headerMessageId];
+        if (
+          existing &&
+          isTerminalState(existing.state) &&
+          isTerminalState(securityStageOf(existing).state) &&
+          existing.state !== 'failed' &&
+          securityStageOf(existing).state !== 'failed'
+        ) {
+          return;
+        }
         const base: EmailAnalysisRecord = existing ?? {
           state: 'not_analyzed',
           accountId: fields.accountId,

@@ -116,16 +116,20 @@ describe('offline mode', () => {
     await setSettings({ privacyMode: 'offline' });
   });
 
-  it('runs only the security stage and leaves the organizational stage pending for when AI is back', async () => {
+  it('runs only security and records that classification was intentionally disabled', async () => {
     await run();
 
     expect(calls).toEqual(['security']);
     expect((await stage('security'))?.state).toBe('analyzed');
-    expect((await stage('organizational'))?.state).not.toBe('ignored');
-    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(false);
+    expect((await stage('organizational'))?.state).toBe('ignored');
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
     expect(keepalive.begin).not.toHaveBeenCalled();
     expect(await autoAnalysisStateRepo.isTerminal(ID, false)).toBe(true);
-    expect(await autoAnalysisStateRepo.isTerminal(ID, true)).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true)).toBe(true);
+    calls.length = 0;
+    await setSettings({ privacyMode: 'local', runtime: 'ollama' });
+    await run();
+    expect(calls).toEqual([]);
   });
 
   it('a security failure in offline mode is retried instead of silently marked analyzed', async () => {
@@ -148,7 +152,7 @@ describe('security continues when the local runtime is unavailable', () => {
     expect(calls).toEqual(['org', 'security']);
     expect((await stage('security'))?.state).toBe('analyzed');
     expect((await stage('organizational'))?.state).not.toBe('analyzed');
-    expect((await stage('organizational'))?.attempts ?? 0).toBe(0);
+    expect((await stage('organizational'))?.attempts).toBe(1);
     expect(await autoAnalysisQueueRepo.getAll()).toEqual([ITEM]);
   });
 
@@ -171,6 +175,17 @@ describe('security continues when the local runtime is unavailable', () => {
     orgOutcome = ORG_CONNECTION;
     await run();
     expect((await autoAnalysisQueueRepo.getAll())[0]).toEqual(ITEM);
+  });
+
+  it.each(['ollama', 'llamacpp'])('%s: runtime connection failures exhaust the bounded organizational retry budget', async (runtime) => {
+    await setSettings({ privacyMode: 'local', runtime });
+    orgOutcome = ORG_CONNECTION;
+    await run();
+    await run(await autoAnalysisQueueRepo.dequeue());
+    await run(await autoAnalysisQueueRepo.dequeue());
+    expect((await stage('organizational'))?.state).toBe('failed');
+    expect((await stage('organizational'))?.attempts).toBe(3);
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
   });
 });
 
@@ -301,13 +316,24 @@ describe('idempotency, restart and migration', () => {
     expect(calls).toEqual([]);
   });
 
-  it('a legacy failed record is reprocessed in both stages with a fresh attempt budget', async () => {
+  it('a legacy failed stage remains terminal while only the stage without completion evidence runs', async () => {
     await stub.storage.local.set({
       [STATE_KEY]: { [ID]: { state: 'failed', ...WHERE, attempts: 3, updatedAt: '2026-01-01T00:00:00.000Z' } },
     });
     await run();
-    expect(calls).toEqual(['org', 'security']);
-    expect((await stage('organizational'))?.state).not.toBe('failed');
+    expect(calls).toEqual(['security']);
+    expect((await stage('organizational'))?.state).toBe('failed');
+    expect((await stage('organizational'))?.attempts).toBe(3);
+    expect((await stage('security'))?.attempts).toBe(0);
+  });
+
+  it('a legacy ignored record is not backfilled when local AI becomes available', async () => {
+    await setSettings({ privacyMode: 'local', runtime: 'ollama' });
+    await stub.storage.local.set({
+      [STATE_KEY]: { [ID]: { state: 'ignored', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
+    });
+    await run();
+    expect(calls).toEqual([]);
   });
 });
 

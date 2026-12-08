@@ -21,6 +21,13 @@ export interface QueuedEmail {
 }
 
 const STORAGE_KEY = 'auto_analysis_queue';
+let mutationTail: Promise<void> = Promise.resolve();
+
+async function mutate<T>(operation: () => Promise<T>): Promise<T> {
+  const result = mutationTail.then(operation, operation);
+  mutationTail = result.then(() => undefined, () => undefined);
+  return result;
+}
 
 async function readAll(): Promise<QueuedEmail[]> {
   const result = await browser.storage.local.get(STORAGE_KEY);
@@ -65,12 +72,12 @@ export const autoAnalysisQueueRepo = {
   /** Adds an item to the back of the queue, unless already present. */
   async enqueue(item: QueuedEmail): Promise<void> {
     try {
-      const queue = await readAll();
-      if (queue.some((q) => q.headerMessageId === item.headerMessageId)) {
-        return;
-      }
-      queue.push(item);
-      await writeAll(queue);
+      await mutate(async () => {
+        const queue = await readAll();
+        if (queue.some((q) => q.headerMessageId === item.headerMessageId)) return;
+        queue.push(item);
+        await writeAll(queue);
+      });
     } catch (error) {
       log.error('Failed to enqueue email for auto-analysis:', error);
     }
@@ -79,12 +86,12 @@ export const autoAnalysisQueueRepo = {
   /** Removes and returns the item at the front of the queue, or undefined if empty. */
   async dequeue(): Promise<QueuedEmail | undefined> {
     try {
-      const queue = await readAll();
-      const item = queue.shift();
-      if (item) {
-        await writeAll(queue);
-      }
-      return item;
+      return await mutate(async () => {
+        const queue = await readAll();
+        const item = queue.shift();
+        if (item) await writeAll(queue);
+        return item;
+      });
     } catch (error) {
       log.error('Failed to dequeue email for auto-analysis:', error);
       return undefined;
@@ -94,12 +101,14 @@ export const autoAnalysisQueueRepo = {
   /** Removes a queued item. Returns it, or undefined when it was not queued. */
   async remove(headerMessageId: string): Promise<QueuedEmail | undefined> {
     try {
-      const queue = await readAll();
-      const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
-      if (index < 0) return undefined;
-      const [removed] = queue.splice(index, 1);
-      await writeAll(queue);
-      return removed;
+      return await mutate(async () => {
+        const queue = await readAll();
+        const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+        if (index < 0) return undefined;
+        const [removed] = queue.splice(index, 1);
+        await writeAll(queue);
+        return removed;
+      });
     } catch (error) {
       log.error('Failed to remove email from auto-analysis queue:', error);
       return undefined;
@@ -109,13 +118,15 @@ export const autoAnalysisQueueRepo = {
   /** Moves a queued item to the front, so it is the next one processed. False when it is not queued. */
   async moveToFront(headerMessageId: string): Promise<boolean> {
     try {
-      const queue = await readAll();
-      const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
-      if (index < 0) return false;
-      const [item] = queue.splice(index, 1);
-      queue.unshift(item);
-      await writeAll(queue);
-      return true;
+      return await mutate(async () => {
+        const queue = await readAll();
+        const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+        if (index < 0) return false;
+        const [item] = queue.splice(index, 1);
+        queue.unshift(item);
+        await writeAll(queue);
+        return true;
+      });
     } catch (error) {
       log.error('Failed to prioritize email in auto-analysis queue:', error);
       return false;
@@ -125,9 +136,13 @@ export const autoAnalysisQueueRepo = {
   /** Puts an item back at the front of the queue (connection-error retry). */
   async requeueFront(item: QueuedEmail): Promise<void> {
     try {
-      const queue = await readAll();
-      queue.unshift(item);
-      await writeAll(queue);
+      await mutate(async () => {
+        const queue = await readAll();
+        const existingIndex = queue.findIndex((q) => q.headerMessageId === item.headerMessageId);
+        if (existingIndex >= 0) queue.splice(existingIndex, 1);
+        queue.unshift(item);
+        await writeAll(queue);
+      });
     } catch (error) {
       log.error('Failed to requeue email at front:', error);
     }
@@ -136,9 +151,12 @@ export const autoAnalysisQueueRepo = {
   /** Puts an item back at the end of the queue (content-error retry). */
   async requeueBack(item: QueuedEmail): Promise<void> {
     try {
-      const queue = await readAll();
-      queue.push(item);
-      await writeAll(queue);
+      await mutate(async () => {
+        const queue = await readAll();
+        if (queue.some((q) => q.headerMessageId === item.headerMessageId)) return;
+        queue.push(item);
+        await writeAll(queue);
+      });
     } catch (error) {
       log.error('Failed to requeue email at back:', error);
     }
