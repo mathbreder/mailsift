@@ -9,6 +9,7 @@ import { buildHistoryRecord, type HistoryRecord } from '../../../src/ui/popup/hi
 import type { HistoryTableGroup } from '../../../src/ui/popup/history-table';
 import type { HistoryEntry } from '../../../src/infrastructure/ollama/ollama-history';
 import type { SecurityHistoryEntry } from '../../../src/infrastructure/ollama/security-verdict-history';
+import { renderVerdictCorrectionView } from '../../../src/ui/popup/verdict-correction-view';
 
 interface FakeEvent {
   key?: string;
@@ -23,6 +24,7 @@ class FakeElement {
   className = '';
   hidden = false;
   tabIndex = -1;
+  id = '';
   colSpan = 1;
   title = '';
   type = '';
@@ -57,6 +59,7 @@ class FakeElement {
 
   set textContent(value: string) {
     this.text = value;
+    this.children = [];
   }
 
   set innerHTML(_value: string) {
@@ -70,6 +73,10 @@ class FakeElement {
   appendChild(child: FakeElement): FakeElement {
     this.children.push(child);
     return child;
+  }
+
+  append(...children: FakeElement[]): void {
+    for (const child of children) this.appendChild(child);
   }
 
   setAttribute(name: string, value: string): void {
@@ -100,6 +107,17 @@ class FakeElement {
     return event;
   }
 
+  async fireAsync(type: string, init: Partial<FakeEvent> = {}): Promise<void> {
+    const event: FakeEvent = {
+      target: this,
+      stopped: false,
+      stopPropagation() { event.stopped = true; },
+      preventDefault() {},
+      ...init,
+    };
+    await Promise.all((this.listeners.get(type) ?? []).map((listener) => listener(event)));
+  }
+
   /** Every element in this subtree, including this one. */
   walk(): FakeElement[] {
     return [this, ...this.children.flatMap((child) => child.walk())];
@@ -116,6 +134,10 @@ class FakeDocument implements RenderDocument {
 
 function as(node: unknown): FakeElement {
   return node as FakeElement;
+}
+
+function findByAttribute(root: FakeElement, name: string, value: string): FakeElement | undefined {
+  return root.walk().find((node) => node.getAttribute(name) === value);
 }
 
 function orgEntry(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
@@ -211,6 +233,73 @@ describe('renderHistoryRow: untrusted content', () => {
 
     expect(details.textContent).toContain(XSS_SUBJECT);
     expect(details.walk().filter((node) => node.tagName === 'img')).toHaveLength(0);
+  });
+});
+
+describe('verdict correction panel', () => {
+  const entry = securityEntry({ id: 'verdict-1', classification: 'suspicious' });
+
+  it('shows original and effective verdict separately and exposes accessible controls', () => {
+    const doc = new FakeDocument();
+    const panel = as(renderVerdictCorrectionView(doc, {
+      entries: [entry],
+      corrections: [{
+        id: 'correction-1', verdictId: entry.id, correctedClassification: 'spam',
+        reasonCode: 'missed_threat', correctedAt: '2026-12-07T10:00:00.000Z', source: 'user',
+      }],
+      locale: 'pt', onCorrect: vi.fn(async () => 'salvo'), onReanalyze: vi.fn(async () => 'reanalisado'),
+    }));
+
+    expect(panel.textContent).toContain('Veredito original:');
+    expect(panel.textContent).toContain('Suspeito');
+    expect(panel.textContent).toContain('Spam');
+    expect(panel.textContent).toContain('Correção do usuário');
+    expect(findByAttribute(panel, 'aria-label', 'Veredito a corrigir')).toBeDefined();
+    expect(findByAttribute(panel, 'aria-label', 'Correção')).toBeDefined();
+    expect(findByAttribute(panel, 'aria-label', 'Motivo')).toBeDefined();
+    expect(findByAttribute(panel, 'aria-live', 'polite')?.getAttribute('role')).toBe('status');
+  });
+
+  it('submits only the chosen correction and reason and reports success', async () => {
+    const doc = new FakeDocument();
+    const onCorrect = vi.fn(async () => 'Correção salva.');
+    const panel = as(renderVerdictCorrectionView(doc, {
+      entries: [entry], corrections: [], locale: 'pt', onCorrect, onReanalyze: vi.fn(async () => 'ok'),
+    }));
+    const classification = findByAttribute(panel, 'aria-label', 'Correção')!;
+    const reason = findByAttribute(panel, 'aria-label', 'Motivo')!;
+    classification.value = 'spam';
+    reason.value = 'missed_threat';
+    classification.fire('change');
+    reason.fire('change');
+    const button = panel.walk().find((node) => node.tagName === 'button' && node.textContent === 'Salvar correção')!;
+
+    expect(button.disabled).toBe(false);
+    await button.fireAsync('click');
+
+    expect(onCorrect).toHaveBeenCalledWith('verdict-1', 'spam', 'missed_threat');
+    expect(findByAttribute(panel, 'role', 'status')?.textContent).toBe('Correção salva.');
+  });
+
+  it('reports a sanitized failure without displaying thrown details', async () => {
+    const doc = new FakeDocument();
+    const panel = as(renderVerdictCorrectionView(doc, {
+      entries: [entry], corrections: [], locale: 'en',
+      onCorrect: vi.fn(async () => { throw new Error('private storage detail'); }),
+      onReanalyze: vi.fn(async () => 'ok'),
+    }));
+    const classification = findByAttribute(panel, 'aria-label', 'Correction')!;
+    const reason = findByAttribute(panel, 'aria-label', 'Reason')!;
+    classification.value = 'spam';
+    reason.value = 'missed_threat';
+    classification.fire('change');
+    reason.fire('change');
+    const button = panel.walk().find((node) => node.tagName === 'button' && node.textContent === 'Save correction')!;
+    await button.fireAsync('click');
+
+    const status = findByAttribute(panel, 'role', 'status')!;
+    expect(status.textContent).toBe('Could not save the correction.');
+    expect(panel.textContent).not.toContain('private storage detail');
   });
 });
 

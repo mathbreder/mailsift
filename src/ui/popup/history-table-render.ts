@@ -11,6 +11,8 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import type { VerdictCorrection, CorrectionReasonCode } from '../../domain/verdict-correction.js';
+import type { SecurityClassification } from '../../domain/security-verdict.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
 import {
   DISPLAY_TEXTS,
@@ -26,6 +28,7 @@ import {
   securityStatusText,
   type HistoryRecord,
 } from './history-table-view.js';
+import { renderVerdictCorrectionView } from './verdict-correction-view.js';
 
 /** The part of `Document` the renderer needs. */
 export interface RenderDocument {
@@ -43,6 +46,12 @@ export interface HistoryRowOptions {
   /** Action buttons appended at the end of the expanded details. */
   actions: HTMLElement;
   onSelectChange: (key: string, checked: boolean) => void;
+  corrections?: readonly VerdictCorrection[];
+  correctionFeedback?: string;
+  onCorrect?: (verdictId: string, classification: SecurityClassification, reasonCode: CorrectionReasonCode) => Promise<string>;
+  onReanalyze?: () => Promise<string>;
+  initiallyExpanded?: boolean;
+  onExpandedChange?: (key: string, expanded: boolean) => void;
 }
 
 export interface RenderedHistoryRow {
@@ -247,7 +256,8 @@ export function renderHistoryDetails(
   group: HistoryTableGroup,
   record: HistoryRecord,
   actions: HTMLElement,
-  locale: DisplayLocale = 'pt'
+  locale: DisplayLocale = 'pt',
+  correctionOptions?: Pick<HistoryRowOptions, 'corrections' | 'correctionFeedback' | 'onCorrect' | 'onReanalyze'>
 ): HTMLElement {
   const details = el(doc, 'div', 'history-table__details');
 
@@ -272,6 +282,19 @@ export function renderHistoryDetails(
   if (latestSecurity) {
     details.appendChild(el(doc, 'div', 'detail__block-label', 'Análise de segurança'));
     appendSecurityDetails(doc, details, latestSecurity, locale);
+  }
+  if (correctionOptions?.onCorrect && correctionOptions.onReanalyze) {
+    const verdictIds = new Set(group.securityEntries.map((entry) => entry.id));
+    const correctionFeedback = correctionOptions.correctionFeedback;
+    details.appendChild(renderVerdictCorrectionView(doc, {
+      entries: group.securityEntries,
+      corrections: (correctionOptions.corrections ?? []).filter((correction) => verdictIds.has(correction.verdictId)),
+      locale,
+      initialFeedback: correctionFeedback,
+      reanalyzeAvailable: group.messageId !== undefined,
+      onCorrect: correctionOptions.onCorrect,
+      onReanalyze: correctionOptions.onReanalyze,
+    }));
   }
   appendRunHistory(doc, details, group);
   details.appendChild(actions);
@@ -329,7 +352,7 @@ export function renderHistoryRow(
   const summary = el(doc, 'tr', 'history-table__row') as HTMLTableRowElement;
   summary.tabIndex = 0;
   summary.setAttribute('data-key', record.key);
-  summary.setAttribute('aria-expanded', 'false');
+  summary.setAttribute('aria-expanded', String(options.initiallyExpanded ?? false));
   if (record.injectionState !== 'none') {
     summary.setAttribute('data-injection', record.injectionState);
     summary.classList.toggle('history-table__row--injection-' + record.injectionState, true);
@@ -362,9 +385,9 @@ export function renderHistoryRow(
 
   const detailsCell = el(doc, 'td') as HTMLTableCellElement;
   detailsCell.colSpan = HISTORY_TABLE_COLUMN_COUNT;
-  detailsCell.appendChild(renderHistoryDetails(doc, group, record, options.actions, options.locale ?? 'pt'));
+  detailsCell.appendChild(renderHistoryDetails(doc, group, record, options.actions, options.locale ?? 'pt', options));
   const details = el(doc, 'tr', 'history-table__detail') as HTMLTableRowElement;
-  details.hidden = true;
+  details.hidden = !(options.initiallyExpanded ?? false);
   details.appendChild(detailsCell);
 
   const toggle = (): void => {
@@ -372,6 +395,7 @@ export function renderHistoryRow(
     summary.setAttribute('aria-expanded', String(expanded));
     summary.classList.toggle('history-table__row--open', expanded);
     details.hidden = !expanded;
+    options.onExpandedChange?.(record.key, expanded);
   };
   summary.addEventListener('click', toggle);
   summary.addEventListener('keydown', (event) => {
@@ -381,6 +405,7 @@ export function renderHistoryRow(
       toggle();
     }
   });
+  if (options.initiallyExpanded) summary.classList.toggle('history-table__row--open', true);
 
   return { summary, details, checkbox };
 }

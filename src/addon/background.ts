@@ -26,6 +26,7 @@ import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbir
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
 import { verdictCorrectionRepo } from '../infrastructure/ollama/verdict-correction-repo.js';
+import type { VerdictCorrection } from '../domain/verdict-correction.js';
 import { domainOf } from '../domain/email-address.js';
 import { logger, readLogBuffer } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
@@ -64,7 +65,12 @@ type ExtensionMessage =
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
   | { type: 'security:reanalyze'; messageId: number }
-  | { type: 'security:correct'; verdictId: string; classification: string }
+  | {
+      type: 'security:correct';
+      verdictId: string;
+      classification: string;
+      reasonCode?: string;
+    }
   | { type: 'queue:getStatus' }
   | { type: 'queue:pause' }
   | { type: 'queue:resume' }
@@ -104,6 +110,8 @@ type ExtensionResponse =
       queueActionResult?: QueueActionResult;
       changed?: boolean;
       correctionId?: string;
+      correction?: VerdictCorrection;
+      corrections?: VerdictCorrection[];
     }
   | { ok: false; error: string };
 
@@ -342,7 +350,8 @@ async function handleMessage(
 
       case 'security:getAll': {
         const securityEntries = await securityVerdictHistoryRepo.getAll();
-        return { ok: true, securityEntries };
+        const corrections = await verdictCorrectionRepo.list();
+        return { ok: true, securityEntries, corrections };
       }
 
       case 'security:clear': {
@@ -368,12 +377,14 @@ async function handleMessage(
         const correction = await verdictCorrectionRepo.record({
           verdictId: msg.verdictId,
           classification: msg.classification,
+          reasonCode: msg.reasonCode,
         });
         if (!correction.success) return { ok: false, error: correction.error };
         return {
           ok: true,
           changed: correction.value.changed,
           correctionId: correction.value.correction.id,
+          correction: correction.value.correction,
         };
       }
 
@@ -381,7 +392,10 @@ async function handleMessage(
         activeClassifications++;
         await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
         try {
-          await securityUseCase.execute(msg.messageId, 'manual');
+          const outcome = await securityUseCase.execute(msg.messageId, 'manual');
+          if (outcome.outcome !== 'success') {
+            return { ok: false, error: 'A reanálise não foi concluída. Consulte o histórico para ver o resultado.' };
+          }
         } finally {
           activeClassifications--;
           if (activeClassifications === 0) {

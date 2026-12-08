@@ -76,6 +76,7 @@ import {
   type ThreatIntelSettings,
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
+import type { CorrectionReasonCode, VerdictCorrection } from '../../domain/verdict-correction.js';
 import { resolveDisplayLocale, type DisplayLocale } from '../../domain/security-display-text.js';
 import {
   buildQueueRows,
@@ -184,6 +185,7 @@ type BackgroundResponse =
       ok: true;
       entries?: HistoryEntry[];
       securityEntries?: SecurityHistoryEntry[];
+      corrections?: VerdictCorrection[];
       settings?: AiSettings;
       queueStatus?: QueueStatusPayload;
       queueActionResult?: QueueActionResult;
@@ -197,6 +199,7 @@ type BackgroundMessage =
   | { type: 'history:clear' }
   | { type: 'history:deleteGroup'; orgIds: string[]; securityIds: string[] }
   | { type: 'security:getAll' }
+  | { type: 'security:correct'; verdictId: string; classification: SecurityClassification; reasonCode: CorrectionReasonCode }
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
   | { type: 'security:reanalyze'; messageId: number }
@@ -222,10 +225,10 @@ async function readEntries(): Promise<HistoryEntry[]> {
   return response.entries ?? [];
 }
 
-async function readSecurityEntries(): Promise<SecurityHistoryEntry[]> {
+async function readSecurityHistory(): Promise<{ entries: SecurityHistoryEntry[]; corrections: VerdictCorrection[] }> {
   const response = await sendToBackground({ type: 'security:getAll' });
   if (!response.ok) throw new Error(response.error);
-  return response.securityEntries ?? [];
+  return { entries: response.securityEntries ?? [], corrections: response.corrections ?? [] };
 }
 
 async function deleteGroupEntries(orgIds: string[], securityIds: string[]): Promise<void> {
@@ -250,6 +253,15 @@ async function markSender(emailFrom: string, marked: 'trusted' | 'blocked'): Pro
 
 async function reanalyzeSecurity(messageId: number): Promise<void> {
   const response = await sendToBackground({ type: 'security:reanalyze', messageId });
+  if (!response.ok) throw new Error(response.error);
+}
+
+async function correctSecurity(
+  verdictId: string,
+  classification: SecurityClassification,
+  reasonCode: CorrectionReasonCode
+): Promise<void> {
+  const response = await sendToBackground({ type: 'security:correct', verdictId, classification, reasonCode });
   if (!response.ok) throw new Error(response.error);
 }
 
@@ -575,6 +587,9 @@ interface HistoryTableState {
   page: number;
   selected: Set<string>;
   pageRows: RenderedHistoryRow[];
+  corrections: VerdictCorrection[];
+  correctionFeedback: Map<string, string>;
+  expanded: Set<string>;
 }
 
 const tableState: HistoryTableState = {
@@ -586,6 +601,9 @@ const tableState: HistoryTableState = {
   page: 1,
   selected: new Set(),
   pageRows: [],
+  corrections: [],
+  correctionFeedback: new Map(),
+  expanded: new Set(),
 };
 
 function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTMLElement {
@@ -611,20 +629,6 @@ function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTML
     await loadHistory();
   });
   wrap.appendChild(blockBtn);
-
-  const reanalyzeBtn = document.createElement('button');
-  reanalyzeBtn.className = 'btn btn--small';
-  reanalyzeBtn.textContent = 'Reanalisar segurança';
-  reanalyzeBtn.disabled = group.messageId === undefined;
-  reanalyzeBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    if (group.messageId === undefined) return;
-    reanalyzeBtn.disabled = true;
-    reanalyzeBtn.textContent = 'Reanalisando…';
-    await reanalyzeSecurity(group.messageId);
-    await loadHistory();
-  });
-  wrap.appendChild(reanalyzeBtn);
 
   const removeBtn = document.createElement('button');
   removeBtn.className = 'btn btn--small btn--danger';
@@ -701,12 +705,48 @@ function renderHistoryTable(): void {
     const group = tableState.groups.get(record.key);
     if (!group) continue;
     const actions = renderGroupActions(group, pickHeadEntry(group));
+    const onCorrect = async (
+      verdictId: string,
+      classification: SecurityClassification,
+      reasonCode: CorrectionReasonCode
+    ): Promise<string> => {
+      try {
+        await correctSecurity(verdictId, classification, reasonCode);
+        const feedback = 'Correção salva. O veredito original e as evidências foram preservados.';
+        tableState.correctionFeedback.set(group.key, feedback);
+        await loadHistory();
+        return feedback;
+      } catch {
+        throw new Error('Não foi possível salvar a correção. O veredito original permanece inalterado.');
+      }
+    };
+    const onReanalyze = async (): Promise<string> => {
+      if (group.messageId === undefined) throw new Error('Esta mensagem não pode ser reanalisada.');
+      try {
+        await reanalyzeSecurity(group.messageId);
+        const feedback = 'Reanálise concluída. Consulte o histórico para comparar os vereditos.';
+        tableState.correctionFeedback.set(group.key, feedback);
+        await loadHistory();
+        return feedback;
+      } catch {
+        throw new Error('Não foi possível concluir a reanálise. O histórico anterior foi preservado.');
+      }
+    };
     rows.push(
       renderHistoryRow(document, record, group, {
         selected: tableState.selected.has(record.key),
         actions,
         onSelectChange: handleRowSelection,
         locale: currentDisplayLocale(),
+        corrections: tableState.corrections,
+        correctionFeedback: tableState.correctionFeedback.get(group.key),
+        onCorrect,
+        onReanalyze,
+        initiallyExpanded: tableState.expanded.has(record.key),
+        onExpandedChange: (key, expanded) => {
+          if (expanded) tableState.expanded.add(key);
+          else tableState.expanded.delete(key);
+        },
       })
     );
   }
@@ -796,13 +836,14 @@ async function loadHistory(): Promise<void> {
   showLoading();
 
   try {
-    const [entries, securityEntries, trustIndexes, queue] = await Promise.all([
+    const [entries, securityHistory, trustIndexes, queue] = await Promise.all([
       readEntries(),
-      readSecurityEntries(),
+      readSecurityHistory(),
       senderProfileRepo.getTrustIndexes(),
       readQueueStatusSafely(),
     ]);
-    const past = groupHistoryEntries(entries, securityEntries);
+    tableState.corrections = securityHistory.corrections;
+    const past = groupHistoryEntries(entries, securityHistory.entries);
     const queueError = 'error' in queue ? queue.error : null;
     const analyses =
       'status' in queue

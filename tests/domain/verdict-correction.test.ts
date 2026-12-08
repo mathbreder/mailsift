@@ -64,6 +64,17 @@ describe('validateCorrectionInput', () => {
       problem: 'invalid_classification',
     });
   });
+
+  it('accepts only controlled reason codes and rejects free text', () => {
+    expect(validateCorrectionInput({ verdictId: 'v-1', classification: 'spam', reasonCode: 'missed_threat' }, KNOWN)).toEqual({
+      ok: true,
+      value: { verdictId: 'v-1', classification: 'spam', reasonCode: 'missed_threat' },
+    });
+    expect(validateCorrectionInput({ verdictId: 'v-1', classification: 'spam', reasonCode: 'because email looked odd' }, KNOWN)).toEqual({
+      ok: false,
+      problem: 'invalid_reason',
+    });
+  });
 });
 
 describe('applyCorrection', () => {
@@ -86,6 +97,16 @@ describe('applyCorrection', () => {
     expect(again.changed).toBe(false);
     expect(again.corrections).toEqual(first.corrections);
     expect(again.correction.id).toBe('c-1');
+  });
+
+  it('keeps the reason in the idempotency key', () => {
+    const first = applyCorrection([], { verdictId: 'v-1', classification: 'spam', reasonCode: 'missed_threat' }, 't1', sequence('c'));
+    const same = applyCorrection(first.corrections, { verdictId: 'v-1', classification: 'spam', reasonCode: 'missed_threat' }, 't2', sequence('x'));
+    const different = applyCorrection(first.corrections, { verdictId: 'v-1', classification: 'spam', reasonCode: 'incorrect_classification' }, 't3', sequence('d'));
+
+    expect(same.changed).toBe(false);
+    expect(different.changed).toBe(true);
+    expect(different.corrections).toHaveLength(2);
   });
 
   it('keeps a second, different correction for the same verdict', () => {

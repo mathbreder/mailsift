@@ -25,6 +25,7 @@ export const ADDRESS_TRUST_LABELS = {
 /** One email's history as the popup groups it (see popup.ts groupHistoryEntries). */
 export interface HistoryTableGroup {
   key: string;
+  messageId?: number;
   orgEntries: readonly HistoryEntry[];
   securityEntries: readonly SecurityHistoryEntry[];
 }

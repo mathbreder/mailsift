@@ -70,6 +70,19 @@ describe('verdictCorrectionRepo.record', () => {
     expect(await storedCorrections()).toHaveLength(1);
   });
 
+  it('serializes concurrent identical writes without losing or duplicating a correction', async () => {
+    await seedVerdicts([verdict('v-1', 10, '2026-12-07T10:00:00.000Z')]);
+
+    const results = await Promise.all([
+      verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam', reasonCode: 'missed_threat' }),
+      verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam', reasonCode: 'missed_threat' }),
+    ]);
+
+    expect(results.every((result) => result.success)).toBe(true);
+    expect(results.filter((result) => result.success && result.value.changed)).toHaveLength(1);
+    expect(await storedCorrections()).toHaveLength(1);
+  });
+
   it('rejects an unknown verdict and writes nothing', async () => {
     await seedVerdicts([verdict('v-1', 10, '2026-12-07T10:00:00.000Z')]);
 
@@ -86,6 +99,10 @@ describe('verdictCorrectionRepo.record', () => {
     expect(await verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'trusted_forever' })).toEqual({
       success: false,
       error: 'invalid_classification',
+    });
+    expect(await verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam', reasonCode: 'free text' })).toEqual({
+      success: false,
+      error: 'invalid_reason',
     });
     expect(await storedCorrections()).toEqual([]);
   });

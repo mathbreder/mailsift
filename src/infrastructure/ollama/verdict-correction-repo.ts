@@ -10,17 +10,33 @@
  */
 
 import { fail, ok, type Result } from '../../shared/result.js';
-import { applyCorrection, validateCorrectionInput, type VerdictCorrection } from '../../domain/verdict-correction.js';
+import {
+  applyCorrection,
+  validateCorrectionInput,
+  type VerdictCorrection,
+} from '../../domain/verdict-correction.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
 import { securityVerdictHistoryRepo } from './security-verdict-history.js';
 
 const STORAGE_KEY = 'security_verdict_corrections';
+
+let recordTail: Promise<void> = Promise.resolve();
+
+function serializeRecord<T>(operation: () => Promise<T>): Promise<T> {
+  const result = recordTail.then(operation, operation);
+  recordTail = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
+}
 
 export type CorrectionFailure =
   | 'not_an_object'
   | 'missing_verdict_id'
   | 'unknown_verdict'
   | 'invalid_classification'
+  | 'invalid_reason'
   | 'storage_read_failed'
   | 'storage_write_failed';
 
@@ -42,7 +58,9 @@ function isCorrection(value: unknown): value is VerdictCorrection {
     typeof c.correctedAt === 'string' &&
     c.source === 'user' &&
     typeof c.correctedClassification === 'string' &&
-    (ALLOWED_SECURITY_CLASSIFICATIONS as readonly string[]).includes(c.correctedClassification)
+    (ALLOWED_SECURITY_CLASSIFICATIONS as readonly string[]).includes(c.correctedClassification) &&
+    (c.reasonCode === undefined ||
+      ['incorrect_classification', 'legitimate_context', 'missed_threat'].includes(c.reasonCode as string))
   );
 }
 
@@ -63,6 +81,7 @@ export const verdictCorrectionRepo = {
   },
 
   async record(raw: unknown): Promise<Result<RecordedCorrection, CorrectionFailure>> {
+    return serializeRecord(async () => {
     const verdicts = await securityVerdictHistoryRepo.getAll();
     const knownVerdictIds = new Set(verdicts.filter((v) => v.success).map((v) => v.id));
     const parsed = validateCorrectionInput(raw, knownVerdictIds);
@@ -85,5 +104,6 @@ export const verdictCorrectionRepo = {
       return fail('storage_write_failed');
     }
     return ok({ correction: outcome.correction, changed: true });
+    });
   },
 };

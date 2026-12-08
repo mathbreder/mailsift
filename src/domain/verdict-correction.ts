@@ -17,6 +17,7 @@ export interface VerdictCorrection {
   readonly id: string;
   readonly verdictId: string;
   readonly correctedClassification: SecurityClassification;
+  readonly reasonCode?: CorrectionReasonCode;
   readonly correctedAt: string;
   readonly source: 'user';
 }
@@ -24,13 +25,23 @@ export interface VerdictCorrection {
 export interface CorrectionInput {
   readonly verdictId: string;
   readonly classification: SecurityClassification;
+  readonly reasonCode?: CorrectionReasonCode;
 }
+
+export const CORRECTION_REASON_CODES = [
+  'incorrect_classification',
+  'legitimate_context',
+  'missed_threat',
+] as const;
+
+export type CorrectionReasonCode = (typeof CORRECTION_REASON_CODES)[number];
 
 export type CorrectionInputProblem =
   | 'not_an_object'
   | 'missing_verdict_id'
   | 'unknown_verdict'
-  | 'invalid_classification';
+  | 'invalid_classification'
+  | 'invalid_reason';
 
 export type CorrectionInputResult =
   | { readonly ok: true; readonly value: CorrectionInput }
@@ -44,22 +55,35 @@ function isAllowedClassification(value: unknown): value is SecurityClassificatio
   return typeof value === 'string' && (ALLOWED_SECURITY_CLASSIFICATIONS as readonly string[]).includes(value);
 }
 
+function isAllowedReason(value: unknown): value is CorrectionReasonCode {
+  return typeof value === 'string' && (CORRECTION_REASON_CODES as readonly string[]).includes(value);
+}
+
 /**
  * Checks a correction request from the UI or the background script. Only the
- * verdict id and the classification are read; any other field is ignored.
+ * verdict id, classification and optional reason code are read; free text is
+ * never accepted or persisted.
  */
 export function validateCorrectionInput(
   raw: unknown,
   knownVerdictIds: ReadonlySet<string>
 ): CorrectionInputResult {
   if (!isRecord(raw)) return { ok: false, problem: 'not_an_object' };
-  const { verdictId, classification } = raw;
+  const { verdictId, classification, reasonCode } = raw;
   if (typeof verdictId !== 'string' || verdictId.trim() === '') {
     return { ok: false, problem: 'missing_verdict_id' };
   }
   if (!knownVerdictIds.has(verdictId)) return { ok: false, problem: 'unknown_verdict' };
   if (!isAllowedClassification(classification)) return { ok: false, problem: 'invalid_classification' };
-  return { ok: true, value: { verdictId, classification } };
+  if (reasonCode !== undefined && !isAllowedReason(reasonCode)) return { ok: false, problem: 'invalid_reason' };
+  return {
+    ok: true,
+    value: {
+      verdictId,
+      classification,
+      ...(reasonCode === undefined ? {} : { reasonCode }),
+    },
+  };
 }
 
 export interface ApplyCorrectionOutcome {
@@ -70,7 +94,7 @@ export interface ApplyCorrectionOutcome {
 
 /**
  * Appends a correction unless the same verdict was already corrected to the same
- * classification, in which case the existing record is returned and nothing changes.
+ * classification and reason, in which case the existing record is returned and nothing changes.
  */
 export function applyCorrection(
   corrections: readonly VerdictCorrection[],
@@ -79,7 +103,10 @@ export function applyCorrection(
   makeId: () => string
 ): ApplyCorrectionOutcome {
   const existing = corrections.find(
-    (c) => c.verdictId === input.verdictId && c.correctedClassification === input.classification
+    (c) =>
+      c.verdictId === input.verdictId &&
+      c.correctedClassification === input.classification &&
+      c.reasonCode === input.reasonCode
   );
   if (existing) return { changed: false, correction: existing, corrections: [...corrections] };
 
@@ -87,6 +114,7 @@ export function applyCorrection(
     id: makeId(),
     verdictId: input.verdictId,
     correctedClassification: input.classification,
+    ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
     correctedAt,
     source: 'user',
   };
