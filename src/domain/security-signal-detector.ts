@@ -65,6 +65,8 @@ export interface SecuritySignalInput {
    * score are computed exactly as before address-level trust existed.
    */
   addressTrust?: AddressTrustInput;
+  /** Extraction coverage only; never contributes to risk score or signal selection. */
+  contentCoverage?: { text: 'analyzed' | 'truncated' | 'absent' | 'malformed'; html: 'analyzed' | 'truncated' | 'absent'; mime: 'analyzed' | 'truncated' | 'malformed' };
 }
 
 /** Below this score, the AI may not escalate to a phishing/suspicious verdict. */
@@ -625,6 +627,7 @@ export function detectSecuritySignals(
     linkAnalyzed: extractLinkDomains(input.links).length,
     attachmentTotal: input.attachmentNames.length,
     attachmentInspected: input.attachmentNames.length,
+    content: input.contentCoverage,
   });
 
   return { signals: finalSignals, riskScore, coverage };

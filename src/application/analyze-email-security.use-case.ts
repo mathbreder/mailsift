@@ -296,6 +296,7 @@ export class AnalyzeEmailSecurityUseCase {
           body: securityBody,
           links: email.links,
           attachmentNames: email.attachmentNames,
+          contentCoverage: email.contentCoverage,
           authenticationResults: email.authenticationResults,
           trustedAuthServIds: authSettings.trustedAuthServIds,
           addressTrust: {

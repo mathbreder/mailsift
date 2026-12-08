@@ -95,6 +95,45 @@ describe('buildAnalysisCoverage', () => {
     });
     expect(coverage.level).toBe('unknown');
   });
+
+  it.each([
+    ['truncated text', { text: 'truncated', html: 'absent', mime: 'analyzed' }],
+    ['absent text', { text: 'absent', html: 'absent', mime: 'analyzed' }],
+    ['malformed MIME', { text: 'malformed', html: 'unknown', mime: 'malformed' }],
+    ['truncated HTML', { text: 'analyzed', html: 'truncated', mime: 'analyzed' }],
+    ['unknown MIME', { text: 'analyzed', html: 'absent', mime: 'unknown' }],
+  ] as const)('records %s as partial content coverage', (_label, content) => {
+    const coverage = buildAnalysisCoverage({ ...ZERO_FACTS, authenticationVerified: true, content });
+    expect(coverage.level).toBe('partial');
+    expect(coverage.content).toEqual(content);
+  });
+
+  it('keeps content coverage independent from authentication and risk decisions', () => {
+    const withContent: SecuritySignalInput = {
+      ...BASE_INPUT,
+      contentCoverage: { text: 'absent', html: 'absent', mime: 'analyzed' },
+    };
+    const withoutContent: SecuritySignalInput = { ...BASE_INPUT };
+    const observed = detectSecuritySignals(withContent, undefined, lookupPublicSuffix);
+    const baseline = detectSecuritySignals(withoutContent, undefined, lookupPublicSuffix);
+    expect(observed.riskScore).toBe(baseline.riskScore);
+    expect(observed.signals).toEqual(baseline.signals);
+    expect(observed.coverage).toMatchObject({ level: 'unknown', content: withContent.contentCoverage });
+  });
+
+  it('retains absent-content metadata beside a zero score without changing policy', () => {
+    const result = detectSecuritySignals({
+      ...BASE_INPUT,
+      authenticationResults: AUTH_OK,
+      trustedAuthServIds: TRUSTED_AUTH,
+      contentCoverage: { text: 'absent', html: 'absent', mime: 'analyzed' },
+    }, undefined, lookupPublicSuffix);
+    expect(result.riskScore).toBe(0);
+    expect(result.coverage.content?.text).toBe('absent');
+    expect(result.coverage.level).toBe('partial');
+    // Existing policy still permits this classification. Preventing it requires a product/policy decision.
+    expect(constrainClassification('probably_safe', result.riskScore, result.signals, result.coverage).classification).toBe('probably_safe');
+  });
 });
 
 describe('parseAnalysisCoverage (malformed and legacy input)', () => {
@@ -116,6 +155,11 @@ describe('parseAnalysisCoverage (malformed and legacy input)', () => {
 
   it('returns the record unchanged when it is well formed', () => {
     expect(parseAnalysisCoverage(COMPLETE_COVERAGE)).toEqual(COMPLETE_COVERAGE);
+  });
+
+  it('reads legacy records without content dimensions unchanged', () => {
+    const legacy = { ...COMPLETE_COVERAGE };
+    expect(parseAnalysisCoverage(legacy)).toEqual(legacy);
   });
 
   it('treats a missing or malformed coverage as unknown for policy decisions', () => {

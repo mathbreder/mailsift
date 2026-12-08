@@ -15,18 +15,19 @@ The module is pure: no network, no `console`, no `browser.storage`, no `localSto
 
 The AI's own `confidence` field (`low`, `medium`, `high`) still exists and keeps its meaning. The policy does not read it.
 
-Coverage has three parts:
+Coverage records authentication, links, attachments and (when supplied by the reader) bounded content extraction:
 
 - `authentication`: `verified` when the trusted `Authentication-Results` header gave at least one evaluable SPF, DKIM or DMARC result, `unverified` otherwise.
 - `links`: `{ total, analyzed }`. A link is analyzed when its href is a parseable absolute URL.
 - `attachments`: `{ total, inspected }`. Attachments are inspected by name only. Bytes are never read, so "inspected" does not mean the content was analyzed.
+- `content`: text, HTML and MIME states (`analyzed`, `truncated`, `absent`, `malformed` or `unknown`). This records extraction only; it does not add risk signals or modify the score.
 
 `level` is derived:
 
 | Level | Rule | Confidence |
 |---|---|---|
 | `unknown` | authentication is `unverified` | `low` |
-| `partial` | authentication is `verified`, and some link or attachment was not analyzed or inspected | `medium` |
+| `partial` | authentication is `verified`, and some link/attachment was not covered or content extraction is truncated, malformed or unknown | `medium` |
 | `complete` | authentication is `verified`, and every link and attachment was covered | `high` |
 
 ## Constraint order (`constrainClassification`)
