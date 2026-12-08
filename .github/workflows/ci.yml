@@ -28,6 +28,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Typecheck tools
+        run: pnpm typecheck:tools
+
       - name: Test
         run: pnpm test
 
