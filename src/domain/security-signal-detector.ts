@@ -14,6 +14,7 @@
 import type { DetectedSignal } from './security-verdict.js';
 import {
   buildAnalysisCoverage,
+  hasAnalyzablePrimaryContent,
   readCoverageLevel,
   type AnalysisCoverage,
 } from './analysis-coverage.js';
@@ -259,7 +260,8 @@ export type ClassificationAdjustmentReason =
   | 'trust_requires_user_mark'
   | 'blocked_overrides_trust'
   | 'critical_evidence_overrides_trust'
-  | 'coverage_unknown';
+  | 'coverage_unknown'
+  | 'primary_content_unavailable';
 
 /**
  * Keeps the AI from escalating or trusting a verdict the deterministic signals
@@ -276,14 +278,14 @@ export type ClassificationAdjustmentReason =
  *      its own From.
  * 2. Below `ESCALATION_SCORE_FLOOR`, `suspicious` and `possible_phishing` become
  *    `probably_safe` (`escalation_unsupported`).
- * 3. Unknown coverage (see `analysis-coverage.ts`) cannot produce `trusted` or
- *    `probably_safe` on its own. Such a verdict becomes `needs_manual_review`
- *    (`coverage_unknown`), unless the user's mark is present.
+ * 3. Unknown authentication coverage cannot produce a safety claim without a
+ *    user trust mark. Incomplete primary content cannot produce one even with
+ *    that mark: absence of analyzed content is not evidence of safety.
  *
  * `signals` defaults to none, so a caller that does not pass it gets the
- * fail-closed behavior: `trusted` is always downgraded. `coverage` is optional:
- * when omitted, rule 3 is not evaluated. When given but malformed, it counts as
- * unknown.
+ * fail-closed behavior: `trusted` is always downgraded. `coverage` remains
+ * optional for source compatibility, but an omitted or malformed record cannot
+ * support a safety claim.
  */
 export function constrainClassification<T extends string>(
   classification: T,
@@ -322,6 +324,10 @@ export function constrainClassification<T extends string>(
   }
 
   const safetyClaim = current === 'trusted' || current === 'probably_safe';
+  if (safetyClaim && (coverage === undefined || !hasAnalyzablePrimaryContent(coverage))) {
+    current = 'needs_manual_review';
+    reason = 'primary_content_unavailable';
+  }
   if (coverage !== undefined && safetyClaim && !userTrusted && readCoverageLevel(coverage) === 'unknown') {
     current = 'needs_manual_review';
     reason = 'coverage_unknown';

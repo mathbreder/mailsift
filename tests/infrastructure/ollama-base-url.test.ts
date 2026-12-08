@@ -34,7 +34,7 @@ describe('Ollama client: configured baseUrl reaches the bridge', () => {
     const chat = vi.fn(async () => ({ ok: true, content: 'x' }));
     vi.stubGlobal('browser', { ollamaBridge: { chat } });
     await new ExperimentOllamaClient().chat({ model: 'm', prompt: 'p' });
-    expect(chat).toHaveBeenCalledWith({ model: 'm', prompt: 'p' });
+    expect(chat).toHaveBeenCalledWith(expect.objectContaining({ model: 'm', prompt: 'p', requestId: expect.any(String) }));
   });
 
   it('refuses an external baseUrl before any network call', async () => {

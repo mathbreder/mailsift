@@ -18,4 +18,19 @@ describe('fixture count in the published catalog', () => {
   it('splits 60 requests evenly across the fixtures', () => {
     expect(60 % SYNTHETIC_FIXTURES.length).toBe(0);
   });
+
+  it('records separate accuracy rates, denominators and distinct fixture counts', () => {
+    const runs = (catalog as unknown as { runs: Array<Record<string, number>> }).runs;
+    for (const run of runs) {
+      expect(run.accuracyDenominator).toBe(run.successes);
+      expect(run.accuracyAllRequestsDenominator).toBe(run.requests);
+      expect(run.schemaValidDenominator).toBe(run.successes);
+      expect(run.failureRateDenominator).toBe(run.requests);
+      expect(run.accuracy).toBeCloseTo(run.correctResponses / run.successes, 4);
+      expect(run.accuracyAllRequests).toBeCloseTo(run.correctResponses / run.requests, 4);
+      expect(run.failedRequests).toBe(run.requests - run.successes);
+      expect(run.fixtureCount).toBe(SYNTHETIC_FIXTURES.length);
+      expect(run.distinctFixturesUsed).toBe(SYNTHETIC_FIXTURES.length);
+    }
+  });
 });

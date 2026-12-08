@@ -20,6 +20,7 @@ const { processQueuedEmail } = await import('../../../src/infrastructure/schedul
 const { autoAnalysisStateRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-state');
 const { autoAnalysisQueueRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-queue');
 const { autoAnalysisSessionRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-session');
+const { retryFailedStages } = await import('../../../src/infrastructure/scheduling/auto-analysis-actions');
 
 const ID = '<synthetic-sched-0001@example.com>';
 const WHERE = { accountId: 'account-synthetic', folderPath: '/Inbox' };
@@ -43,7 +44,15 @@ const SEC_BLOCKED: SecurityOutcome = { outcome: 'error', errorKind: 'blocked', e
 
 async function setSettings(settings: Record<string, unknown>): Promise<void> {
   await stub.storage.local.set({
-    ai_settings: { provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'm', timeout: 30, myEmails: [], ...settings },
+    ai_settings: {
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'm',
+      timeout: 30,
+      myEmails: [],
+      llamacppBaseUrl: 'http://127.0.0.1:8080',
+      ...settings,
+    },
   });
 }
 
@@ -413,6 +422,59 @@ describe('pause gates the scheduled tick (#29)', () => {
 
       expect(calls).toEqual([]);
       expect(await autoAnalysisQueueRepo.contains(ID)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('retry does not duplicate a message owned by the scheduled worker (#29)', () => {
+  it('rejects retry while security is in progress after the organizational stage failed', async () => {
+    const { runAutoAnalysisTick } = await import('../../../src/infrastructure/scheduling/auto-analysis-scheduler');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 7, 12, 0));
+    let announceSecurity!: () => void;
+    let releaseSecurity!: (outcome: SecurityOutcome) => void;
+    const securityStarted = new Promise<void>((resolve) => { announceSecurity = resolve; });
+    security.execute.mockImplementation(async () => {
+      calls.push('security');
+      announceSecurity();
+      return new Promise<SecurityOutcome>((resolve) => { releaseSecurity = resolve; });
+    });
+    orgOutcome = ORG_CONTENT;
+    await autoAnalysisStateRepo.incrementStageAttempts(ID, 'organizational', WHERE.accountId, WHERE.folderPath);
+    await autoAnalysisStateRepo.incrementStageAttempts(ID, 'organizational', WHERE.accountId, WHERE.folderPath);
+    await autoAnalysisStateRepo.setStageState(ID, 'organizational', { state: 'not_analyzed', ...WHERE });
+    await stub.storage.local.set({
+      auto_analysis_settings: {
+        enabled: true,
+        startTime: '00:00',
+        endTime: '23:59',
+        activeDays: [0, 1, 2, 3, 4, 5, 6],
+        batchLimitPerRun: 50,
+        intervalBetweenAnalysesSeconds: 0,
+      },
+    });
+    await autoAnalysisQueueRepo.enqueue(ITEM);
+
+    try {
+      const tick = runAutoAnalysisTick(
+        org as unknown as ClassifySelectedEmailUseCase,
+        security as unknown as AnalyzeEmailSecurityUseCase,
+        keepalive
+      );
+      await securityStarted;
+
+      expect((await stage('organizational'))).toMatchObject({ state: 'failed', attempts: 3 });
+      expect((await stage('security'))?.state).toBe('in_progress');
+      expect(await retryFailedStages(ID)).toEqual({ success: false, error: 'in_progress' });
+      expect(await autoAnalysisQueueRepo.size()).toBe(0);
+
+      releaseSecurity(SEC_OK);
+      await tick;
+      expect((await stage('security'))?.state).toBe('analyzed');
+      expect(await retryFailedStages(ID)).toEqual({ success: true });
+      expect((await autoAnalysisQueueRepo.getAll()).map((item) => item.headerMessageId)).toEqual([ID]);
     } finally {
       vi.useRealTimers();
     }

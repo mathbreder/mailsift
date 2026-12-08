@@ -18,7 +18,7 @@ Ferramenta de desenvolvimento em `tools/benchmarks/local-models/`. Não faz part
 
 ## Resultados
 
-Schema válido: respostas que passaram no validador ÷ respostas com conteúdo (`successes`). Acurácia sintética: acertos ÷ respostas com conteúdo (`successes`); respostas fora do schema contam como erro. Cada rodada tem 3 trials de 20 requisições (60 no total), em 13 fixtures sintéticas. Latências em segundos: frio é a primeira requisição de cada trial; quente, as demais. Definições completas e contagem em `src/shared/benchmarks/local-models.json` (`metricDefinitions`) e na seção "Contagem de fixtures e denominadores".
+Schema válido: respostas que passaram no validador ÷ respostas com conteúdo (`successes`). Acurácia sintética: acertos ÷ respostas com conteúdo (`successes`); respostas fora do schema contam como erro. Cada rodada tem 3 trials de 20 requisições (60 no total), com 12 fixtures sintéticas. Latências em segundos: frio é a primeira requisição de cada trial; quente, as demais. Definições completas e contagem em `src/shared/benchmarks/local-models.json` (`metricDefinitions`) e na seção "Contagem de fixtures e denominadores".
 
 | Modelo | Runtime | Limite de saída | Requisições | Schema válido | Acurácia sintética | p50 frio | p50 quente | p95 quente | Ranking |
 |---|---|---|---|---|---|---|---|---|---|
@@ -156,7 +156,7 @@ Resultado: a #87 pode ser fechada após a integração, com os itens de orçamen
 - O harness define 12 fixtures sintéticas, `fx-01` a `fx-12`, em `tools/benchmarks/local-models/fixtures.ts`. O histórico do arquivo nunca teve uma `fx-13`.
 - Uma versão anterior deste documento e da interface dizia 13 casos. Isso era um erro de contagem e foi corrigido. Um teste compara a contagem do catálogo com `SYNTHETIC_FIXTURES`.
 - Cada cenário tem 3 trials de 20 requisições, ou seja, 60. A requisição de índice `r` usa a fixture `r mod 12`, contando `r` globalmente na rodada. Como 60 é múltiplo de 12, cada fixture aparece exatamente 5 vezes.
-- Denominadores: schema válido = respostas válidas ÷ `successes`; acurácia = acertos ÷ `successes`; taxa de falha = falhas ÷ `requests`. `successes` são as respostas com conteúdo do runtime; exclui timeouts, erros HTTP, respostas vazias e respostas truncadas.
+- Denominadores registrados pelo runner: schema válido = respostas válidas ÷ `successes`; acurácia entre respostas com conteúdo = acertos ÷ `successes`; acurácia sobre todas as requisições = acertos ÷ `requests` (falhas contam como incorretas); taxa de falha = falhas ÷ `requests`. `successes` são respostas com conteúdo do runtime; excluem timeouts, erros HTTP, respostas vazias e respostas truncadas. O JSON e CSV também registram numeradores, denominadores e fixtures disponíveis/distintas efetivamente usadas.
 - Exemplo verificado: o GGUF de origem desconhecida, com 60 `successes`, teve schema válido de 0,9167 (55 respostas válidas) e acurácia de 0,8333 (50 acertos). A acurácia é 50 ÷ 60, não 55 ÷ 60.
 - Latência: cold é a primeira requisição de cada trial (3 amostras por cenário); warm são as demais (57 amostras com 60 requisições).
 ## Limitações dos dados

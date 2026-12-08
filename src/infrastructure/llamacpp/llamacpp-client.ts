@@ -28,11 +28,18 @@ export class LlamaCppClient implements OllamaClient {
 
   async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
     const controller = new AbortController();
-    const outcome = await this.provider.generateText(
-      { schemaId: this.schemaId, prompt: request.prompt },
-      controller.signal
-    );
-    return this.toResult(outcome);
+    const abortFromPolicy = (): void => controller.abort();
+    if (request.signal?.aborted) controller.abort();
+    else request.signal?.addEventListener('abort', abortFromPolicy, { once: true });
+    try {
+      const outcome = await this.provider.generateText(
+        { schemaId: this.schemaId, prompt: request.prompt },
+        controller.signal
+      );
+      return this.toResult(outcome);
+    } finally {
+      request.signal?.removeEventListener('abort', abortFromPolicy);
+    }
   }
 
   private toResult(outcome: LlamaCppOutcome<string>): OllamaChatResult {

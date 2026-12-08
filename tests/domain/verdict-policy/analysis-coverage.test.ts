@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analysisConfidenceOf,
   buildAnalysisCoverage,
+  hasAnalyzablePrimaryContent,
   parseAnalysisConfidence,
   parseAnalysisCoverage,
   readCoverageLevel,
@@ -30,11 +31,19 @@ const ZERO_FACTS = {
 const UNKNOWN_COVERAGE: AnalysisCoverage = buildAnalysisCoverage({
   ...ZERO_FACTS,
   authenticationVerified: false,
+  content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
 });
 
 const COMPLETE_COVERAGE: AnalysisCoverage = buildAnalysisCoverage({
   ...ZERO_FACTS,
   authenticationVerified: true,
+  content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
+});
+
+const INCOMPLETE_CONTENT = (text: 'truncated' | 'absent' | 'malformed' | 'unknown') => buildAnalysisCoverage({
+  ...ZERO_FACTS,
+  authenticationVerified: true,
+  content: { text, html: 'absent', mime: 'analyzed' },
 });
 
 const BASE_INPUT: SecuritySignalInput = {
@@ -43,6 +52,7 @@ const BASE_INPUT: SecuritySignalInput = {
   body: 'Segue o relatório sintético.',
   links: [],
   attachmentNames: [],
+  contentCoverage: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
 };
 
 describe('buildAnalysisCoverage', () => {
@@ -52,6 +62,7 @@ describe('buildAnalysisCoverage', () => {
       authentication: 'unverified',
       links: { total: 0, analyzed: 0 },
       attachments: { total: 0, inspected: 0 },
+      content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
     });
     expect(analysisConfidenceOf(UNKNOWN_COVERAGE)).toBe('low');
   });
@@ -83,6 +94,16 @@ describe('buildAnalysisCoverage', () => {
       attachmentInspected: 0,
     });
     expect(coverage.level).toBe('partial');
+  });
+
+  it('does not mark MIME coverage absent as complete', () => {
+    const coverage = buildAnalysisCoverage({
+      ...ZERO_FACTS,
+      authenticationVerified: true,
+      content: { text: 'analyzed', html: 'absent', mime: 'absent' },
+    });
+    expect(coverage.level).toBe('partial');
+    expect(hasAnalyzablePrimaryContent(coverage)).toBe(false);
   });
 
   it('keeps unknown coverage unknown even when links and attachments were all analyzed', () => {
@@ -137,6 +158,42 @@ describe('buildAnalysisCoverage', () => {
     expect(result.coverage.content?.text).toBe('absent');
     expect(result.coverage.level).toBe('partial');
   });
+
+  it.each(['truncated', 'absent', 'malformed', 'unknown'] as const)(
+    'does not treat %s primary text as sufficient for a safety claim',
+    (text) => {
+      const coverage = INCOMPLETE_CONTENT(text);
+      expect(hasAnalyzablePrimaryContent(coverage)).toBe(false);
+      expect(constrainClassification('probably_safe', 0, [], coverage)).toMatchObject({
+        classification: 'needs_manual_review',
+        reason: 'primary_content_unavailable',
+      });
+    }
+  );
+
+  it.each([
+    ['truncated HTML', { text: 'analyzed', html: 'truncated', mime: 'analyzed' }],
+    ['malformed MIME', { text: 'analyzed', html: 'absent', mime: 'malformed' }],
+    ['unknown MIME', { text: 'analyzed', html: 'absent', mime: 'unknown' }],
+  ] as const)('blocks safety claims for %s without changing supported risk', (_label, content) => {
+    const coverage = buildAnalysisCoverage({ ...ZERO_FACTS, authenticationVerified: true, content });
+    expect(constrainClassification('probably_safe', 0, [], coverage).classification).toBe('needs_manual_review');
+    expect(constrainClassification('possible_phishing', 61, [], coverage).classification).toBe('possible_phishing');
+  });
+
+  it('does not let an explicit trust mark replace unavailable primary content', () => {
+    const mark = {
+      code: 'known_trusted_sender',
+      label: 'Remetente confiável marcado pelo usuário',
+      severity: 'info' as const,
+      scoreImpact: -40,
+      explanation: 'marca sintética',
+    };
+    expect(constrainClassification('trusted', 0, [mark], INCOMPLETE_CONTENT('absent'))).toMatchObject({
+      classification: 'needs_manual_review',
+      reason: 'primary_content_unavailable',
+    });
+  });
 });
 
 describe('parseAnalysisCoverage (malformed and legacy input)', () => {
@@ -160,9 +217,30 @@ describe('parseAnalysisCoverage (malformed and legacy input)', () => {
     expect(parseAnalysisCoverage(COMPLETE_COVERAGE)).toEqual(COMPLETE_COVERAGE);
   });
 
+  it.each([
+    ['complete with unverified authentication', { ...COMPLETE_COVERAGE, authentication: 'unverified' }],
+    ['partial with unverified authentication', { ...COMPLETE_COVERAGE, level: 'partial', authentication: 'unverified' }],
+    ['unknown with verified authentication', { ...COMPLETE_COVERAGE, level: 'unknown' }],
+    ['complete with unanalyzed links', { ...COMPLETE_COVERAGE, links: { total: 2, analyzed: 1 } }],
+    ['complete with uninspected attachments', { ...COMPLETE_COVERAGE, attachments: { total: 2, inspected: 1 } }],
+    ['complete with missing primary text', { ...COMPLETE_COVERAGE, content: { text: 'absent', html: 'absent', mime: 'analyzed' } }],
+  ] as const)('rejects contradictory coverage: %s', (_label, raw) => {
+    expect(parseAnalysisCoverage(raw)).toBeUndefined();
+    expect(readCoverageLevel(raw)).toBe('unknown');
+    expect(constrainClassification('probably_safe', 0, [], raw as AnalysisCoverage)).toMatchObject({
+      classification: 'needs_manual_review',
+    });
+  });
+
   it('reads legacy records without content dimensions unchanged', () => {
     const legacy = { ...COMPLETE_COVERAGE };
+    delete legacy.content;
     expect(parseAnalysisCoverage(legacy)).toEqual(legacy);
+    expect(hasAnalyzablePrimaryContent(legacy)).toBe(false);
+    expect(constrainClassification('probably_safe', 0, [], legacy)).toMatchObject({
+      classification: 'needs_manual_review',
+      reason: 'primary_content_unavailable',
+    });
   });
 
   it('treats a missing or malformed coverage as unknown for policy decisions', () => {
@@ -247,10 +325,11 @@ describe('unknown coverage never produces trusted or probably_safe on its own', 
     });
   });
 
-  it('does not evaluate coverage when the caller does not pass it (legacy callers)', () => {
+  it('fails closed when a legacy caller omits coverage', () => {
     expect(constrainClassification('probably_safe', 0, [])).toEqual({
-      classification: 'probably_safe',
-      adjusted: false,
+      classification: 'needs_manual_review',
+      adjusted: true,
+      reason: 'primary_content_unavailable',
     });
   });
 

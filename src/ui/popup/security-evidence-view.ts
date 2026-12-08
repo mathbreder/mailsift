@@ -14,6 +14,7 @@ import type {
   AuthenticationCoverage,
   CoverageLevel,
 } from '../../domain/analysis-coverage.js';
+import { parseAnalysisCoverage } from '../../domain/analysis-coverage.js';
 import {
   readAuthenticationFailure,
   readHistorySignals,
@@ -125,6 +126,12 @@ function attachmentsText(pair: CountPair, locale: DisplayLocale): string {
 export function buildEvidenceView(entry: StoredEvidenceFields, locale: DisplayLocale = 'pt'): EvidenceView {
   const texts = DISPLAY_TEXTS[locale];
   const coverage = isRecord(entry.coverage) ? entry.coverage : undefined;
+  const parsedCoverage = parseAnalysisCoverage(entry.coverage);
+  const legacyLevelOnly = coverage !== undefined &&
+    Object.keys(coverage).length === 1 &&
+    Object.prototype.hasOwnProperty.call(coverage, 'level') &&
+    typeof coverage.level === 'string' &&
+    Object.prototype.hasOwnProperty.call(texts.coverageLevel, coverage.level);
   const links = readCountPair(coverage?.links, 'analyzed');
   const attachments = readCountPair(coverage?.attachments, 'inspected');
 
@@ -132,7 +139,11 @@ export function buildEvidenceView(entry: StoredEvidenceFields, locale: DisplayLo
     authentication: labelOf(coverage?.authentication, texts.authentication, texts.notRecorded),
     links: links ? linksText(links, locale) : texts.notRecorded,
     attachments: attachments ? attachmentsText(attachments, locale) : texts.notRecorded,
-    coverageLevel: labelOf(coverage?.level, texts.coverageLevel, texts.notRecorded),
+    coverageLevel: labelOf(
+      parsedCoverage?.level ?? (legacyLevelOnly ? coverage?.level : undefined),
+      texts.coverageLevel,
+      texts.notRecorded
+    ),
     analysisConfidence: labelOf(entry.analysisConfidence, texts.analysisConfidence, texts.notRecorded),
   };
 }

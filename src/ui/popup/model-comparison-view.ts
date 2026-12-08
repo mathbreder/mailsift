@@ -47,6 +47,7 @@ export interface CatalogRun {
   readonly requests: number | null;
   readonly schemaValidRate: number | null;
   readonly accuracy: number | null;
+  readonly accuracyAllRequests: number | null;
   readonly warmP50Ms: number | null;
   readonly warmP95Ms: number | null;
   readonly maxOutputTokens: number | null;
@@ -99,6 +100,7 @@ export interface ComparisonRow {
   readonly dataNote: string;
   readonly schemaValidRate: number | null;
   readonly accuracy: number | null;
+  readonly accuracyAllRequests: number | null;
   readonly warmP50Ms: number | null;
   readonly tierLabel: string | null;
   readonly caveats: readonly string[];
@@ -255,7 +257,8 @@ export const STATIC_TEXTS: Record<DisplayLocale, Record<string, string>> = {
     'compare.colAccuracy': 'Acurácia sintética',
     'compare.colLatency': 'p50 quente',
     'compare.colReading': 'Leitura condicional',
-    'compare.tableNote': 'Acurácia sintética = acertos ÷ respostas com conteúdo (respostas fora do schema contam como erro). Schema válido = respostas válidas ÷ respostas com conteúdo. 13 fixtures sintéticas, 60 requisições por combinação. Resultados versionados em src/shared/benchmarks/local-models.json.',
+    'compare.colAccuracyAllRequests': 'Acurácia (todas as requisições)',
+    'compare.tableNote': 'Acurácia com conteúdo = acertos ÷ respostas com conteúdo; em todas as requisições = acertos ÷ requisições, incluindo falhas como erros. Schema válido usa respostas com conteúdo; falhas usam todas as requisições. 12 fixtures sintéticas, 60 requisições por combinação. Resultados versionados em src/shared/benchmarks/local-models.json.',
   },
   en: {
     'compare.summary': 'Which model should I use?',
@@ -282,7 +285,8 @@ export const STATIC_TEXTS: Record<DisplayLocale, Record<string, string>> = {
     'compare.colAccuracy': 'Synthetic accuracy',
     'compare.colLatency': 'p50 warm',
     'compare.colReading': 'Conditional reading',
-    'compare.tableNote': 'Synthetic accuracy = correct answers ÷ successful responses (responses outside the schema count as incorrect). Schema valid = schema-valid responses ÷ successful responses. 13 synthetic fixtures, 60 requests per combination. Versioned results in src/shared/benchmarks/local-models.json.',
+    'compare.colAccuracyAllRequests': 'Accuracy (all requests)',
+    'compare.tableNote': 'Accuracy with content = correct answers ÷ responses with content; over all requests = correct answers ÷ requests, with failures counted as incorrect. Schema validity uses responses with content; failures use all requests. 12 synthetic fixtures, 60 requests per combination. Versioned results in src/shared/benchmarks/local-models.json.',
   },
 };
 
@@ -390,6 +394,7 @@ function rowsForModel(
       dataNote: note,
       schemaValidRate: status === 'measured' ? run?.schemaValidRate ?? null : null,
       accuracy: status === 'measured' ? run?.accuracy ?? null : null,
+      accuracyAllRequests: status === 'measured' ? run?.accuracyAllRequests ?? null : null,
       warmP50Ms: status === 'measured' ? run?.warmP50Ms ?? null : null,
       tierLabel: model.recommendation ? texts.tier[model.recommendation.tier] : null,
       caveats,

@@ -105,27 +105,26 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
           stats.scanned++;
 
           const headerMessageId = message.headerMessageId;
-          const terminal = await autoAnalysisStateRepo.isTerminal(headerMessageId, aiAvailable);
-          if (terminal) {
-            stats.terminal++;
-            continue;
-          }
-
-          const alreadyQueued = await autoAnalysisQueueRepo.contains(headerMessageId);
-          if (alreadyQueued) {
-            stats.queued++;
-            continue;
-          }
-
-          await autoAnalysisQueueRepo.enqueue({
+          const queuedItem = {
             headerMessageId,
             accountId,
             folderPath,
             subject: typeof message.subject === 'string' ? message.subject : undefined,
             sender: typeof message.author === 'string' ? message.author : undefined,
+          };
+          const result = await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
+            if (queue.some((item) => item.headerMessageId === headerMessageId)) return 'queued' as const;
+            if (await autoAnalysisStateRepo.isTerminal(headerMessageId, aiAvailable)) return 'terminal' as const;
+            queue.push(queuedItem);
+            await commit();
+            return 'enqueued' as const;
           });
-          stats.enqueued++;
-          added++;
+          if (result === 'terminal') stats.terminal++;
+          else if (result === 'queued') stats.queued++;
+          else {
+            stats.enqueued++;
+            added++;
+          }
         }
 
         if (added >= REFILL_CHUNK_SIZE || page.id === null) break;

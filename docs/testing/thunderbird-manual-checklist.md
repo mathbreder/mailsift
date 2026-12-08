@@ -10,7 +10,7 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 
 - Usar o build Integrated: `pnpm package`, carregando `dist/manifest.json` por Debug Add-ons ou instalando `dist/packages/mailsift-integrated.xpi`.
 - Usar apenas e-mails sintéticos, com domínios example.com, example.net e example.org. Não colar assuntos, remetentes, endereços ou corpo de e-mail reais neste documento, em capturas ou em issues.
-- Preencher data, executor, versão do Thunderbird e sistema operacional em cada item executado.
+- Preencher data, executor, versão do Thunderbird e sistema operacional em cada item executado. Em cenários com runtime, registrar também provedor, modelo e versão exata do runtime/modelo; separar uma linha por combinação testada.
 - Status permitidos: pendente (padrão), aprovado, reprovado, bloqueado. Alterar o status só depois da execução.
 - Falhas viram issue, sem dados pessoais, citando o ID do item e o hash do commit do build.
 - A linha Origem aponta a issue que registrou a pendência. Em Referências, SM-xx são cenários da matriz de smoke test; códigos como B1, C3 ou 15.2.1 são do documento local de pendências.
@@ -23,7 +23,7 @@ Nenhum item foi executado. Todos os 79 itens nascem com status pendente e campos
 | Prioridade | Itens | Critério |
 |---|---|---|
 | P0 | 20 | Segurança e privacidade: offline sem rede, instalação limpa, ponte e loopback, migração sem credencial, aviso e bloqueio de injeção. |
-| P1 | 35 | Confiabilidade: Ollama e llama.cpp funcionais, histórico, falha sem IA, memória. |
+| P1 | 35 | Confiabilidade: Ollama e llama.cpp funcionais, histórico, falha sem IA, memória e rollout/rollback. |
 | P2 | 20 | Interface e acessibilidade. |
 | P3 | 4 | Desejável: itens cosméticos ou inferidos, sem impacto de segurança ou confiabilidade. |
 | Total | 79 | |
@@ -1190,7 +1190,7 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 - **Área:** ollama
 - **Depende de:** TB-OLL-01
 - **Automatizável:** sim-integração-node. A falha de conexão com mensagem amigável é simulável com a ponte falsa. Teste: tests/infrastructure/experiment-ollama-client.test.ts.
-- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#39](https://github.com/mathbreder/mailsift/issues/39)
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#39](https://github.com/mathbreder/mailsift/issues/39), [#90](https://github.com/mathbreder/mailsift/issues/90)
 - **Referências:** B5, E3
 - **Pré-condição:** Modo local, Ollama encerrado.
 
@@ -1200,11 +1200,11 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 2. Abra o histórico e confira o veredito de segurança.
 3. Confira os logs.
 
-**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
+**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica o veredito exclusivamente determinístico e deve mostrar o motivo fixo `ai_unavailable` para runtime indisponível/modelo inexistente, com texto localizado em PT-BR/EN. O log/histórico não apresenta corpo HTTP nem resposta bruta da IA. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
 
-| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
-|---|---|---|---|---|---|
-| | | | | | |
+| Data | Executor | Runtime/provedor | Modelo/tag | Versão do runtime | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
 
 ### TB-OLL-06: Modelo inexistente
 
@@ -1213,7 +1213,7 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 - **Área:** ollama
 - **Depende de:** TB-OLL-01
 - **Automatizável:** sim-integração-node. A resposta de modelo inexistente é simulável com a ponte falsa. Teste: tests/infrastructure/experiment-ollama-client.test.ts.
-- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38)
+- **Origem:** [#38](https://github.com/mathbreder/mailsift/issues/38), [#90](https://github.com/mathbreder/mailsift/issues/90)
 - **Referências:** B6
 - **Pré-condição:** Ollama ligado.
 
@@ -1224,11 +1224,11 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 3. Confira o histórico e os logs.
 4. Restaure o modelo.
 
-**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
+**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica o veredito exclusivamente determinístico e deve mostrar o motivo fixo `ai_unavailable` para runtime indisponível/modelo inexistente, com texto localizado em PT-BR/EN. O log/histórico não apresenta corpo HTTP nem resposta bruta da IA. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
 
-| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
-|---|---|---|---|---|---|
-| | | | | | |
+| Data | Executor | Runtime/provedor | Modelo/tag | Versão do runtime | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
 
 ### TB-OLL-07: Tráfego só para loopback durante a classificação
 
@@ -1349,7 +1349,7 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 - **Área:** llamacpp
 - **Depende de:** TB-LCP-01
 - **Automatizável:** sim-integração-node. O servidor parado é simulável com o adaptador e a ponte falsa. Teste: tests/infrastructure/llamacpp-adapter.test.ts.
-- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75)
+- **Origem:** [#75](https://github.com/mathbreder/mailsift/issues/75), [#90](https://github.com/mathbreder/mailsift/issues/90)
 - **Referências:** 15.2.3
 - **Pré-condição:** Runtime llamacpp selecionado, llama-server encerrado.
 
@@ -1358,11 +1358,11 @@ Os caminhos em Teste apontam para arquivos existentes em tests/ ou, quando marca
 1. Classifique um e-mail.
 2. Confira o histórico e os logs.
 
-**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
+**Resultado esperado:** Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica o veredito exclusivamente determinístico e deve mostrar o motivo fixo `ai_unavailable` para runtime indisponível/modelo inexistente, com texto localizado em PT-BR/EN. O log/histórico não apresenta corpo HTTP nem resposta bruta da IA. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada.
 
-| Data | Executor | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
-|---|---|---|---|---|---|
-| | | | | | |
+| Data | Executor | Runtime/provedor | Modelo/tag | Versão do runtime | Versão do Thunderbird | Sistema operacional | Resultado | Observações |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
 
 ### TB-LCP-06: Sem fallback para o Ollama
 
@@ -2060,6 +2060,7 @@ Issues abertas com pendência manual:
 | [#77](https://github.com/mathbreder/mailsift/issues/77) | aberta | Nenhum item manual: avaliação ainda sem implementação (decisão pendente) |
 | [#78](https://github.com/mathbreder/mailsift/issues/78) | aberta | TB-LCP-08 |
 | [#83](https://github.com/mathbreder/mailsift/issues/83) | aberta | TB-INJ-08 |
+| [#90](https://github.com/mathbreder/mailsift/issues/90) | aberta | TB-SEC-ROLLOUT-01; gates de runtime e segurança; EXP-02..05 em docs/epics/pendencias-testes-manuais.md |
 
 Issues fechadas com pendência manual registrada:
 
@@ -2094,3 +2095,27 @@ Issues fechadas com pendência manual registrada:
 | SM-14 | TB-POP-06 |
 | SM-15 | TB-POP-05 |
 | SM-16 | TB-INS-01, TB-INS-02 |
+
+### TB-SEC-ROLLOUT-01 — Matriz rollout/privacidade e rollback (#89)
+- Status: pendente de execução manual no Thunderbird; automatização unitária deve passar antes.
+- Instalação limpa: confirmar privacidade offline e rollout advisory; não ocorre chamada local.
+- Privacidade local com shadow: confirmar candidato oculto e que não há etiqueta/notificação baseada nele.
+- Comparison e advisory: confirmar rótulos de origem e separação clara do veredito determinístico.
+- Production exige escolha explícita; verificar que ação automática permanece opt-in e cada ação segue evidência/veredito determinístico específico.
+- Durante uma resposta local pendente, ativar rollback; confirmar que o resultado antigo não altera etiqueta, histórico efetivo, notificação nem move/marca lixo depois da mudança.
+- Confirmar que rollback preserva preferências, histórico, correções, proveniência e classificação organizacional local independentemente autorizada; reiniciar e confirmar persistência do rollback.
+- Confirmar restauração somente por ação explícita e que configuração não dispara reanálise retroativa.
+- Não usar e-mails reais; documentar build hash, Thunderbird, sistema e resultado.
+#### Matriz de aceite da issue #90
+
+Nenhuma linha desta matriz foi executada/aprovada nesta preparação. Use os resultados dos itens de origem; esta tabela não substitui as linhas individuais nem a execução no Thunderbird.
+
+| Critério #90 | Evidência exigida | Itens relacionados | Estado atual |
+|---|---|---|---|
+| Executar todos os gates aplicáveis no Thunderbird real, com resultados explícitos. | Resultado, ambiente, data, versão e evidência por cenário; falhas/bloqueios continuam visíveis. | Itens TB aplicáveis, SM-01..16 e crosswalk histórico N1–N18 em `docs/epics/pendencias-testes-manuais.md`, baseado no commit local `22975c4bd90d25c9403d61267ff41ae56ca9a862`. N1/N3 usam as decisões atuais de #19; N18 era benchmark #87, proibido nesta etapa. | N1–N17 pendentes de execução; N18 bloqueado pela restrição vigente, não aprovado. |
+| Reportar limitações de corpus/calibração e risco residual, sem waiver silencioso. | Revisão humana/adjudicação e limitações explicitadas antes da decisão de release. | CORP-01..05 em `docs/epics/pendencias-testes-manuais.md`. | PENDENTE de revisão humana e decisão do proprietário. |
+| Sustentar claims de runtime/modelo, texto guia, pacote Integrated, migração/upgrade/rollback e opt-in. | Versões exatas e evidência por runtime; instalação/upgrade/rollback e autorização por ação verificados. | TB-INS-01..04, TB-MIG-01..04, TB-OLL-01..07, TB-LCP-01..08, TB-SEC-ROLLOUT-01; guia `docs/benchmarks/local-models.md`. | PENDENTE de build/package identificado e validação manual. |
+| Manter V1 text-only; falhas de privacidade/segurança bloqueiam publicação. | Nenhuma aquisição visual; gates offline, injection, endpoint e ações não autorizadas passam; falha P0 impede release. | TB-OFF-01..05, TB-INJ-01..08, TB-BRG-03/04, TB-LCP-08, TB-SEC-ROLLOUT-01; RT-09 em `docs/epics/pendencias-testes-manuais.md`. | PENDENTE; falha não pode ser dispensada por esta matriz. |
+| #92: não apresentar claims factuais sem evidência; #93: separar confiança determinística/autodeclarada e localizar estados/reasons. | Validar estado legado/sem evidência, confiança de cobertura vs autoavaliação e desconhecido/parcial em PT-BR e EN. | EXP-02..05 em `docs/epics/pendencias-testes-manuais.md`. | PENDENTE; registrar resultado individual por EXP. |
+
+Para indisponibilidade/modelo inexistente, executar separadamente Ollama (`TB-OLL-05/06`) e llama.cpp (`TB-LCP-05`) quando houver autorização. Para JSON/schema inválido, usar o mock/harness aprovado para cada runtime; não provocar inferência real nesta preparação. Verificar os códigos fixos `ai_unavailable` e `ai_contract_error`, falha organizacional, conclusão determinística e ausência de corpo HTTP/resposta bruta. A exceção de prompt injection impede todas as etiquetas. Uma execução em um runtime/modelo não aprova o outro.

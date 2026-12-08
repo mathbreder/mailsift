@@ -60,13 +60,12 @@ export type AiUnavailableReason =
   | 'ai_unsupported_explanation';
 
 /** Why the AI was not consulted at all (MS-17). */
-export type AiSkipReason = 'disabled';
+export type AiSkipReason = 'disabled' | 'primary_content_unavailable';
 
 /**
- * Outcome of the optional AI complement. The deterministic verdict never
- * depends on this value: `applied` means the AI proposal was merged into the
- * deterministic classification, anything else means the verdict is purely
- * deterministic and the reason is recorded.
+ * Outcome of the optional AI complement. `applied` means the candidate passed
+ * contract and grounding validation; only explicit production mode can
+ * integrate it into `classification`.
  */
 export type AiComplementStatus =
   | { state: 'applied' }
@@ -77,11 +76,15 @@ export type AiComplementStatus =
  * Full security verdict for one email. `riskScore` and `detectedSignals`
  * always come from the deterministic detector
  * (`src/domain/security-signal-detector.ts`) — the AI never invents a
- * score. It can only raise `classification` up to what the signals support,
- * and writes `summary`/`reasons` when it is applied.
+ * score. Outside production, `classification` remains deterministic and a
+ * validated candidate is separate. In production the candidate can only
+ * raise the classification within the existing evidence policy.
  */
 export interface SecurityVerdict {
   classification: SecurityClassification;
+  /** Validated AI candidate shown separately from the effective deterministic result outside production. */
+  aiRecommendation?: SecurityClassification;
+  rolloutMode?: 'shadow' | 'comparison' | 'advisory' | 'production';
   /** Classification computed from signals, score and coverage alone (MS-17). */
   deterministicClassification: SecurityClassification;
   /** Whether the AI complement was applied, skipped or unavailable (MS-17). */

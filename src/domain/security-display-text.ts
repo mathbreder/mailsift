@@ -197,6 +197,8 @@ const FIXED_TEXT_EN: Readonly<Record<string, string>> = {
   'Os sinais indicam conteúdo típico de spam.': 'The signals indicate typical spam content.',
   'IA desativada nas configurações: veredito apenas determinístico.':
     'AI turned off in settings: deterministic verdict only.',
+  'IA não consultada: conteúdo principal ausente ou incompleto.':
+    'AI not consulted: primary content is absent or incomplete.',
   'IA indisponível: veredito apenas determinístico.': 'AI unavailable: deterministic verdict only.',
   'IA não respondeu no prazo: veredito apenas determinístico.':
     'AI did not respond in time: deterministic verdict only.',
@@ -207,6 +209,8 @@ const FIXED_TEXT_EN: Readonly<Record<string, string>> = {
   'Padrões de baixa severidade de injeção de prompt foram detectados; a análise prosseguiu com aviso.':
     'Low-severity prompt injection patterns were detected; the analysis continued with a warning.',
   'Autenticação do remetente não verificável.': 'Sender authentication could not be verified.',
+  'Conteúdo principal ausente ou incompleto; revise a mensagem manualmente.':
+    'Primary content is absent or incomplete; review the message manually.',
   'Classificação mantida pelos sinais determinísticos.': 'Classification kept by the deterministic signals.',
   'Classificação ajustada: confiança exige marca do usuário.':
     'Classification adjusted: trust requires a mark from the user.',
@@ -216,6 +220,8 @@ const FIXED_TEXT_EN: Readonly<Record<string, string>> = {
     'Classification adjusted: a critical signal rules out a trusted verdict.',
   'Classificação ajustada: autenticação não verificável; sem marca do usuário, não há base para considerar a mensagem segura.':
     'Classification adjusted: authentication could not be verified; without a mark from the user, there is no basis to consider the message safe.',
+  'Classificação ajustada: conteúdo principal ausente ou incompleto; revise a mensagem manualmente.':
+    'Classification adjusted: primary content is absent or incomplete; review the message manually.',
 };
 
 const ADJUSTED_SCORE_PT = /^Classificação ajustada: os sinais determinísticos não sustentam o veredito \(score (\d{1,3})\)\.$/;

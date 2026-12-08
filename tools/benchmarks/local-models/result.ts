@@ -27,10 +27,23 @@ export interface ScenarioResult {
   repetitions: number;
   requests: number;
   successes: number;
+  /** Correct category responses, always a subset of `successes`. */
+  correctResponses: number;
+  /** Schema-conformant responses, with `successes` as the denominator. */
+  schemaValidResponses: number;
+  /** Count of failures, with `requests` as the denominator. */
+  failedRequests: number;
   retries: number;
   failureRate: number | null;
+  failureRateDenominator: number;
   schemaValidRate: number | null;
+  schemaValidDenominator: number;
+  /** Accuracy among responses that contained content (`correctResponses / successes`). */
   accuracy: number | null;
+  accuracyDenominator: number;
+  /** Accuracy over every completed request; failures count as incorrect. */
+  accuracyAllRequests: number | null;
+  accuracyAllRequestsDenominator: number;
   explanationsEvaluated: number | null;
   jsonValidRate: number | null;
   schemaConformRate: number | null;
@@ -51,6 +64,8 @@ export interface ScenarioResult {
   startedAt: string | null;
   finishedAt: string | null;
   fixtureCount: number | null;
+  /** Number of distinct fixtures that produced a completed measured request. */
+  distinctFixturesUsed: number;
   warmup: boolean;
   reusedFrom: string | null;
 }
@@ -95,10 +110,18 @@ export function makeEmptyResult(scenario: Scenario, status: ScenarioStatus, stat
     repetitions: e.repetitions,
     requests: 0,
     successes: 0,
+    correctResponses: 0,
+    schemaValidResponses: 0,
+    failedRequests: 0,
     retries: 0,
     failureRate: null,
+    failureRateDenominator: 0,
     schemaValidRate: null,
+    schemaValidDenominator: 0,
     accuracy: null,
+    accuracyDenominator: 0,
+    accuracyAllRequests: null,
+    accuracyAllRequestsDenominator: 0,
     explanationsEvaluated: null,
     jsonValidRate: null,
     schemaConformRate: null,
@@ -118,5 +141,6 @@ export function makeEmptyResult(scenario: Scenario, status: ScenarioStatus, stat
     staleSamples: 0,
     startedAt: null,
     finishedAt: null,
+    distinctFixturesUsed: 0,
   };
 }

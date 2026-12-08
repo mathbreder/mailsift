@@ -188,13 +188,14 @@ export class ThunderbirdTagService {
    */
   async applySecurityVerdictTags(
     messageId: number,
-    verdict: SecurityVerdict
+    verdict: SecurityVerdict,
+    isAuthorized: () => boolean = () => true
   ): Promise<Result<void>> {
     try {
       const tagKey = SECURITY_CLASSIFICATION_TO_TAG_KEY[verdict.classification];
       const tagKeys = tagKey ? [tagKey] : [];
 
-      await this.ensureTagsExist(tagKeys);
+      await this.ensureTagsExist(tagKeys, isAuthorized);
 
       const header = await browser.messages.get(messageId);
       const currentTags = header.tags || [];
@@ -202,6 +203,7 @@ export class ThunderbirdTagService {
       const nonSecurityTags = currentTags.filter((t) => !SECURITY_TAG_KEYS.has(t));
       const mergedTags = [...new Set([...nonSecurityTags, ...tagKeys])];
 
+      if (!isAuthorized()) return fail(new Error('Security tag authorization was invalidated.'));
       await browser.messages.update(messageId, { tags: mergedTags });
 
       log.info(`Security tags applied to email #${messageId}: ${tagKeys.join(', ')}`);
@@ -253,7 +255,7 @@ export class ThunderbirdTagService {
    * 2. Reactive — if create() fails with "already exists", scan all tags for one with
    *    a matching title, delete it, and retry the create once.
    */
-  private async ensureTagsExist(tagKeys: string[]): Promise<void> {
+  private async ensureTagsExist(tagKeys: string[], isAuthorized: () => boolean = () => true): Promise<void> {
     const existingTags = await browser.messages.tags.list();
 
     const existingKeys = new Set(existingTags.map((t) => t.key));
@@ -275,6 +277,7 @@ export class ThunderbirdTagService {
           `Migrating legacy tag: deleting "${legacyTag.key}" (title="${def.title}"), recreating as "${key}"`
         );
         try {
+          if (!isAuthorized()) throw new Error('Security tag authorization was invalidated.');
           await browser.messages.tags.delete(legacyTag.key);
         } catch (deleteError) {
           log.error(
@@ -285,6 +288,7 @@ export class ThunderbirdTagService {
       }
 
       try {
+        if (!isAuthorized()) throw new Error('Security tag authorization was invalidated.');
         await browser.messages.tags.create(key, def.title, def.color);
         log.info(`Tag created: ${key} — "${def.title}"`);
       } catch (createError) {
@@ -298,8 +302,10 @@ export class ThunderbirdTagService {
             log.warn(
               `Reactive migration: deleting "${conflicting.key}" (title="${def.title}"), then retrying create "${key}"`
             );
+            if (!isAuthorized()) throw new Error('Security tag authorization was invalidated.');
             await browser.messages.tags.delete(conflicting.key);
             try {
+              if (!isAuthorized()) throw new Error('Security tag authorization was invalidated.');
               await browser.messages.tags.create(key, def.title, def.color);
               log.info(
                 `Tag created (after reactive migration): ${key} — "${def.title}"`

@@ -272,6 +272,19 @@
         </div>
 
         <div class="field">
+          <label class="field__label" for="securityRolloutMode">Modo de rollout da IA de segurança</label>
+          <select id="securityRolloutMode" class="field__input" aria-describedby="securityRolloutHint securityRolloutStatus">
+            <option value="shadow">Sombra (candidato oculto)</option>
+            <option value="comparison">Comparação (determinístico + candidato de IA)</option>
+            <option value="advisory">Recomendação separada</option>
+            <option value="production">Produção (complemento validado)</option>
+          </select>
+          <p id="securityRolloutHint" class="field__hint">Novas instalações usam recomendação separada. Somente produção integra complemento validado; mover/marcar lixo exige opt-in explícito e autorização determinística. Privacidade local é uma configuração independente.</p>
+          <button id="securityRollbackBtn" type="button" class="btn btn--secondary">Desativar complemento de segurança</button>
+          <div id="securityRolloutStatus" class="settings__model-status" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="field">
           <label class="field__label" for="authTrustedServers">Servidores de autenticação confiáveis (authserv-id)</label>
           <input type="text" id="authTrustedServers" class="field__input" placeholder="ex.: mx.google.com, outlook.com" aria-describedby="authTrustedServersHint" />
           <p id="authTrustedServersHint" class="field__hint">
@@ -375,6 +388,7 @@
                   <th scope="col" data-i18n="compare.colWeights">Pesos (estimado)</th>
                   <th scope="col" data-i18n="compare.colSchema">Schema válido</th>
                   <th scope="col" data-i18n="compare.colAccuracy">Acurácia sintética</th>
+                  <th scope="col" data-i18n="compare.colAccuracyAllRequests">Acurácia (todas as requisições)</th>
                   <th scope="col" data-i18n="compare.colLatency">p50 quente</th>
                   <th scope="col" data-i18n="compare.colReading">Leitura condicional</th>
                 </tr>
@@ -382,7 +396,7 @@
               <tbody id="compareTableBody"></tbody>
             </table>
           </div>
-          <p class="field__hint" data-i18n="compare.tableNote">Acurácia sintética = acertos ÷ respostas com conteúdo (respostas fora do schema contam como erro). Schema válido = respostas válidas ÷ respostas com conteúdo. 13 fixtures sintéticas, 60 requisições por combinação. Resultados versionados em src/shared/benchmarks/local-models.json.</p>
+          <p class="field__hint" data-i18n="compare.tableNote">Acurácia com conteúdo = acertos ÷ respostas com conteúdo; em todas as requisições = acertos ÷ requisições, incluindo falhas como erros. Schema válido usa respostas com conteúdo; falhas usam todas as requisições. 12 fixtures sintéticas, 60 requisições por combinação. Resultados versionados em src/shared/benchmarks/local-models.json.</p>
         </details>
       </fieldset>
 

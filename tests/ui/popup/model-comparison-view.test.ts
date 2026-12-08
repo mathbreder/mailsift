@@ -141,6 +141,7 @@ describe('buildComparisonRows', () => {
     expect(e4b.dataStatus).toBe('measured');
     expect(e4b.schemaValidRate).toBe(1);
     expect(e4b.accuracy).toBe(1);
+    expect(e4b.accuracyAllRequests).toBe(1);
     expect(e4b.warmP50Ms).toBeCloseTo(6898.77, 1);
     expect(e4b.tierLabel).toBe('Recomendado');
   });
@@ -150,6 +151,7 @@ describe('buildComparisonRows', () => {
     expect(row.dataStatus).toBe('not_tested');
     expect(row.schemaValidRate).toBeNull();
     expect(row.accuracy).toBeNull();
+    expect(row.accuracyAllRequests).toBeNull();
     expect(row.warmP50Ms).toBeNull();
     expect(row.tierLabel).toBe('Não testado');
     expect(row.caveats).toContain(pt.caveat.candidateOnly);
@@ -392,10 +394,12 @@ describe('translation of the comparison section', () => {
 });
 
 describe('metric denominators', () => {
-  it('documents accuracy over successful responses, not over valid ones only', () => {
+  it('documents separate content and all-request accuracy denominators', () => {
     const note = STATIC_TEXTS.pt['compare.tableNote'];
     expect(note).toMatch(/acertos ÷ respostas com conteúdo/);
-    expect(note).toMatch(/fora do schema contam como erro/);
+    expect(note).toMatch(/acertos ÷ requisições/);
+    expect(note).toMatch(/incluindo falhas como erros/);
+    expect(note).toMatch(/12 fixtures sintéticas/);
   });
 });
 

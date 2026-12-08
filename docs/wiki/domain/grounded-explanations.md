@@ -45,6 +45,6 @@ New entries carry `explanationsVersion: 2` and `observations` (codes and ids onl
 ## Limitations
 
 - A free-text claim cannot be checked, so free text is discarded rather than judged.
-- The popup table preview line (`reasonOf`) and the notification show stored reasons of old entries without the legacy note.
+- The popup table does not render the legacy preview line (`reasonOf`). Expanded details mark free-text explanations from entries without grounded-explanation v2 provenance as legacy/unverified. Notifications are generated from the current validated verdict, not from historical entries.
 - The `model` free text of a legacy entry is not removed.
 - Benchmark cases for #87 and the real Thunderbird check for #90 are pending.

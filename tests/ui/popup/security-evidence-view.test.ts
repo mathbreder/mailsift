@@ -122,6 +122,15 @@ describe('buildEvidenceView: partial records', () => {
 });
 
 describe('buildEvidenceView: malformed values', () => {
+  it.each([
+    ['unverified authentication labeled complete', { ...COMPLETE_COVERAGE, authentication: 'unverified' }],
+    ['incomplete link counts labeled complete', { ...COMPLETE_COVERAGE, links: { total: 2, analyzed: 1 } }],
+    ['incomplete attachment counts labeled complete', { ...COMPLETE_COVERAGE, attachments: { total: 2, inspected: 1 } }],
+  ])('does not display contradictory coverage as valid: %s', (_label, coverage) => {
+    const view = buildEvidenceView({ coverage, analysisConfidence: 'high' });
+    expect(view.coverageLevel).toBe(EVIDENCE_NOT_RECORDED_TEXT);
+  });
+
   it('treats an unknown enum value as not recorded, never echoes it', () => {
     const view = buildEvidenceView({
       coverage: { level: 'superb', authentication: 'maybe' },

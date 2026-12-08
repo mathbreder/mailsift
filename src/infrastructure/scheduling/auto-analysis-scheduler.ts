@@ -78,12 +78,16 @@ export async function runAutoAnalysisTick(
     await discoverPendingEmails(settings);
   }
 
-  const item = await autoAnalysisQueueRepo.dequeue();
+  const item = await autoAnalysisQueueRepo.claimNext();
   if (!item) {
     return;
   }
 
-  await processQueuedEmail(useCase, securityUseCase, item, keepalive);
+  try {
+    await processQueuedEmail(useCase, securityUseCase, item, keepalive);
+  } finally {
+    await autoAnalysisQueueRepo.releaseClaim(item.headerMessageId);
+  }
 }
 
 interface StageWhere {

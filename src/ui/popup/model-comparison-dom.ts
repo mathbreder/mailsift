@@ -100,6 +100,9 @@ function buildRow(row: ComparisonRow, texts: ComparisonTexts): HTMLTableRowEleme
   const accuracy = document.createElement('td');
   accuracy.textContent = formatPercent(row.accuracy);
 
+  const accuracyAllRequests = document.createElement('td');
+  accuracyAllRequests.textContent = formatPercent(row.accuracyAllRequests);
+
   const latency = document.createElement('td');
   latency.textContent = formatSeconds(row.warmP50Ms);
 
@@ -123,7 +126,7 @@ function buildRow(row: ComparisonRow, texts: ComparisonTexts): HTMLTableRowEleme
   tierNote.textContent = texts.tierNote;
   reading.appendChild(tierNote);
 
-  tr.append(name, runtime, data, weights, schema, accuracy, latency, reading);
+  tr.append(name, runtime, data, weights, schema, accuracy, accuracyAllRequests, latency, reading);
   return tr;
 }
 

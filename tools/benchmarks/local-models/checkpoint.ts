@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { assertSanitized } from './export';
 import type { ScenarioResult } from './result';
 
-export const CHECKPOINT_SCHEMA_VERSION = 1;
+export const CHECKPOINT_SCHEMA_VERSION = 2;
 
 export class CheckpointMismatchError extends Error {
   constructor() {

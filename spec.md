@@ -61,7 +61,7 @@ Estas restrições não são reduzidas por nenhuma entrega.
 4. Autenticação (SPF, DKIM, DMARC) não é prova de intenção maliciosa.
 5. `unknown` (não verificado, não avaliado ou sem cobertura) é diferente de `negative` (verificado e sem problema). Ambos devem ser preservados nos contratos e nos relatórios.
 6. Nenhum corpo de e-mail, prompt, credencial ou token de URL em relatórios, histórico persistido ou logs.
-7. Ações automáticas são opt-in e nunca são dirigidas só pela IA.
+7. Ações automáticas são opt-in e nunca são dirigidas só pela IA. O piso determinístico 20 não basta sozinho: a evidência/veredito determinístico deve autorizar cada ação específica; correções manuais também não autorizam movimento ou marcação como lixo.
 8. Nenhuma IA externa ou inferência remota, inclusive com consentimento. A IA só roda em loopback, em Ollama ou llama.cpp locais.
 
 ## 5. Contratos de evidência
@@ -69,7 +69,7 @@ Estas restrições não são reduzidas por nenhuma entrega.
 - Evidências são versionadas. Cada regra e fonte de catálogo registra versão, conforme o registro de regras de #3 e os catálogos de #9.
 - Cobertura de conteúdo é separada do risco. Por exemplo, a inventariação de imagens de #40 informa o que foi analisado, não a gravidade.
 - O veredito é determinístico, produzido pela política de #17 a partir de evidências correlacionadas (#16).
-- A IA nunca sozinha decide ação automática. Em estado atual, há uma lacuna conhecida: quando o score ultrapassa `ESCALATION_SCORE_FLOOR` (20), a classificação que escolhe a ação ainda pode vir da IA. A política completa de evidência é tratada em #17 e #35.
+- A IA nunca sozinha decide ação automática. `ESCALATION_SCORE_FLOOR` (20) é necessário, mas não suficiente: mover exige veredito determinístico `possible_phishing` e ao menos um sinal high/critical; marcar como lixo exige `suspicious` ou `possible_phishing` determinístico e ao menos um sinal high/critical. Cada ação também exige opt-in estrito e sua própria lista de classes. Correções manuais nunca autorizam mover ou marcar lixo. Etiquetas determinísticas são distintas dessas ações.
 - Resposta de IA inválida não aplica nenhuma tag (validação campo a campo contra `AllowedCategories`, sem aplicação parcial).
 - Evidência de imagem só é válida após validação de sanitização (#43) e de OCR/QR (#44), e nunca dirige navegação nem decisão só por IA.
 - Prompt injection: score 0 é normal; 1 a 29 gera aviso com análise de ressalva; 30 ou mais bloqueia a classificação, a IA e as etiquetas; entrada malformada falha fechada. Os limiares 30 e 60 não são alterados por decisão técnica sem decisão do dono do projeto.
@@ -82,6 +82,8 @@ O modelo completo está no `CLAUDE.md`, seção "Security model", e deve ser seg
 - Corpo truncado, HTML convertido em texto, anexos e imagens remotas não processados. Somente metadados de classificação são persistidos.
 - Canais de rede: IA local em loopback (Ollama ou llama.cpp), e threat intel externa somente por ação manual. Não há IA externa nem provedor OpenAI-compatível em nuvem.
 - Modos de IA: dois, `offline` (padrão, sem chamada de IA) e `local` (Ollama ou llama.cpp). A restrição a loopback vale na factory e na bridge, independente da interface.
+- Rollout de segurança independente da privacidade: instalações novas usam `advisory`, com veredito efetivo determinístico; `shadow`, `comparison` e `advisory` não mudam o veredito efetivo. `production` exige seleção explícita, privacidade local e resposta validada. Rollback explícito mantém somente segurança determinística e preserva a configuração organizacional/histórico.
+- Rollback invalida a geração vigente e trava a política efetiva em memória antes de aguardar serialização ou storage. Persistência usa uma intenção durável antes de gravar `complementDisabled`; falha mantém o latch durante a sessão, não confirma sucesso, bloqueia complemento e ações automáticas, e permite retry localizado. Cada operação revalida a geração no ponto de aplicar etiquetas, gravar histórico com complemento, notificar ou chamar efeitos externos, após quaisquer esperas assíncronas. Intenção presente, estado inválido ou erro de leitura na inicialização falham para segurança determinística. Restaurar produção exige rollback persistido e ação explícita; se nenhuma gravação durável for possível, a proteção após reinicialização não pode ser garantida.
 - A bridge Integrated executa operações restritas e não é um proxy genérico.
 
 ## 7. Ondas e gates de entrega

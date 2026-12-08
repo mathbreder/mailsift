@@ -5,7 +5,13 @@
  */
 
 import { logger } from '../../shared/logger.js';
-import type { AutomaticActionsSettings } from '../../domain/automatic-actions.js';
+import {
+  isAutomaticActionsSettings,
+  normalizeAutomaticActionsSettings,
+  type AutomaticActionsSettings,
+} from '../../domain/automatic-actions.js';
+import { runExclusive } from '../scheduling/analysis-stage-lock.js';
+import { securityPolicyGeneration } from './security-policy-generation.js';
 
 const log = logger.scoped('settings');
 
@@ -28,10 +34,22 @@ export const automaticActionsSettingsRepo = {
     try {
       const result = await browser.storage.local.get(STORAGE_KEY);
       const data = result[STORAGE_KEY];
-      if (!data || typeof data !== 'object') {
-        return { ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS };
+      if (data === undefined) {
+        return {
+          ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS,
+          moveClassifications: [],
+          markJunkClassifications: [],
+        };
       }
-      return { ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS, ...data };
+      if (!isAutomaticActionsSettings(data)) {
+        log.warn('Invalid automatic actions settings; actions remain disabled.');
+        return {
+          ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS,
+          moveClassifications: [],
+          markJunkClassifications: [],
+        };
+      }
+      return normalizeAutomaticActionsSettings(data);
     } catch (error) {
       log.error('Failed to read automatic actions settings:', error);
       return { ...DEFAULT_AUTOMATIC_ACTIONS_SETTINGS };
@@ -39,8 +57,14 @@ export const automaticActionsSettingsRepo = {
   },
 
   async save(settings: AutomaticActionsSettings): Promise<void> {
+    if (!isAutomaticActionsSettings(settings)) {
+      throw new Error('Invalid automatic actions settings.');
+    }
     try {
-      await browser.storage.local.set({ [STORAGE_KEY]: settings });
+      await runExclusive('security-policy-effects', async () => {
+        securityPolicyGeneration.invalidate();
+        await browser.storage.local.set({ [STORAGE_KEY]: normalizeAutomaticActionsSettings(settings) });
+      });
       log.info('Automatic actions settings saved.');
     } catch (error) {
       log.error('Failed to save automatic actions settings:', error);

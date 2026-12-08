@@ -34,6 +34,8 @@ import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
 import type { SecurityHistoryEntry } from '../infrastructure/ollama/security-verdict-history.js';
 import { settingsRepo } from '../infrastructure/settings/settings.js';
+import { securityRolloutSettingsRepo } from '../infrastructure/settings/security-rollout-settings.js';
+import type { SecurityRollbackPersistence, SecurityRolloutState } from '../domain/security-rollout.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
@@ -50,6 +52,8 @@ import {
 import { nextWindowOpening } from '../domain/auto-analysis-schedule.js';
 import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
 import { autoAnalysisSettingsRepo } from '../infrastructure/settings/auto-analysis-settings.js';
+import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
+import type { AutomaticActionsSettings } from '../domain/automatic-actions.js';
 
 const log = logger.scoped('background');
 
@@ -78,7 +82,10 @@ type ExtensionMessage =
   | { type: 'queue:retry'; headerMessageId: string }
   | { type: 'queue:prioritize'; headerMessageId: string }
   | { type: 'settings:get' }
-  | { type: 'settings:save'; settings: AiSettings };
+  | { type: 'security-rollout:save'; state: SecurityRolloutState }
+  | { type: 'security-rollout:restore'; state: SecurityRolloutState }
+  | { type: 'settings:save'; settings: AiSettings }
+  | { type: 'automatic-actions:save'; settings: AutomaticActionsSettings };
 
 interface QueueStatusRecord extends QueuedEmail {
   state: EmailAnalysisRecord['state'];
@@ -106,6 +113,8 @@ type ExtensionResponse =
       entries?: HistoryEntry[];
       securityEntries?: SecurityHistoryEntry[];
       settings?: AiSettings;
+      rollout?: SecurityRolloutState | null;
+      rollbackPersistence?: SecurityRollbackPersistence;
       queueStatus?: QueueStatusPayload;
       queueActionResult?: QueueActionResult;
       changed?: boolean;
@@ -113,7 +122,7 @@ type ExtensionResponse =
       correction?: VerdictCorrection;
       corrections?: VerdictCorrection[];
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; rollout?: SecurityRolloutState | null; rollbackPersistence?: SecurityRollbackPersistence };
 
 // ── Init ────────────────────────────────────────────────────────
 
@@ -339,23 +348,38 @@ async function handleMessage(
       }
 
       case 'history:deleteGroup': {
+        const securityIds = msg.securityIds ?? [];
+        const deletedSecurity = await securityVerdictHistoryRepo.deleteManyResult(securityIds);
+        if (!deletedSecurity.success) return { ok: false, error: 'security_history_delete_failed' };
+        const corrections = await verdictCorrectionRepo.deleteForVerdicts(securityIds);
+        let organizationalHistoryDeleteFailed = false;
         for (const id of msg.orgIds ?? []) {
-          await historyRepo.delete(id);
+          const deleted = await historyRepo.deleteResult(id);
+          if (!deleted.success) organizationalHistoryDeleteFailed = true;
         }
-        for (const id of msg.securityIds ?? []) {
-          await securityVerdictHistoryRepo.delete(id);
+        if (!corrections.success && organizationalHistoryDeleteFailed) {
+          return { ok: false, error: 'history_group_partial_failure' };
         }
+        if (organizationalHistoryDeleteFailed) {
+          return { ok: false, error: 'organizational_history_delete_failed' };
+        }
+        if (!corrections.success) return { ok: false, error: 'security_corrections_delete_failed' };
         return { ok: true };
       }
 
       case 'security:getAll': {
-        const securityEntries = await securityVerdictHistoryRepo.getAll();
-        const corrections = await verdictCorrectionRepo.list();
-        return { ok: true, securityEntries, corrections };
+        const history = await securityVerdictHistoryRepo.getAllResult();
+        if (!history.success) return { ok: false, error: 'security_history_unavailable' };
+        const corrections = await verdictCorrectionRepo.listResult();
+        if (!corrections.success) return { ok: false, error: 'security_history_unavailable' };
+        return { ok: true, securityEntries: history.value, corrections: corrections.value };
       }
 
       case 'security:clear': {
-        await securityVerdictHistoryRepo.clear();
+        const clearedHistory = await securityVerdictHistoryRepo.clear();
+        if (!clearedHistory.success) return { ok: false, error: 'security_history_clear_failed' };
+        const clearedCorrections = await verdictCorrectionRepo.clearAll();
+        if (!clearedCorrections.success) return { ok: false, error: 'security_corrections_clear_failed' };
         return { ok: true };
       }
 
@@ -434,11 +458,80 @@ async function handleMessage(
 
       case 'settings:get': {
         const settings = await settingsRepo.get();
-        return { ok: true, settings };
+        const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+        return {
+          ok: true,
+          settings,
+          rollout: rolloutSnapshot.state,
+          rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+        };
+      }
+
+      case 'security-rollout:save': {
+        try {
+          await securityRolloutSettingsRepo.save(msg.state);
+        } catch (error) {
+          const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+          const errorCode = error instanceof Error ? error.message : 'security_rollout_persistence_failed';
+          return {
+            ok: false,
+            error: errorCode,
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+        if (rolloutSnapshot.rollbackPersistence === 'unavailable' || rolloutSnapshot.rollbackPersistence === 'failed') {
+          return {
+            ok: false,
+            error: 'security_rollout_persistence_failed',
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        return {
+          ok: true,
+          rollout: rolloutSnapshot.state,
+          rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+        };
+      }
+
+      case 'security-rollout:restore': {
+        try {
+          await securityRolloutSettingsRepo.restore(msg.state);
+        } catch (error) {
+          const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+          const errorCode = error instanceof Error ? error.message : 'security_rollback_restore_failed';
+          return {
+            ok: false,
+            error: errorCode,
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+        if (rolloutSnapshot.rollbackPersistence !== 'inactive') {
+          return {
+            ok: false,
+            error: 'security_rollback_restore_failed',
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        return {
+          ok: true,
+          rollout: rolloutSnapshot.state,
+          rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+        };
       }
 
       case 'settings:save': {
         await settingsRepo.save(msg.settings);
+        return { ok: true };
+      }
+
+      case 'automatic-actions:save': {
+        await automaticActionsSettingsRepo.save(msg.settings);
         return { ok: true };
       }
 

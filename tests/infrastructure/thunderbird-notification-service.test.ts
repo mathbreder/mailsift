@@ -16,6 +16,21 @@ afterEach(() => {
 
 describe('ThunderbirdNotificationService security verdict localization', () => {
   it.each([
+    ['pt-BR', 'Recomendação separada da IA: Spam'],
+    ['en-US', 'Separate AI recommendation: Spam'],
+  ])('identifies the advisory candidate source for %s', async (language, recommendation) => {
+    const create = vi.fn(async (_id?: string, _options?: { message?: string }) => 'notification-id');
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language } });
+    vi.stubGlobal('browser', { notifications: { create } });
+    const verdict = {
+      classification: 'suspicious', deterministicClassification: 'suspicious', aiRecommendation: 'spam', rolloutMode: 'advisory',
+      aiStatus: { state: 'applied' }, riskScore: 42, confidence: 'high', summary: deterministicSummary('suspicious'), reasons: [], detectedSignals: [],
+    } as unknown as SecurityVerdict;
+    await new ThunderbirdNotificationService().showSecurityVerdict(verdict);
+    expect(create.mock.calls[0]?.[1].message).toContain(recommendation);
+  });
+
+  it.each([
     ['pt-BR', 'Classificação: Suspeito', 'Confiança da análise: Alta', 'Motivos:'],
     ['en-US', 'Classification: Suspicious', 'Analysis confidence: High', 'Reasons:'],
   ])('uses app-owned labels for locale %s', async (language, classification, confidence, reasons) => {

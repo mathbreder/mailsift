@@ -36,6 +36,8 @@ const COPY = {
     verdict: 'Veredito a corrigir', classification: 'Correção', reason: 'Motivo',
     choose: 'Selecione', save: 'Salvar correção', history: 'Histórico de correções',
     byUser: 'Correção do usuário', reanalyze: 'Solicitar reanálise',
+    correctionSaved: 'Correção salva. O veredito original e as evidências foram preservados.',
+    reanalysisCompleted: 'Reanálise concluída. Consulte o histórico para comparar os vereditos.',
     reasons: {
       incorrect_classification: 'Classificação incorreta',
       legitimate_context: 'Contexto legítimo',
@@ -48,6 +50,8 @@ const COPY = {
     verdict: 'Verdict to correct', classification: 'Correction', reason: 'Reason',
     choose: 'Choose', save: 'Save correction', history: 'Correction history',
     byUser: 'User correction', reanalyze: 'Request reanalysis',
+    correctionSaved: 'Correction saved. The original verdict and evidence were preserved.',
+    reanalysisCompleted: 'Reanalysis completed. Check the history to compare verdicts.',
     reasons: {
       incorrect_classification: 'Incorrect classification',
       legitimate_context: 'Legitimate context',
@@ -56,6 +60,13 @@ const COPY = {
     originalRun: 'Verdict relationship', reanalyzedFrom: 'This analysis was rerun from',
   },
 } as const;
+
+export function correctionSuccessFeedback(
+  locale: DisplayLocale,
+  action: 'saved' | 'reanalyzed'
+): string {
+  return action === 'saved' ? COPY[locale].correctionSaved : COPY[locale].reanalysisCompleted;
+}
 
 function element(doc: CorrectionViewDocument, tag: string, className?: string, text?: string): HTMLElement {
   const node = doc.createElement(tag);

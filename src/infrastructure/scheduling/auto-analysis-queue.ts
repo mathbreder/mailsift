@@ -22,6 +22,7 @@ export interface QueuedEmail {
 
 const STORAGE_KEY = 'auto_analysis_queue';
 let mutationTail: Promise<void> = Promise.resolve();
+const activeMessages = new Set<string>();
 
 async function mutate<T>(operation: () => Promise<T>): Promise<T> {
   const result = mutationTail.then(operation, operation);
@@ -40,6 +41,24 @@ async function writeAll(queue: QueuedEmail[]): Promise<void> {
 }
 
 export const autoAnalysisQueueRepo = {
+  /**
+   * Serializes a multi-step operation with dequeue/enqueue/reorder mutations.
+   * Callers commit the supplied in-memory queue only after any coordinated
+   * state write has succeeded.
+   */
+  async withExclusiveMutation<T>(
+    operation: (queue: QueuedEmail[], commit: () => Promise<void>) => Promise<T>
+  ): Promise<T> {
+    return mutate(async () => {
+      // Work on a detached snapshot: browser.storage returns cloned values,
+      // while lightweight test adapters may return the stored array itself.
+      // A failed coordinated write must not mutate the persisted queue before
+      // commit() is called.
+      const queue = (await readAll()).map((item) => ({ ...item }));
+      return operation(queue, () => writeAll(queue));
+    });
+  },
+
   async getAll(): Promise<QueuedEmail[]> {
     try {
       return await readAll();
@@ -73,6 +92,7 @@ export const autoAnalysisQueueRepo = {
   async enqueue(item: QueuedEmail): Promise<void> {
     try {
       await mutate(async () => {
+        if (activeMessages.has(item.headerMessageId)) return;
         const queue = await readAll();
         if (queue.some((q) => q.headerMessageId === item.headerMessageId)) return;
         queue.push(item);
@@ -96,6 +116,37 @@ export const autoAnalysisQueueRepo = {
       log.error('Failed to dequeue email for auto-analysis:', error);
       return undefined;
     }
+  },
+
+  /** Atomically removes the next item and reserves it for one active worker. */
+  async claimNext(): Promise<QueuedEmail | undefined> {
+    try {
+      return await mutate(async () => {
+        const queue = await readAll();
+        const index = queue.findIndex((queued) => !activeMessages.has(queued.headerMessageId));
+        if (index < 0) return undefined;
+        const [item] = queue.splice(index, 1);
+        if (!item) return undefined;
+        await writeAll(queue);
+        activeMessages.add(item.headerMessageId);
+        return item;
+      });
+    } catch (error) {
+      log.error('Failed to claim email for auto-analysis:', error);
+      return undefined;
+    }
+  },
+
+  /** Releases a worker reservation after processing and any requeue complete. */
+  async releaseClaim(headerMessageId: string): Promise<void> {
+    await mutate(async () => {
+      activeMessages.delete(headerMessageId);
+    });
+  },
+
+  /** Must be checked inside withExclusiveMutation for atomic queue actions. */
+  isClaimed(headerMessageId: string): boolean {
+    return activeMessages.has(headerMessageId);
   },
 
   /** Removes a queued item. Returns it, or undefined when it was not queued. */

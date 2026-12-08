@@ -63,6 +63,7 @@ async function setup(aiEnabled: boolean) {
       privacyMode: aiEnabled ? 'local' : 'offline',
     },
   });
+  await base.storage.local.set({ security_rollout_v1: { version: 1, mode: 'production', complementDisabled: false } });
   const messages = {
     get: vi.fn(async () => ({ ...HEADER })),
     getFull: vi.fn(async () => CLEAN_MESSAGE),

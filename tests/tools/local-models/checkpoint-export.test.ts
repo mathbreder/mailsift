@@ -73,6 +73,38 @@ describe('export', () => {
     expect(lines[1]).not.toContain('null');
   });
 
+  it('exports both accuracy metrics with their denominators and fixture counts', () => {
+    const result = {
+      ...makeEmptyResult(scenario(), 'pass_within_budget', ''),
+      requests: 6,
+      successes: 5,
+      correctResponses: 4,
+      accuracy: 0.8,
+      accuracyDenominator: 5,
+      accuracyAllRequests: 0.6667,
+      accuracyAllRequestsDenominator: 6,
+      schemaValidDenominator: 5,
+      failureRateDenominator: 6,
+      fixtureCount: 12,
+      distinctFixturesUsed: 6,
+    };
+    const doc = buildExport([result], meta);
+    const json = toJson(doc);
+    const csv = toCsv(doc);
+    for (const key of [
+      'accuracyAllRequests',
+      'accuracyAllRequestsDenominator',
+      'accuracyDenominator',
+      'schemaValidDenominator',
+      'failureRateDenominator',
+      'distinctFixturesUsed',
+    ]) {
+      expect(CSV_COLUMNS).toContain(key);
+      expect(json).toContain(`"${key}"`);
+      expect(csv.split('\n')[0].split(',')).toContain(key);
+    }
+  });
+
   it('csv escapes commas, quotes, newlines and neutralizes formulas', () => {
     const r = { ...makeEmptyResult(scenario(), 'not_run', '=cmd,"x"\nnew'), modelId: '+SUM(1)' };
     const csv = toCsv(buildExport([r], meta));

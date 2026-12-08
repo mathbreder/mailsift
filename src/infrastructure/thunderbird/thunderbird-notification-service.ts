@@ -90,7 +90,7 @@ export class ThunderbirdNotificationService {
    */
   async showSecurityVerdict(
     verdict: SecurityVerdict,
-    options?: { silent?: boolean }
+    options?: { silent?: boolean; isAuthorized?: () => boolean }
   ): Promise<void> {
     const locale = resolveDisplayLocale(globalThis.navigator?.language);
     const texts = DISPLAY_TEXTS[locale];
@@ -103,6 +103,12 @@ export class ThunderbirdNotificationService {
       '',
       `🛡️ ${localizeStoredText(verdict.summary, locale)}`,
     ];
+    if (verdict.aiRecommendation && verdict.rolloutMode && verdict.rolloutMode !== 'shadow') {
+      const sourceLabel = locale === 'pt'
+        ? verdict.rolloutMode === 'comparison' ? 'Comparação — candidato validado da IA' : 'Recomendação separada da IA'
+        : verdict.rolloutMode === 'comparison' ? 'Comparison — validated AI candidate' : 'Separate AI recommendation';
+      messageParts.splice(1, 0, `${sourceLabel}: ${texts.classification[verdict.aiRecommendation]}`);
+    }
     if (verdict.modelConfidence !== undefined) {
       messageParts.splice(3, 0, `${texts.modelConfidenceLabel}: ${texts.analysisConfidence[verdict.modelConfidence]}`);
     }
@@ -117,6 +123,10 @@ export class ThunderbirdNotificationService {
     if (options?.silent) {
       return;
     }
+
+    // Keep the check adjacent to the external notification call; an async
+    // stage immediately before this method may have been invalidated by rollback.
+    if (options?.isAuthorized && !options.isAuthorized()) return;
 
     await browser.notifications.create(undefined, {
       type: 'basic',

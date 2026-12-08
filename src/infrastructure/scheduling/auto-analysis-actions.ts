@@ -9,6 +9,7 @@
  *   which the AI-off rule re-queues later.
  * - Retry: stages in `failed` go back to `not_analyzed` with a fresh attempt
  *   budget, and the email is queued at the front. Only failed stages are reset.
+ *   A message already claimed by a worker cannot be retried until it finishes.
  *
  * An email that is being analyzed right now has already left the queue, so it
  * cannot be skipped or prioritized while it runs. Each action is idempotent: a
@@ -17,15 +18,13 @@
  */
 
 import { autoAnalysisQueueRepo } from './auto-analysis-queue.js';
-import { autoAnalysisStateRepo, type AnalysisStage } from './auto-analysis-state.js';
+import { autoAnalysisStateRepo } from './auto-analysis-state.js';
 
-export type QueueActionError = 'invalid_id' | 'not_queued' | 'not_failed';
+export type QueueActionError = 'invalid_id' | 'not_queued' | 'not_failed' | 'in_progress' | 'storage_failed';
 
 export type QueueActionResult = { success: true } | { success: false; error: QueueActionError };
 
 const MAX_ID_LENGTH = 512;
-const STAGES: readonly AnalysisStage[] = ['organizational', 'security'];
-
 function isValidId(headerMessageId: unknown): headerMessageId is string {
   return typeof headerMessageId === 'string' && headerMessageId.length > 0 && headerMessageId.length <= MAX_ID_LENGTH;
 }
@@ -38,36 +37,56 @@ export async function prioritizeQueuedEmail(headerMessageId: string): Promise<Qu
 
 export async function skipQueuedEmail(headerMessageId: string): Promise<QueueActionResult> {
   if (!isValidId(headerMessageId)) return { success: false, error: 'invalid_id' };
-  const removed = await autoAnalysisQueueRepo.remove(headerMessageId);
-  if (!removed) return { success: false, error: 'not_queued' };
-
-  const where = { accountId: removed.accountId, folderPath: removed.folderPath };
-  for (const stage of STAGES) {
-    if (!(await autoAnalysisStateRepo.isStageTerminal(headerMessageId, stage))) {
-      await autoAnalysisStateRepo.setStageState(headerMessageId, stage, { state: 'skipped', ...where });
-    }
+  try {
+    return await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
+      if (autoAnalysisQueueRepo.isClaimed(headerMessageId)) {
+        return { success: false, error: 'in_progress' };
+      }
+      const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+      if (index < 0) return { success: false, error: 'not_queued' };
+      const [item] = queue.splice(index, 1);
+      // One state-map write becomes the durable tombstone before queue removal
+      // is committed. Discovery rechecks terminal state under the same queue
+      // mutation lock, so interrupted skips cannot be re-enqueued.
+      await autoAnalysisStateRepo.skipPendingStages(headerMessageId, {
+        accountId: item.accountId,
+        folderPath: item.folderPath,
+      });
+      await commit();
+      return { success: true };
+    });
+  } catch {
+    return { success: false, error: 'storage_failed' };
   }
-  return { success: true };
 }
 
 export async function retryFailedStages(headerMessageId: string): Promise<QueueActionResult> {
   if (!isValidId(headerMessageId)) return { success: false, error: 'invalid_id' };
-  const record = await autoAnalysisStateRepo.get(headerMessageId);
-  if (!record) return { success: false, error: 'not_failed' };
-
-  const where = { accountId: record.accountId, folderPath: record.folderPath };
-  const failedStages = STAGES.filter((stage) => {
-    const current = stage === 'security' ? record.security : { state: record.state };
-    return current?.state === 'failed';
-  });
-  if (failedStages.length === 0) return { success: false, error: 'not_failed' };
-
-  for (const stage of failedStages) {
-    await autoAnalysisStateRepo.resetStage(headerMessageId, stage, where);
+  try {
+    return await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
+      if (autoAnalysisQueueRepo.isClaimed(headerMessageId)) {
+        return { success: false, error: 'in_progress' };
+      }
+      if (!(await autoAnalysisStateRepo.resetFailedStages(headerMessageId))) {
+        return { success: false, error: 'not_failed' };
+      }
+      const record = await autoAnalysisStateRepo.get(headerMessageId);
+      if (!record) return { success: false, error: 'storage_failed' };
+      const existingIndex = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+      const item = existingIndex >= 0
+        ? queue.splice(existingIndex, 1)[0]
+        : {
+            headerMessageId,
+            accountId: record.accountId,
+            folderPath: record.folderPath,
+            subject: record.subject,
+            sender: record.sender,
+          };
+      queue.unshift(item);
+      await commit();
+      return { success: true };
+    });
+  } catch {
+    return { success: false, error: 'storage_failed' };
   }
-  if (!(await autoAnalysisQueueRepo.contains(headerMessageId))) {
-    await autoAnalysisQueueRepo.enqueue({ headerMessageId, ...where, subject: record.subject, sender: record.sender });
-  }
-  await autoAnalysisQueueRepo.moveToFront(headerMessageId);
-  return { success: true };
 }

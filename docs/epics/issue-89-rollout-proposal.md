@@ -1,47 +1,34 @@
-# Issue #89 — rollout e rollback (proposta para revisão)
+# Issue #89 - rollout e rollback de segurança
 
-**Status:** proposta, não aprovada e não implementada. Não representa um controle ativo do MailSift nem autorização para alterar a política atual.
+**Status:** especificação aprovada pelo proprietário em 2026-12-08; implementação local em `integration/v1`, ainda sujeita a quality gates e validação manual. Não declarar disponível no GitHub até confirmação remota.
 
-## Evidência atual
+## Baseline e arquitetura aprovadas
 
-- O fluxo atual de `AnalyzeEmailSecurityUseCase` produz evidência e veredito determinísticos antes do complemento local e chama `SECURITY_CONTRACT_V2` quando IA está habilitada.
-- `security-v1` continua registrado como contrato/schema compatível; não existe um segundo motor V1 executável em paralelo para servir de baseline de rollout.
-- O modo de privacidade `offline` bloqueia chamadas de IA. `local` é uma escolha explícita, e configurações locais válidas existentes são preservadas na migração.
-- Ações automáticas continuam desativadas por padrão e limitadas pela política determinística existente. Correções do usuário, histórico e evidências permanecem separados.
-- #17, #18, #22 e #23 estão em `origin/main`; #18 e #22 continuam abertas para validação manual. #19, #29 e #35 estão na integração local, ainda sem publicação remota.
+- Baseline: veredito determinístico atual, calculado antes do complemento opcional de IA.
+- Não portar o motor antigo de `origin/main` e não manter dois motores executáveis. `security-v1` é somente contrato de compatibilidade.
+- Privacidade e rollout são independentes. Nova instalação: privacidade `offline`, rollout `advisory`; configuração local anterior válida permanece. Ativar IA organizacional não escolhe `production`.
+- Estado de rollout desconhecido, inválido, parcialmente gravado ou ilegível falha para segurança determinística, sem IA nem ações. Configuração de privacidade inválida falha para `offline`.
+- Alterar configuração não solicita reanálise retroativa.
 
-## Baseline que precisa de decisão
+## Modos
 
-**Opção A — veredito determinístico atual (recomendada para a arquitetura existente):** compara o candidato V2 com o resultado sem complemento de IA. Não exige duplicar o motor antigo e conserva as evidências já calculadas.
-
-**Opção B — motor anterior de `origin/main`:** requer portar e manter um segundo caminho executável. O contrato `security-v1` sozinho não é esse motor. Essa opção amplia a superfície de regressão e precisa de testes próprios de compatibilidade e segurança.
-
-Nenhuma opção está selecionada até o proprietário decidir a baseline.
-
-## Semânticas candidatas, condicionadas à Opção A
-
-| Modo | Resultado efetivo | Apresentação | Ações automáticas |
+| Modo | Veredito efetivo | Complemento | Ações mover/marcar lixo |
 |---|---|---|---|
-| `shadow` | Determinístico | Não expor o candidato V2 na interface | Nenhuma ação baseada no candidato |
-| `comparison` | Determinístico | Exibir determinístico e candidato V2 lado a lado, claramente identificados | Nenhuma ação baseada no candidato |
-| `advisory` | Determinístico | Mostrar o candidato V2 como recomendação, separado do veredito efetivo | Desativadas |
-| `production` | Política de produção atual com V2 aplicado após validação de evidências | Exibir o veredito efetivo e a proveniência | Continuam opt-in, sob os limites determinísticos existentes |
+| `shadow` | Determinístico | Avaliado somente com privacidade local; candidato oculto; diagnóstico local estruturado, sanitizado e limitado; sem etiquetas do candidato | Desativadas |
+| `comparison` | Determinístico | Candidato validado em comparação claramente identificada | Desativadas |
+| `advisory` | Determinístico | Candidato validado como recomendação separada | Desativadas |
+| `production` | Determinístico complementado sob política de evidências existente | Somente resposta validada e fundamentada; preservar evidências críticas | Opt-in e autorização determinística específica |
 
-Essas semânticas ainda precisam de aprovação. Em todo modo, `offline` significa nenhuma inferência; qualquer execução V2 exige `local` explicitamente habilitado. A classificação do candidato nunca remove sinais críticos nem muda o gate de prompt injection.
+O piso `ESCALATION_SCORE_FLOOR=20` e os limites de injeção não mudam. Atingir o piso sozinho não autoriza ação. Mover exige veredito determinístico `possible_phishing` e ao menos um sinal high/critical. Marcar lixo exige veredito determinístico `suspicious` ou `possible_phishing` e ao menos um sinal high/critical. Cada ação ainda exige opt-in estrito e sua própria lista de classes. Correção manual e candidato de IA não autorizam efeitos. Etiquetas do veredito determinístico são distintas de mover/marcar lixo.
 
-## Requisitos de migração e rollback
+## Rollback
 
-1. Ler estado ausente, legado, desconhecido e parcialmente gravado sem apagar preferências, histórico, correções ou proveniência.
-2. Fazer migração idempotente e recuperável após interrupção; validar o estado persistido antes de continuar processamento.
-3. Fazer downgrade de modo sem reescrever entradas históricas, descartar dados ou autorizar ações. Novas leituras conservam a proveniência e identificam o modo aplicado naquele processamento.
-4. Em erro de estado/versão, falhar para o veredito determinístico e manter chamadas de IA bloqueadas quando o modo de privacidade não for explicitamente `local`.
-5. Não registrar corpo de email, prompt, resposta bruta do modelo, credenciais ou caminhos pessoais. Diagnósticos usam apenas códigos estruturados e sanitizados.
-6. Não alterar pesos, thresholds, política externa, gate de injeção ou defaults de ação automática.
+O controle explícito e reversível desativa chamadas de IA de segurança e ações mover/marcar lixo, mesmo quando IA organizacional local segue autorizada. Preserva configuração armazenada, histórico, etiquetas, correções e proveniência, sem reescrita retroativa. Restaurar `production` exige seleção explícita. Cada operação carrega a geração que a autorizou. Respostas antigas são descartadas e a geração é revalidada no ponto de aplicação de etiquetas, gravação de histórico com complemento, notificação e chamada externa de mover/marcar lixo, inclusive depois de descobertas assíncronas.
 
-## Testes necessários depois da aprovação
+O pedido de rollback trava imediatamente o estado efetivo da sessão em segurança determinística e invalida/cancela operações antigas antes de aguardar o serializador ou qualquer gravação. A configuração persistida é um estado separado do latch em memória. A gravação tenta primeiro uma intenção durável de rollback e depois grava `complementDisabled=true`; só então remove a intenção. Se qualquer etapa falhar, o latch permanece ativo, a UI mostra aviso localizado PT-BR/EN e oferece nova tentativa. Não há confirmação de persistência.
 
-- Transições entre os quatro modos, incluindo valor desconhecido e migração interrompida.
-- Em `shadow`/`comparison`/`advisory`, provar que o candidato não altera o veredito efetivo nem dispara ações; em `production`, testar os gates determinísticos e o opt-in de ações.
-- Downgrade e recuperação após reinicialização com histórico, correções e provenance preservados.
-- Idempotência, concorrência de gravação, falha parcial, reanálise autorizada e offline sem chamadas.
-- Typecheck, testes completos, build e package; smoke no Thunderbird permanece separado em #26/#90.
+Na inicialização, intenção presente, rollout inválido/parcial ou falha de leitura mantêm a política determinística e as ações automáticas bloqueadas. Uma restauração só começa depois de rollback persistido e por ação explícita. A restauração regrava a intenção durável, confirma uma configuração com o complemento desativado, grava o modo escolhido e remove a intenção por último; até a conclusão, o latch continua ativo. Se o armazenamento não aceitar nenhuma gravação durável, a proteção só pode ser garantida durante a sessão atual; não é possível prometer o mesmo após reinicialização.
+
+## Verificação
+
+Cobrir modos e privacidade, transições/migração, dados inválidos e gravação interrompida, runtimes simulados, falhas/timeout, bandas de injeção, cobertura desconhecida, correções, ações específicas, rollback concorrente, reinicialização, concorrência, idempotência, histórico/proveniência e ausência de chamadas não autorizadas/conteúdo bruto em logs. Não executar inferência real, benchmark, pressão de memória ou download. Smoke de Thunderbird e critérios manuais continuam pendentes em #26/#90.

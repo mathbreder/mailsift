@@ -27,7 +27,7 @@ Coverage records authentication, links, attachments and (when supplied by the re
 | Level | Rule | Confidence |
 |---|---|---|
 | `unknown` | authentication is `unverified` | `low` |
-| `partial` | authentication is `verified`, and some link/attachment was not covered or content extraction is truncated, malformed or unknown | `medium` |
+| `partial` | authentication is `verified`, and some link/attachment was not covered or content extraction is absent, truncated, malformed or unknown | `medium` |
 | `complete` | authentication is `verified`, and every link and attachment was covered | `high` |
 
 ## Constraint order (`constrainClassification`)
@@ -39,9 +39,10 @@ The AI classification passes through these rules in order. The first rule that c
    - Any signal with `severity: 'critical'`: `needs_manual_review` (`critical_evidence_overrides_trust`).
    - No `known_trusted_sender`: `probably_safe` (`trust_requires_user_mark`).
 2. **Escalation floor.** `suspicious` or `possible_phishing` below `ESCALATION_SCORE_FLOOR` becomes `probably_safe` (`escalation_unsupported`).
-3. **Unknown coverage.** `trusted` or `probably_safe` becomes `needs_manual_review` (`coverage_unknown`) when coverage is `unknown` and there is no `known_trusted_sender`. The user's mark is explicit evidence, so it is not overridden by coverage.
+3. **Unknown authentication coverage.** `trusted` or `probably_safe` becomes `needs_manual_review` (`coverage_unknown`) when coverage is `unknown` and there is no `known_trusted_sender`. The user's mark is explicit evidence for sender trust, so it is not overridden by unknown authentication alone.
+4. **Incomplete primary content.** `trusted` or `probably_safe` becomes `needs_manual_review` (`primary_content_unavailable`) when the extracted text, HTML or MIME structure is absent, truncated, malformed or unknown. A user trust mark cannot establish that unseen message content is safe. This does not change the risk score or override a supported high-risk verdict.
 
-Other values pass through unchanged. A caller that omits `signals` gets the fail-closed result. A caller that omits `coverage` skips rule 3, which keeps older direct callers working. A `coverage` value that is `null` or malformed counts as `unknown`.
+Other values pass through unchanged. A caller that omits `signals` gets the fail-closed result. `coverage` remains optional for source compatibility, but omitting it cannot support a safety claim: the result becomes `needs_manual_review` because primary content was not proven analyzable. A `coverage` value that is `null` or malformed also fails closed.
 
 ## Trust and critical evidence
 
@@ -51,7 +52,7 @@ The `known_trusted_sender` signal (`-40`) is the only trust reduction. When any 
 
 ## Coverage and safety
 
-Unknown coverage never produces `trusted` or `probably_safe` on its own. This matters because the absence of signals is not evidence of safety when the sender could not be authenticated. The probable result is `needs_manual_review`, not `probably_safe`. Escalations supported by the score are not affected, so a `possible_phishing` verdict with a credential request still stays `possible_phishing` with unknown coverage.
+Unknown authentication coverage and incomplete primary content are separate gaps; neither is negative evidence. The absence of signals is not evidence of safety when the sender could not be authenticated or when the message body could not be fully analyzed. Such messages require `needs_manual_review`, including when authentication passed but the primary content is absent. Explicit user trust can address unknown sender authentication, but it cannot cover unseen content. Escalations supported by deterministic evidence are not affected.
 
 ## Suggested action reconciliation
 

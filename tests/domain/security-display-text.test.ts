@@ -58,10 +58,15 @@ describe('grounded reason templates', () => {
 describe('fixed application texts', () => {
   const fixed: string[] = [
     ...ALLOWED_SECURITY_CLASSIFICATIONS.map((classification) => deterministicSummary(classification)),
-    ...(['disabled', 'ai_unavailable', 'ai_timeout', 'ai_contract_error', 'ai_unsupported_explanation'] as const).map(
-      (reason) => aiStatusNote(reason === 'disabled' ? { state: 'skipped', reason: 'disabled' } : { state: 'unavailable', reason })
+    ...(['disabled', 'primary_content_unavailable'] as const).map(
+      (reason) => aiStatusNote({ state: 'skipped', reason })
+    ),
+    ...(['ai_unavailable', 'ai_timeout', 'ai_contract_error', 'ai_unsupported_explanation'] as const).map(
+      (reason) => aiStatusNote({ state: 'unavailable', reason })
     ).filter((note): note is string => note !== undefined),
     INJECTION_WARNING_NOTE,
+    'Conteúdo principal ausente ou incompleto; revise a mensagem manualmente.',
+    'Classificação ajustada: conteúdo principal ausente ou incompleto; revise a mensagem manualmente.',
   ];
 
   it('translates every fixed text the verdict can store to English', () => {

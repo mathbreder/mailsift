@@ -313,6 +313,82 @@ export const autoAnalysisStateRepo = {
     return organizationalDone && isTerminalState(securityStageOf(record).state);
   },
 
+  /** Marks every non-terminal stage skipped in one state-map write. */
+  async skipPendingStages(
+    headerMessageId: string,
+    fields: { accountId: string; folderPath: string }
+  ): Promise<void> {
+    await mutate(async () => {
+      const all = await readAll();
+      const existing = all[headerMessageId];
+      const now = new Date().toISOString();
+      const currentOrg = existing ? organizationalStageOf(existing) : {
+        state: 'not_analyzed' as AnalysisState,
+        attempts: 0,
+        updatedAt: now,
+      };
+      const currentSecurity = existing ? securityStageOf(existing) : {
+        state: 'not_analyzed' as AnalysisState,
+        attempts: 0,
+        updatedAt: now,
+      };
+      const organizational = isTerminalState(currentOrg.state)
+        ? currentOrg
+        : { ...currentOrg, state: 'skipped' as AnalysisState, updatedAt: now };
+      const security = isTerminalState(currentSecurity.state)
+        ? currentSecurity
+        : { ...currentSecurity, state: 'skipped' as AnalysisState, updatedAt: now };
+      const updated: EmailAnalysisRecord = {
+        state: organizational.state,
+        accountId: fields.accountId,
+        folderPath: fields.folderPath,
+        attempts: organizational.attempts,
+        updatedAt: organizational.updatedAt,
+        security,
+        ...titleOf(existing),
+      };
+      if (
+        isTerminalState(updated.state) && isTerminalState(security.state) &&
+        updated.state !== 'failed' && security.state !== 'failed'
+      ) {
+        delete updated.subject;
+        delete updated.sender;
+      }
+      all[headerMessageId] = updated;
+      await writeAll(all);
+    });
+  },
+
+  /** Resets all failed stages together. Returns false when none is retryable. */
+  async resetFailedStages(headerMessageId: string): Promise<boolean> {
+    return mutate(async () => {
+      const all = await readAll();
+      const existing = all[headerMessageId];
+      if (!existing) return false;
+      const currentOrg = organizationalStageOf(existing);
+      const currentSecurity = securityStageOf(existing);
+      const resetOrg = currentOrg.state === 'failed';
+      const resetSecurity = currentSecurity.state === 'failed';
+      if (!resetOrg && !resetSecurity) return false;
+      const now = new Date().toISOString();
+      const organizational = resetOrg
+        ? { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: now }
+        : currentOrg;
+      const security = resetSecurity
+        ? { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: now }
+        : currentSecurity;
+      all[headerMessageId] = {
+        ...existing,
+        state: organizational.state,
+        attempts: organizational.attempts,
+        updatedAt: organizational.updatedAt,
+        security,
+      };
+      await writeAll(all);
+      return true;
+    });
+  },
+
   /** Sets one stage's state, preserving that stage's attempt count. */
   /** Stores the subject and sender of a message for the queue view. Keeps the stage data. */
   async rememberTitle(

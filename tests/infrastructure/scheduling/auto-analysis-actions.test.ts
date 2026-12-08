@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../../support/browser-stub';
 import { autoAnalysisQueueRepo } from '../../../src/infrastructure/scheduling/auto-analysis-queue';
 import { autoAnalysisStateRepo } from '../../../src/infrastructure/scheduling/auto-analysis-state';
 import { autoAnalysisControlRepo } from '../../../src/infrastructure/scheduling/auto-analysis-control';
+import { DEFAULT_AUTO_ANALYSIS_SETTINGS } from '../../../src/infrastructure/settings/auto-analysis-settings';
+import { discoverPendingEmails } from '../../../src/infrastructure/scheduling/auto-analysis-discovery';
 import {
   prioritizeQueuedEmail,
   retryFailedStages,
@@ -22,6 +24,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   removeBrowserStub();
 });
 
@@ -62,6 +65,22 @@ describe('queue persistence under concurrent mutations', () => {
 });
 
 describe('skip', () => {
+  it('does not skip a persisted duplicate while the worker owns that message', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'in_progress', ...WHERE });
+    await autoAnalysisQueueRepo.claimNext();
+    // Simulate a duplicate left in storage by an earlier version that allowed discovery during processing.
+    await stub.storage.local.set({
+      auto_analysis_queue: [{ headerMessageId: A, ...WHERE }],
+    });
+
+    expect(await skipQueuedEmail(A)).toEqual({ success: false, error: 'in_progress' });
+    expect((await autoAnalysisStateRepo.getStage(A, 'security'))?.state).toBe('in_progress');
+    expect(await autoAnalysisQueueRepo.getAll()).toMatchObject([{ headerMessageId: A }]);
+
+    await autoAnalysisQueueRepo.releaseClaim(A);
+  });
+
   it('removes the queued email and marks its pending stages skipped, so discovery does not requeue it', async () => {
     await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE, subject: 'Pular' });
 
@@ -97,9 +116,105 @@ describe('skip', () => {
 
     expect(await skipQueuedEmail(A)).toEqual({ success: false, error: 'not_queued' });
   });
+
+  it('serializes concurrent skips and leaves one durable terminal result', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+
+    const results = await Promise.all([skipQueuedEmail(A), skipQueuedEmail(A)]);
+
+    expect(results.filter((result) => result.success)).toHaveLength(1);
+    expect(results.filter((result) => !result.success && result.error === 'not_queued')).toHaveLength(1);
+    expect(await autoAnalysisQueueRepo.contains(A)).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(A)).toBe(true);
+  });
+
+  it('serializes a skip requested while the queue item is being dequeued', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    let announceWrite!: () => void;
+    let releaseWrite!: () => void;
+    const writeStarted = new Promise<void>((resolve) => { announceWrite = resolve; });
+    const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    let holdQueueWrite = false;
+    vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if (holdQueueWrite && 'auto_analysis_queue' in items) {
+        holdQueueWrite = false;
+        announceWrite();
+        await writeGate;
+      }
+      await originalSet(items);
+    });
+    holdQueueWrite = true;
+
+    const dequeue = autoAnalysisQueueRepo.dequeue();
+    await writeStarted;
+    const skip = skipQueuedEmail(A);
+    releaseWrite();
+
+    const [dequeued, skipped] = await Promise.all([dequeue, skip]);
+    expect(dequeued?.headerMessageId).toBe(A);
+    expect(skipped).toEqual({ success: false, error: 'not_queued' });
+    expect(await autoAnalysisStateRepo.isTerminal(A)).toBe(false);
+  });
+
+  it('does not remove a queue item when writing the skip tombstone fails', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if ('auto_analysis_state' in items) throw new Error('synthetic storage failure');
+      await originalSet(items);
+    });
+
+    expect(await skipQueuedEmail(A)).toEqual({ success: false, error: 'storage_failed' });
+    expect(await autoAnalysisQueueRepo.contains(A)).toBe(true);
+    expect(await autoAnalysisStateRepo.isTerminal(A)).toBe(false);
+  });
+
+  it('keeps a durable skipped state if queue removal fails after the state write', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if ('auto_analysis_queue' in items) throw new Error('synthetic queue write failure');
+      await originalSet(items);
+    });
+
+    expect(await skipQueuedEmail(A)).toEqual({ success: false, error: 'storage_failed' });
+    expect(await autoAnalysisStateRepo.isTerminal(A)).toBe(true);
+    expect(await autoAnalysisQueueRepo.contains(A)).toBe(true);
+  });
+
 });
 
 describe('retry', () => {
+  it('does not reset or enqueue a failed stage while a worker owns the message', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    await autoAnalysisStateRepo.setStageState(A, 'organizational', { state: 'failed', ...WHERE });
+    const claimed = await autoAnalysisQueueRepo.claimNext();
+    expect(claimed?.headerMessageId).toBe(A);
+
+    expect(await retryFailedStages(A)).toEqual({ success: false, error: 'in_progress' });
+    expect((await autoAnalysisStateRepo.getStage(A, 'organizational'))?.state).toBe('failed');
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
+
+    await autoAnalysisQueueRepo.releaseClaim(A);
+    expect(await retryFailedStages(A)).toEqual({ success: true });
+    expect(await autoAnalysisQueueRepo.getAll()).toMatchObject([{ headerMessageId: A }]);
+  });
+
+  it('does not rediscover or claim a duplicate while the same message is active', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    await autoAnalysisQueueRepo.claimNext();
+
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    expect(await autoAnalysisQueueRepo.claimNext()).toBeUndefined();
+    expect(await autoAnalysisQueueRepo.size()).toBe(0);
+
+    await autoAnalysisQueueRepo.releaseClaim(A);
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    expect((await autoAnalysisQueueRepo.claimNext())?.headerMessageId).toBe(A);
+    await autoAnalysisQueueRepo.releaseClaim(A);
+  });
+
   it('resets only the failed stage, with a fresh attempt budget, and queues it at the front', async () => {
     await autoAnalysisStateRepo.setStageState(A, 'organizational', { state: 'analyzed', ...WHERE });
     await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'failed', ...WHERE });
@@ -130,6 +245,100 @@ describe('retry', () => {
 
     expect(await retryFailedStages(A)).toEqual({ success: false, error: 'not_failed' });
     expect(await autoAnalysisQueueRepo.contains(A)).toBe(false);
+  });
+
+  it('serializes concurrent retries so the attempt budget is reset only once', async () => {
+    await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'failed', ...WHERE });
+
+    const results = await Promise.all([retryFailedStages(A), retryFailedStages(A)]);
+
+    expect(results.filter((result) => result.success)).toHaveLength(1);
+    expect(results.filter((result) => !result.success && result.error === 'not_failed')).toHaveLength(1);
+    expect((await autoAnalysisStateRepo.getStage(A, 'security'))).toMatchObject({
+      state: 'not_analyzed',
+      attempts: 0,
+    });
+    expect(await autoAnalysisQueueRepo.size()).toBe(1);
+  });
+
+  it('does not lose a retry requested while its queued item is being dequeued', async () => {
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...WHERE });
+    await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'failed', ...WHERE });
+    let announceWrite!: () => void;
+    let releaseWrite!: () => void;
+    const writeStarted = new Promise<void>((resolve) => { announceWrite = resolve; });
+    const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    let holdQueueWrite = false;
+    vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if (holdQueueWrite && 'auto_analysis_queue' in items) {
+        holdQueueWrite = false;
+        announceWrite();
+        await writeGate;
+      }
+      await originalSet(items);
+    });
+    holdQueueWrite = true;
+
+    const dequeue = autoAnalysisQueueRepo.dequeue();
+    await writeStarted;
+    const retry = retryFailedStages(A);
+    releaseWrite();
+
+    const [dequeued, retried] = await Promise.all([dequeue, retry]);
+    expect(dequeued?.headerMessageId).toBe(A);
+    expect(retried).toEqual({ success: true });
+    expect((await autoAnalysisStateRepo.getStage(A, 'security'))).toMatchObject({
+      state: 'not_analyzed',
+      attempts: 0,
+    });
+    expect((await autoAnalysisQueueRepo.getAll()).map((item) => item.headerMessageId)).toEqual([A]);
+  });
+
+  it('does not claim retry success when persisting the state reset fails', async () => {
+    await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'failed', ...WHERE });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if ('auto_analysis_state' in items) throw new Error('synthetic storage failure');
+      await originalSet(items);
+    });
+
+    expect(await retryFailedStages(A)).toEqual({ success: false, error: 'storage_failed' });
+    expect((await autoAnalysisStateRepo.getStage(A, 'security'))?.state).toBe('failed');
+    expect(await autoAnalysisQueueRepo.contains(A)).toBe(false);
+  });
+
+  it('leaves a failed queue commit recoverable through later discovery', async () => {
+    await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'failed', ...WHERE });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    const setSpy = vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if ('auto_analysis_queue' in items) throw new Error('synthetic queue write failure');
+      await originalSet(items);
+    });
+
+    expect(await retryFailedStages(A)).toEqual({ success: false, error: 'storage_failed' });
+    expect((await autoAnalysisStateRepo.getStage(A, 'security'))?.state).toBe('not_analyzed');
+    expect(await autoAnalysisQueueRepo.contains(A)).toBe(false);
+
+    setSpy.mockRestore();
+    vi.stubGlobal('browser', {
+      ...stub,
+      accounts: {
+        list: vi.fn(async () => [{
+          id: WHERE.accountId,
+          rootFolder: { subFolders: [{ id: 'synthetic-inbox', path: WHERE.folderPath, specialUse: ['inbox'] }] },
+        }]),
+      },
+      messages: {
+        list: vi.fn(async () => ({
+          id: null,
+          messages: [{ headerMessageId: A, subject: 'Synthetic retry', author: 'Alice <alice@example.com>' }],
+        })),
+      },
+    });
+
+    await discoverPendingEmails(DEFAULT_AUTO_ANALYSIS_SETTINGS);
+    expect(await autoAnalysisQueueRepo.contains(A)).toBe(true);
   });
 });
 

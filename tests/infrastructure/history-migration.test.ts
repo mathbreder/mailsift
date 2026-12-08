@@ -110,6 +110,43 @@ describe('classification history migration', () => {
     expect(setCalls).toBe(0);
   });
 
+  it('skips an organizational history update when authorization changes during its read', async () => {
+    const clean = {
+      id: 'clean-update-1',
+      timestamp: '2026-01-02T00:00:00.000Z',
+      model: 'm',
+      emailSubject: 'S',
+      emailFrom: 'F',
+      success: true,
+      suggestedAction: 'ignore',
+    };
+    await browser.storage.local.set({ [HISTORY_KEY]: [clean] });
+    setCalls = 0;
+    let releaseRead!: (value: Record<string, unknown>) => void;
+    let readStarted!: () => void;
+    const started = new Promise<void>((resolve) => { readStarted = resolve; });
+    const heldRead = new Promise<Record<string, unknown>>((resolve) => { releaseRead = resolve; });
+    const originalGet = stub.storage.local.get.bind(stub.storage.local);
+    stub.storage.local.get = (keys) => {
+      if (keys === HISTORY_KEY) {
+        readStarted();
+        return heldRead;
+      }
+      return originalGet(keys);
+    };
+    let authorized = true;
+
+    const update = historyRepo.update(clean.id, { suggestedAction: 'review' }, () => authorized);
+    await started;
+    authorized = false;
+    releaseRead({ [HISTORY_KEY]: [clean] });
+    await update;
+    stub.storage.local.get = originalGet;
+
+    expect(setCalls).toBe(0);
+    expect(await storedValue(HISTORY_KEY)).toEqual([clean]);
+  });
+
   it('returns an empty list and does not write when storage holds a non-array value', async () => {
     await browser.storage.local.set({ [HISTORY_KEY]: { corrupt: true } });
     setCalls = 0;
@@ -216,6 +253,96 @@ describe('classification history writes', () => {
       })
     ).resolves.toBe('');
   });
+
+  it('exposes read failures when deleting a group history entry', async () => {
+    stub.storage.local.get = async () => { throw new Error('synthetic read failure'); };
+
+    await expect(historyRepo.deleteResult('entry-1')).resolves.toEqual({
+      success: false,
+      error: 'storage_read_failed',
+    });
+  });
+
+  it('does not treat a corrupt history value as an already deleted entry', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: 'corrupt-history-value' });
+
+    await expect(historyRepo.deleteResult('entry-1')).resolves.toEqual({
+      success: false,
+      error: 'storage_invalid',
+    });
+    expect(await storedValue(HISTORY_KEY)).toBe('corrupt-history-value');
+  });
+
+  it('does not overwrite a corrupt history value when adding a record', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: 'corrupt-history-value' });
+
+    await expect(historyRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Synthetic subject',
+      emailFrom: 'sender@example.invalid',
+      success: true,
+    })).resolves.toBe('');
+    expect(await storedValue(HISTORY_KEY)).toBe('corrupt-history-value');
+  });
+
+  it('does not confirm deletion when persistence fails', async () => {
+    await browser.storage.local.set({ [HISTORY_KEY]: [{ id: 'entry-1', timestamp: 't' }] });
+    stub.storage.local.set = async () => { throw new Error('synthetic write failure'); };
+
+    await expect(historyRepo.deleteResult('entry-1')).resolves.toEqual({
+      success: false,
+      error: 'storage_write_failed',
+    });
+    expect(await storedValue(HISTORY_KEY)).toEqual([{ id: 'entry-1', timestamp: 't' }]);
+  });
+
+  it.each(['add-first', 'delete-first'] as const)(
+    'serializes %s with a concurrent history mutation without losing either result',
+    async (order) => {
+      await browser.storage.local.set({
+        [HISTORY_KEY]: [{ id: 'entry-1', timestamp: '2026-12-08T10:00:00.000Z' }],
+      });
+      const originalGet = stub.storage.local.get.bind(stub.storage.local);
+      let signalRead!: () => void;
+      let releaseRead!: () => void;
+      let holdFirstRead = true;
+      const readStarted = new Promise<void>((resolve) => { signalRead = resolve; });
+      const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+      stub.storage.local.get = async (keys) => {
+        if (keys === HISTORY_KEY && holdFirstRead) {
+          holdFirstRead = false;
+          signalRead();
+          await readGate;
+        }
+        return originalGet(keys);
+      };
+
+      const add = () => historyRepo.add({
+        model: 'synthetic-model',
+        emailSubject: 'Synthetic subject',
+        emailFrom: 'sender@example.invalid',
+        success: true,
+      });
+      const remove = () => historyRepo.deleteResult('entry-1');
+      const first = order === 'add-first' ? add() : remove();
+      await readStarted;
+      const second = order === 'add-first' ? remove() : add();
+      releaseRead();
+      stub.storage.local.get = originalGet;
+
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+      expect(firstResult).not.toEqual('');
+      if (order === 'add-first') {
+        expect(secondResult).toEqual({ success: true, value: undefined });
+      } else {
+        expect(firstResult).toEqual({ success: true, value: undefined });
+        expect(secondResult).not.toEqual('');
+      }
+      expect(await storedValue(HISTORY_KEY)).toMatchObject([
+        { emailSubject: 'Synthetic subject', success: true },
+      ]);
+    }
+  );
 });
 
 describe('error bounds and credentials in history records', () => {
@@ -280,6 +407,123 @@ describe('error bounds and credentials in history records', () => {
 });
 
 describe('security verdict history migration', () => {
+  it('abandons a complement history write when authorization changes during its read', async () => {
+    let releaseRead!: (value: Record<string, unknown>) => void;
+    let readStarted!: () => void;
+    const started = new Promise<void>((resolve) => { readStarted = resolve; });
+    const heldRead = new Promise<Record<string, unknown>>((resolve) => { releaseRead = resolve; });
+    const originalGet = stub.storage.local.get.bind(stub.storage.local);
+    stub.storage.local.get = (keys) => {
+      if (keys === SECURITY_KEY) {
+        readStarted();
+        return heldRead;
+      }
+      return originalGet(keys);
+    };
+    let authorized = true;
+
+    const append = securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Synthetic subject',
+      emailFrom: 'sender@example.org',
+      success: true,
+      aiAudit: { outcome: 'applied', code: 'applied', attempts: 1 },
+    }, () => authorized);
+    await started;
+    authorized = false;
+    releaseRead({ [SECURITY_KEY]: [] });
+
+    await expect(append).resolves.toBe('');
+    stub.storage.local.get = originalGet;
+    expect(setCalls).toBe(0);
+    expect(await storedValue(SECURITY_KEY)).toBeUndefined();
+  });
+
+  it('exposes read failures without confusing them with an empty history', async () => {
+    const originalGet = stub.storage.local.get.bind(stub.storage.local);
+    stub.storage.local.get = async () => { throw new Error('synthetic read failure'); };
+
+    await expect(securityVerdictHistoryRepo.getAllResult()).resolves.toEqual({
+      success: false,
+      error: 'storage_read_failed',
+    });
+    await expect(securityVerdictHistoryRepo.getAll()).resolves.toEqual([]);
+
+    stub.storage.local.get = originalGet;
+  });
+
+  it('exposes a previous-verdict lookup failure instead of reporting no predecessor', async () => {
+    stub.storage.local.get = async () => { throw new Error('synthetic read failure'); };
+
+    await expect(securityVerdictHistoryRepo.findLatestForMessageResult(42)).resolves.toEqual({
+      success: false,
+      error: 'storage_read_failed',
+    });
+  });
+
+  it('rejects a manual verdict append when its predecessor was deleted after lookup', async () => {
+    const previousId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Synthetic predecessor',
+      emailFrom: 'sender@example.invalid',
+      messageId: 42,
+      success: true,
+      classification: 'suspicious',
+    });
+    const previous = await securityVerdictHistoryRepo.findLatestForMessageResult(42);
+    expect(previous).toMatchObject({ success: true, value: { id: previousId } });
+    await securityVerdictHistoryRepo.clear();
+
+    const newId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Synthetic reanalysis',
+      emailFrom: 'sender@example.invalid',
+      messageId: 42,
+      trigger: 'manual',
+      reanalysisOf: previousId,
+      success: true,
+      classification: 'spam',
+    });
+
+    expect(newId).toBe('');
+    expect(await securityVerdictHistoryRepo.getAll()).toEqual([]);
+  });
+
+  it('deletes a history group in one write and preserves all entries if the write fails', async () => {
+    const firstId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model', emailSubject: 'First synthetic', emailFrom: 'a@example.invalid',
+      messageId: 1, success: true, classification: 'spam',
+    });
+    const secondId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model', emailSubject: 'Second synthetic', emailFrom: 'b@example.invalid',
+      messageId: 2, success: true, classification: 'suspicious',
+    });
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    stub.storage.local.set = async (items) => {
+      if (Object.hasOwn(items, SECURITY_KEY)) throw new Error('synthetic group delete failure');
+      await originalSet(items);
+    };
+
+    expect(await securityVerdictHistoryRepo.deleteManyResult([firstId, secondId])).toEqual({
+      success: false,
+      error: 'storage_write_failed',
+    });
+    stub.storage.local.set = originalSet;
+    expect((await securityVerdictHistoryRepo.getAll()).map((entry) => entry.id).sort()).toEqual(
+      [firstId, secondId].sort()
+    );
+
+    let groupWrites = 0;
+    stub.storage.local.set = async (items) => {
+      if (Object.hasOwn(items, SECURITY_KEY)) groupWrites++;
+      await originalSet(items);
+    };
+    expect(await securityVerdictHistoryRepo.deleteManyResult([firstId])).toEqual({ success: true, value: undefined });
+    stub.storage.local.set = originalSet;
+    expect(groupWrites).toBe(1);
+    expect((await securityVerdictHistoryRepo.getAll()).map((entry) => entry.id)).toEqual([secondId]);
+  });
+
   it('strips raw prompt and response from legacy security records on read', async () => {
     await browser.storage.local.set({ [SECURITY_KEY]: [legacySecurityRecord] });
 
@@ -420,5 +664,34 @@ describe('security history: entries without signal fields', () => {
 
     expect(entry.signals).toEqual([{ code: 'link_shortener', category: 'link', severity: 'medium' }]);
     expect(entry.authenticationFailure).toBe('not_detected');
+  });
+
+  it('serializes concurrent read-modify-write operations without losing history updates', async () => {
+    const existingId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Synthetic',
+      emailFrom: 'alice@example.com',
+      success: true,
+      summary: 'before',
+      reasons: [],
+    });
+
+    const [, newId] = await Promise.all([
+      securityVerdictHistoryRepo.update(existingId, { summary: 'updated concurrently' }),
+      securityVerdictHistoryRepo.add({
+        model: 'synthetic-model',
+        emailSubject: 'Another synthetic message',
+        emailFrom: 'bob@example.net',
+        success: true,
+        summary: 'second entry',
+        reasons: [],
+      }),
+    ]);
+
+    const entries = await securityVerdictHistoryRepo.getAll();
+    expect(newId).not.toBe('');
+    expect(entries).toHaveLength(2);
+    expect(entries.find((entry) => entry.id === existingId)?.summary).toBe('updated concurrently');
+    expect(entries.find((entry) => entry.id === newId)?.summary).toBe('second entry');
   });
 });

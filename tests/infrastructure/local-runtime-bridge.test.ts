@@ -272,6 +272,29 @@ describe('local runtime bridge: media and malformed requests', () => {
     expect((await h.api.chat({ model: longModel, prompt: 'p' })).error.code).toBe('invalid_request');
     expect(h.calls).toHaveLength(0);
   });
+
+  it('cancels a tracked Ollama chat request by requestId', async () => {
+    let seenSignal: AbortSignal | undefined;
+    const h = load((_url, init) => new Promise((_resolve, reject) => {
+      seenSignal = init.signal as AbortSignal;
+      seenSignal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    }));
+    const pending = h.api.chat({ model: 'm', prompt: 'p', requestId: 'cancel-req-01' });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    expect(await h.api.cancelRequest('cancel-req-01')).toEqual({ ok: true });
+    const result = await pending;
+    expect(seenSignal?.aborted).toBe(true);
+    expect(result.error.code).toBe('context_closed');
+    expect(h.calls).toHaveLength(1);
+  });
+
+  it('rejects invalid chat cancellation request ids before starting network work', async () => {
+    const h = load(okFetch());
+    const result = await h.api.chat({ model: 'm', prompt: 'p', requestId: 'bad' });
+    expect(result.error.code).toBe('invalid_request');
+    expect(h.calls).toHaveLength(0);
+  });
 });
 
 describe('local runtime bridge: limits', () => {

@@ -1,7 +1,7 @@
 import type { ScenarioResult } from './result';
 import type { HardwareInfo } from './types';
 
-export const EXPORT_SCHEMA_VERSION = 1;
+export const EXPORT_SCHEMA_VERSION = 2;
 
 const FORBIDDEN_KEY = /(prompt|rawresponse|^response|body|subject|apikey|api_key|secret|password|authorization|credential|bearer|^text$|^content$)/i;
 const SECRET_VALUE = [/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/, /\bsk-[A-Za-z0-9]{16,}/, /[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/];
@@ -76,10 +76,11 @@ export const CSV_COLUMNS = [
   'schemaVersion', 'date', 'hardwareCpu', 'hardwareTotalMemoryMiB', 'hardwareGpu',
   'experimentId', 'runtime', 'runtimeVersion', 'observedRuntimeVersion', 'modelId', 'modelRevision', 'quantization', 'contextTokens', 'seed',
   'profileId', 'settings', 'ramCapMiB', 'vramBudgetMiB', 'ramMethod', 'vramMethod', 'ramEnforcement', 'vramEnforcement', 'budgetLabel',
-  'status', 'statusReason', 'fit', 'coldMethod', 'repetitions', 'requests', 'successes', 'retries', 'failureRate', 'schemaValidRate', 'accuracy',
+  'status', 'statusReason', 'fit', 'coldMethod', 'repetitions', 'requests', 'successes', 'correctResponses', 'schemaValidResponses', 'failedRequests', 'retries',
+  'failureRate', 'failureRateDenominator', 'schemaValidRate', 'schemaValidDenominator', 'accuracy', 'accuracyDenominator', 'accuracyAllRequests', 'accuracyAllRequestsDenominator',
   'explanationsEvaluated', 'jsonValidRate', 'schemaConformRate', 'ungroundedClaimRate', 'groundedRate', 'invalidComplementRejectionRate', 'validComplementAcceptanceRate', 'consistencyRate',
   'coldP50Ms', 'coldP95Ms', 'warmP50Ms', 'warmP95Ms', 'peakRamMiB', 'peakVramMiB', 'headroomMiB', 'terminationCause', 'staleSamples',
-  'fixtureCount', 'warmup', 'reusedFrom',
+  'fixtureCount', 'distinctFixturesUsed', 'warmup', 'reusedFrom',
 ] as const;
 
 function cell(value: unknown): string {

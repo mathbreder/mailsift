@@ -47,6 +47,13 @@ describe('runCampaign', () => {
     expect(r.successes).toBe(6);
     expect(r.schemaValidRate).toBe(1);
     expect(r.accuracy).toBe(1);
+    expect(r.accuracyDenominator).toBe(6);
+    expect(r.accuracyAllRequests).toBe(1);
+    expect(r.accuracyAllRequestsDenominator).toBe(6);
+    expect(r.schemaValidDenominator).toBe(6);
+    expect(r.failureRateDenominator).toBe(6);
+    expect(r.fixtureCount).toBe(SYNTHETIC_FIXTURES.length);
+    expect(r.distinctFixturesUsed).toBe(6);
     expect(r.coldP50Ms).toBe(900);
     expect(r.warmP50Ms).toBe(100);
     expect(r.peakRamMiB).toBe(4000);
@@ -114,6 +121,34 @@ describe('runCampaign', () => {
     expect(r.schemaValidRate).toBeCloseTo(0.5);
     expect(r.status).toBe('unverified');
     expect(r.statusReason).toBe('gates_failed');
+  });
+
+  it('reports content accuracy and all-request accuracy with explicit denominators', async () => {
+    const adapter = fakeAdapter((n) => {
+      if (n === 1) return { ok: false, code: 'timeout', latencyMs: 5 };
+      if (n === 2) return { ok: true, text: 'not json', latencyMs: 5 };
+      return okOutcome(n, 5);
+    });
+    const r = (await runCampaign(
+      cfg((c) => { c.experiments[0].maxRetries = 0; }),
+      deps(adapter, { sampler: freshSampler(100, 0), limitProbe: async () => 8192 })
+    )).results[0];
+
+    expect(r.requests).toBe(6);
+    expect(r.successes).toBe(5);
+    expect(r.correctResponses).toBe(4);
+    expect(r.schemaValidResponses).toBe(4);
+    expect(r.failedRequests).toBe(1);
+    expect(r.accuracy).toBe(0.8);
+    expect(r.accuracyDenominator).toBe(5);
+    expect(r.accuracyAllRequests).toBeCloseTo(4 / 6);
+    expect(r.accuracyAllRequestsDenominator).toBe(6);
+    expect(r.schemaValidRate).toBe(0.8);
+    expect(r.schemaValidDenominator).toBe(5);
+    expect(r.failureRate).toBeCloseTo(1 / 6);
+    expect(r.failureRateDenominator).toBe(6);
+    expect(r.fixtureCount).toBe(SYNTHETIC_FIXTURES.length);
+    expect(r.distinctFixturesUsed).toBe(6);
   });
 
   it('stops the scenario on OS OOM, continues the campaign, and does not retry', async () => {

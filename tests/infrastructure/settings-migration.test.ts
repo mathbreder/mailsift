@@ -5,6 +5,8 @@ import { resolveAiPolicy } from '../../src/domain/privacy-mode';
 import { createOllamaClient } from '../../src/infrastructure/ollama/ollama-client-factory';
 import { ExperimentOllamaClient } from '../../src/infrastructure/ollama/experiment-ollama-client';
 import { historyRepo } from '../../src/infrastructure/ollama/ollama-history';
+import { runExclusive } from '../../src/infrastructure/scheduling/analysis-stage-lock';
+import { securityPolicyGeneration } from '../../src/infrastructure/settings/security-policy-generation';
 
 const SETTINGS_KEY = 'ai_settings';
 const HISTORY_KEY = 'ollama_classification_history';
@@ -12,6 +14,12 @@ const FAKE_SECRET = 'fake-secret-not-real';
 
 let stub: BrowserStub;
 let fetchSpy: ReturnType<typeof vi.fn>;
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 beforeEach(() => {
   stub = installBrowserStub();
@@ -128,6 +136,40 @@ describe('migration of legacy configurations without an explicit privacy mode', 
     expect(createOllamaClient(result)).toBeInstanceOf(ExperimentOllamaClient);
   });
 
+  it('does not infer local opt-in from a partial legacy record', async () => {
+    for (const partial of [
+      { provider: 'ollama' },
+      { provider: 'ollama', model: 'local-model:7b' },
+      { provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', model: 'local-model:7b' },
+      { provider: 'ollama', baseUrl: 'https://remote.example', model: 'local-model:7b', timeout: 60, myEmails: [] },
+    ]) {
+      expect(normalizeAiSettings(partial).privacyMode).toBe('offline');
+    }
+  });
+
+  it('fails closed when a legacy record has an explicitly null privacy mode', () => {
+    expect(normalizeAiSettings({
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'legacy-local-model',
+      timeout: 60,
+      myEmails: [],
+      privacyMode: null,
+    }).privacyMode).toBe('offline');
+  });
+
+  it('does not infer from an incomplete record that claims an explicit local mode', () => {
+    for (const partial of [
+      { provider: 'ollama', privacyMode: 'local' },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', baseUrl: undefined },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', model: undefined },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', myEmails: undefined },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', runtime: 'llamacpp', llamacppBaseUrl: undefined },
+    ]) {
+      expect(normalizeAiSettings(partial).privacyMode).toBe('offline');
+    }
+  });
+
   it('a llama.cpp configuration keeps its runtime, endpoint and model', async () => {
     await stub.storage.local.set({
       [SETTINGS_KEY]: {
@@ -211,9 +253,114 @@ describe('malformed settings', () => {
     }
   });
 
+  it('fails closed for an invalid runtime, local endpoint, AI flag, or prompt settings', () => {
+    const invalidConfigurations = [
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', runtime: 'vllm' },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', securityAiEnabled: 'false' },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', baseUrl: 'https://remote.example/api' },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', timeout: Number.NaN },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', model: 42 },
+      { ...DEFAULT_SETTINGS, privacyMode: 'local', myEmails: 'owner@example.net' },
+    ];
+
+    for (const invalid of invalidConfigurations) {
+      const normalized = normalizeAiSettings(invalid as never);
+      expect(normalized.privacyMode).toBe('offline');
+      expect(resolveAiPolicy(normalized)).toMatchObject({ mode: 'offline', allowed: false });
+    }
+  });
+
   it('a read failure returns the offline defaults', async () => {
     vi.spyOn(stub.storage.local, 'get').mockRejectedValue(new Error('storage down'));
     expect(await settingsRepo.get()).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('serialized settings migration and explicit saves', () => {
+  it('keeps a newer offline save when migration acquired the lock first', async () => {
+    await stub.storage.local.set({
+      [SETTINGS_KEY]: {
+        provider: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        model: 'legacy-local-model',
+        timeout: 60,
+        myEmails: [],
+      },
+    });
+    const allowMigrationRead = deferred<void>();
+    const originalGet = stub.storage.local.get.bind(stub.storage.local);
+    const getSpy = vi.spyOn(stub.storage.local, 'get').mockImplementation(async (keys) => {
+      if (keys === SETTINGS_KEY) await allowMigrationRead.promise;
+      return originalGet(keys);
+    });
+
+    const migration = settingsRepo.get();
+    const explicitSave = settingsRepo.save({ ...DEFAULT_SETTINGS, privacyMode: 'offline' });
+    allowMigrationRead.resolve();
+    await Promise.all([migration, explicitSave]);
+
+    expect((await settingsRepo.get()).privacyMode).toBe('offline');
+    expect((await stored()).privacyMode).toBe('offline');
+    expect(getSpy).toHaveBeenCalled();
+  });
+
+  it('keeps a newer offline save when it acquired the lock before migration', async () => {
+    await stub.storage.local.set({
+      [SETTINGS_KEY]: {
+        provider: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        model: 'legacy-local-model',
+        timeout: 60,
+        myEmails: [],
+      },
+    });
+    const saveEnteredStorage = deferred<void>();
+    const allowSaveToFinish = deferred<void>();
+    const originalSet = stub.storage.local.set.bind(stub.storage.local);
+    vi.spyOn(stub.storage.local, 'set').mockImplementation(async (items) => {
+      if ((items[SETTINGS_KEY] as Record<string, unknown> | undefined)?.privacyMode === 'offline') {
+        saveEnteredStorage.resolve();
+        await allowSaveToFinish.promise;
+      }
+      return originalSet(items);
+    });
+
+    const explicitSave = settingsRepo.save({ ...DEFAULT_SETTINGS, privacyMode: 'offline' });
+    await saveEnteredStorage.promise;
+    const migration = settingsRepo.get();
+    allowSaveToFinish.resolve();
+    await Promise.all([explicitSave, migration]);
+
+    expect((await settingsRepo.get()).privacyMode).toBe('offline');
+    expect((await stored()).privacyMode).toBe('offline');
+  });
+
+  it('invalidates operations before a policy setting save and does not report write failure as success', async () => {
+    const generationBefore = securityPolicyGeneration.capture();
+    const failedSave = vi.spyOn(stub.storage.local, 'set').mockRejectedValue(new Error('storage unavailable'));
+
+    await expect(settingsRepo.save({ ...DEFAULT_SETTINGS, privacyMode: 'offline' })).rejects.toThrow('storage unavailable');
+
+    expect(securityPolicyGeneration.isCurrent(generationBefore)).toBe(false);
+    expect(failedSave.mock.calls.some(([items]) => Object.hasOwn(items, SETTINGS_KEY))).toBe(true);
+  });
+
+  it('serializes migrations behind an existing policy-effects operation', async () => {
+    await stub.storage.local.set({ [SETTINGS_KEY]: { provider: 'deepseek', apiKey: FAKE_SECRET } });
+    const operationEntered = deferred<void>();
+    const releaseOperation = deferred<void>();
+    const heldOperation = runExclusive('security-policy-effects', async () => {
+      operationEntered.resolve();
+      await releaseOperation.promise;
+    });
+    await operationEntered.promise;
+
+    const migration = settingsRepo.get();
+    releaseOperation.resolve();
+    await Promise.all([heldOperation, migration]);
+
+    expect(await stored()).toMatchObject({ provider: 'ollama', privacyMode: 'offline' });
+    expect(await settingsRepo.get()).toMatchObject({ privacyMode: 'offline' });
   });
 });
 

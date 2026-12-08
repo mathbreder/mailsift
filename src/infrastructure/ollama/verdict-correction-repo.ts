@@ -75,35 +75,82 @@ async function readStoredItems(): Promise<Result<unknown[], CorrectionFailure>> 
 }
 
 export const verdictCorrectionRepo = {
-  async list(): Promise<VerdictCorrection[]> {
+  async listResult(): Promise<Result<VerdictCorrection[], CorrectionFailure>> {
     const stored = await readStoredItems();
-    return stored.success ? stored.value.filter(isCorrection) : [];
+    return stored.success
+      ? ok(stored.value.filter(isCorrection))
+      : fail(stored.error);
+  },
+
+  async list(): Promise<VerdictCorrection[]> {
+    const result = await this.listResult();
+    return result.success ? result.value : [];
+  },
+
+  async clearAll(): Promise<Result<void, CorrectionFailure>> {
+    return serializeRecord(async () => {
+      try {
+        await browser.storage.local.remove(STORAGE_KEY);
+        return ok(undefined);
+      } catch {
+        return fail('storage_write_failed');
+      }
+    });
+  },
+
+  async deleteForVerdicts(verdictIds: readonly string[]): Promise<Result<void, CorrectionFailure>> {
+    if (verdictIds.length === 0) return ok(undefined);
+    const ids = new Set(verdictIds);
+    return serializeRecord(async () => {
+      const stored = await readStoredItems();
+      if (!stored.success) return fail(stored.error);
+      const remaining = stored.value.filter(
+        (item) => !isCorrection(item) || !ids.has(item.verdictId)
+      );
+      if (remaining.length === stored.value.length) return ok(undefined);
+      try {
+        await browser.storage.local.set({ [STORAGE_KEY]: remaining });
+        return ok(undefined);
+      } catch {
+        return fail('storage_write_failed');
+      }
+    });
   },
 
   async record(raw: unknown): Promise<Result<RecordedCorrection, CorrectionFailure>> {
     return serializeRecord(async () => {
-    const verdicts = await securityVerdictHistoryRepo.getAll();
-    const knownVerdictIds = new Set(verdicts.filter((v) => v.success).map((v) => v.id));
-    const parsed = validateCorrectionInput(raw, knownVerdictIds);
-    if (!parsed.ok) return fail(parsed.problem);
+      const preliminary = validateCorrectionInput(raw, new Set());
+      if (!preliminary.ok && preliminary.problem !== 'unknown_verdict') {
+        return fail(preliminary.problem);
+      }
+      if (preliminary.ok) return fail('unknown_verdict');
 
-    const stored = await readStoredItems();
-    if (!stored.success) return fail(stored.error);
+      const verdictId = (raw as Record<string, unknown>).verdictId as string;
+      return securityVerdictHistoryRepo.withSuccessfulVerdict<RecordedCorrection, CorrectionFailure>(
+        verdictId,
+        async (): Promise<Result<RecordedCorrection, CorrectionFailure>> => {
+          const parsed = validateCorrectionInput(raw, new Set([verdictId]));
+          if (!parsed.ok) return fail(parsed.problem);
 
-    const outcome = applyCorrection(
-      stored.value.filter(isCorrection),
-      parsed.value,
-      new Date().toISOString(),
-      generateCorrectionId
-    );
-    if (!outcome.changed) return ok({ correction: outcome.correction, changed: false });
+          const stored = await readStoredItems();
+          if (!stored.success) return fail(stored.error);
 
-    try {
-      await browser.storage.local.set({ [STORAGE_KEY]: [...stored.value, outcome.correction] });
-    } catch {
-      return fail('storage_write_failed');
-    }
-    return ok({ correction: outcome.correction, changed: true });
+          const outcome = applyCorrection(
+            stored.value.filter(isCorrection),
+            parsed.value,
+            new Date().toISOString(),
+            generateCorrectionId
+          );
+          if (!outcome.changed) return ok({ correction: outcome.correction, changed: false });
+
+          try {
+            await browser.storage.local.set({ [STORAGE_KEY]: [...stored.value, outcome.correction] });
+          } catch {
+            return fail('storage_write_failed');
+          }
+          return ok({ correction: outcome.correction, changed: true });
+        }
+      );
     });
   },
 };

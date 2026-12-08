@@ -11,6 +11,8 @@ export const FALLBACK_MODEL = 'gemma4:e4b';
 export interface OllamaChatRequest {
   readonly model: string;
   readonly prompt: string;
+  /** Local cancellation signal; never serialized over the Experiment bridge. */
+  readonly signal?: AbortSignal;
 }
 
 /** Result of a chat call — success carries the raw response text. */

@@ -58,9 +58,10 @@ const COVERAGE_UNKNOWN = {
 
 const COVERAGE_PARTIAL = {
   level: 'partial',
-  authentication: 'unverified',
+  authentication: 'verified',
   links: { total: 4, analyzed: 2 },
   attachments: { total: 1, inspected: 1 },
+  content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
 };
 
 function securityEntry(overrides: Partial<SecurityHistoryEntry> = {}): SecurityHistoryEntry {
@@ -167,6 +168,7 @@ describe('locale of the security texts (#93)', () => {
     );
 
     expect(text).toContain('Partial');
+    expect(text).toContain('Verified');
     expect(text).toContain('Verified explanations');
     expect(text).toContain('Not all links in the message could be analyzed.');
     expect(text).toContain('4 links in total · 2 analyzed');

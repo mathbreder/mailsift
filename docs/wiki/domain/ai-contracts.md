@@ -21,7 +21,7 @@ Each schema is one descriptor (`AiContract`). The runtime validator (`parseAiCon
 ## Rules
 
 - The root must be a JSON object. Arrays, strings, numbers and `null` are rejected.
-- Every declared field is required. `null` is not accepted for any field.
+- Fields required by the selected schema are required; optional fields may be omitted. When a field is supplied, `null` is rejected unless that schema explicitly allows it.
 - Unknown keys are rejected. The key name is not reported back, because it comes from the model.
 - Enums come from the domain allow-lists (`ALLOWED_CATEGORIES`, `ALLOWED_PRIORITIES`, `ALLOWED_ACTIONS`, `ALLOWED_RISKS`, `ALLOWED_SECURITY_CLASSIFICATIONS`, `confidence: low | medium | high`).
 - Text fields must be non-empty after trimming, and bounded: `summary` at 500 characters, each `reasons` item at 300 characters.

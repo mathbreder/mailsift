@@ -8,7 +8,7 @@ The default is offline mode: local AI runs only when you enable it, and the comp
 
 The rows come from one versioned file: `src/shared/benchmarks/local-models.json`. The benchmark tables in `docs/benchmarks/local-models.md` are written from the same measurements, so this guide and the interface show the same numbers. The file also defines how each metric is counted (`metricDefinitions`).
 
-The measurements are synthetic: 13 synthetic fixtures, 60 requests per combination in 3 trials of 20 requests, on one development machine (Intel Core i5-12600KF, about 32 GB RAM, NVIDIA GeForce RTX 4060 with 8 GB dedicated VRAM). They are not a promise of accuracy on your mail.
+The measurements are synthetic: 12 synthetic fixtures, 60 requests per combination in 3 trials of 20 requests, on one development machine (Intel Core i5-12600KF, about 32 GB RAM, NVIDIA GeForce RTX 4060 with 8 GB dedicated VRAM). They are not a promise of accuracy on your mail.
 
 ## Reading a row
 

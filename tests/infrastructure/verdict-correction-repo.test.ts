@@ -154,6 +154,73 @@ describe('verdictCorrectionRepo.list', () => {
 
     expect(list.map((c) => c.id)).toEqual(['ok']);
   });
+
+  it('distinguishes a storage read failure from an empty correction list', async () => {
+    stub.storage.local.get = async () => { throw new Error('synthetic read failure'); };
+
+    expect(await verdictCorrectionRepo.listResult()).toEqual({
+      success: false,
+      error: 'storage_read_failed',
+    });
+    expect(await verdictCorrectionRepo.list()).toEqual([]);
+  });
+
+  it('does not misreport a history read failure as an unknown verdict', async () => {
+    stub.storage.local.get = async () => { throw new Error('synthetic history read failure'); };
+
+    expect(await verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam' })).toEqual({
+      success: false,
+      error: 'storage_read_failed',
+    });
+  });
+
+  it('serializes correction persistence with a concurrent history clear', async () => {
+    await seedVerdicts([verdict('v-1', 10, '2026-12-07T10:00:00.000Z')]);
+    const originalGet = stub.storage.local.get.bind(stub.storage.local);
+    let signalRead!: () => void;
+    let releaseRead!: () => void;
+    const readStarted = new Promise<void>((resolve) => { signalRead = resolve; });
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    stub.storage.local.get = async (keys) => {
+      if (keys === CORRECTIONS_KEY) {
+        signalRead();
+        await readGate;
+      }
+      return originalGet(keys);
+    };
+
+    const recording = verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam' });
+    await readStarted;
+    const clearingHistory = securityVerdictHistoryRepo.clear();
+    let clearFinished = false;
+    void clearingHistory.then(() => { clearFinished = true; });
+    await Promise.resolve();
+    expect(clearFinished).toBe(false);
+
+    releaseRead();
+    stub.storage.local.get = originalGet;
+    expect((await recording).success).toBe(true);
+    expect((await clearingHistory).success).toBe(true);
+    expect((await verdictCorrectionRepo.clearAll()).success).toBe(true);
+    expect(await storedCorrections()).toEqual([]);
+    expect(await securityVerdictHistoryRepo.getAll()).toEqual([]);
+  });
+
+  it('removes corrections only for verdicts deleted from the history group', async () => {
+    await stub.storage.local.set({
+      [CORRECTIONS_KEY]: [
+        { id: 'c-1', verdictId: 'v-1', correctedClassification: 'spam', correctedAt: 't', source: 'user' },
+        { id: 'c-2', verdictId: 'v-2', correctedClassification: 'suspicious', correctedAt: 't', source: 'user' },
+        { legacy: true },
+      ],
+    });
+
+    expect(await verdictCorrectionRepo.deleteForVerdicts(['v-1'])).toEqual({ success: true, value: undefined });
+    expect(await storedCorrections()).toEqual([
+      { id: 'c-2', verdictId: 'v-2', correctedClassification: 'suspicious', correctedAt: 't', source: 'user' },
+      { legacy: true },
+    ]);
+  });
 });
 
 describe('reanalysis provenance', () => {

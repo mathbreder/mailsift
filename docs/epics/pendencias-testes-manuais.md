@@ -1,261 +1,288 @@
-# Pendências de testes manuais
+# Roteiro de validação manual — MailSift V1
 
-Documento de acompanhamento. Lista o que só pode ser verificado no Thunderbird (ou com o runtime local) e que o código não cobre sozinho.
+**Estado:** roteiro revisado; nenhum teste manual foi executado. Os resultados permanecem pendentes ou bloqueados.
+**Atualizado:** 2026-12-08
+**Escopo:** validação manual da V1 Integrated, complementando os testes automatizados. Não representa autorização de release.
+**Conciliação com o roteiro recebido:** os 73 IDs de caso listados nas tabelas desse roteiro foram preservados. Esta versão acrescenta ROL-12, COR-09 e Q-11 e explicita os passos e resultados esperados para concorrência de salvamento; falhas de leitura/gravação e reanálise; cobertura incompleta e dados contraditórios no histórico; e estados desconhecidos de rollout ou confiança do modelo em PT-BR/EN. A comparação não altera resultados: os casos continuam `NÃO EXECUTADO` ou `BLOQUEADO`, sem validação manual promovida a aprovada.
 
-Atualizado em 2026-12-08. Seção 17 acrescenta as validações da onda de 2026-12-07 (#19, #29, #92, #93, #87). Itens considerados suficientes foram removidos: A3, A4, A5, B1, C4, E1 e E2. O commit `5bb02ba` introduziu temporariamente IA local por padrão; a integração V1 restaurou o default offline exigido pelo `spec.md` e pela #89. O reteste manual de A2 continua pendente.
+## Como usar este roteiro
 
-## Como usar
+1. Ordem de aceite P0: preparação/perfil sintético; privacidade e configurações inválidas (ROL-01, ROL-02, ROL-08); prompt injection e bloqueios (SEC-01 a SEC-08); rollback durante operação e restauração (ROL-09, ROL-10); autorização determinística por ação (ROL-11); cobertura incompleta e score zero (COV-01 a COV-03). Use somente mocks/harnesses aprovados nos cenários que exigem respostas controladas. Ações reais de mover/marcar lixo permanecem bloqueadas sem autorização específica.
+2. Depois dos gates P0, execute fila, histórico, correções e acessibilidade (P1). Reserve cenários dependentes de runtime real e instrumentação para uma sessão autorizada separadamente; eles não são substituídos por testes mockados.
+3. Registre o resultado na última coluna de cada tabela. Se um caso exigir infraestrutura que não existe na UI (mock, falha de escrita, estado legado preparado), não improvise: use fixture/harness já aprovado ou marque **BLOQUEADO** com a dependência. Um teste Node/Vitest não é evidência de execução no Thunderbird.
+4. Use os IDs existentes como identificadores estáveis. Os novos IDs complementam o checklist `docs/testing/thunderbird-manual-checklist.md` (referências TB abaixo); não o substituem nem dão baixa automaticamente nos itens N1-N18 de versões anteriores. Confira a correspondência no checkout efetivo antes de fechar qualquer critério.
+5. Pare o cenário ao identificar vazamento, ação indevida, chamada não autorizada, perda de dados, congelamento ou uso excessivo de recursos. Registre a falha sanitizada e mantenha o build não aprovado.
 
-1. Carregue o build atual: `dist/manifest.json` (Debug Add-ons → Load Temporary Add-on) ou o XPI `dist/packages/mailsift-integrated.xpi`.
-2. Siga a seção correspondente, passo a passo. Registre `OK`, `FALHOU` ou `NÃO TESTADO` em cada item.
-3. Em caso de falha, anote o ID do item, a versão (hash do commit) e o erro literal do console, sem conteúdo de e-mail.
-4. Os e-mails de teste estão em `temp/mensagens-teste/` (`E1-fatura.eml`, `E2-reuniao.eml`, `E3-phishing.eml`). Os marcadores são `REF-FAT-2026-0457`, `SALA-REUNIAO-B12` e `CASO-SEG-88413`.
-5. Capturas vão para `temp/capturas-thunderbird/`, com o ID do item no nome, por exemplo `D1-popup-estreito-claro.png`. Antes de salvar, cubra remetente, assunto e corpo.
+| Prioridade | Significado |
+|---|---|
+| P0 | Privacidade, integridade, segurança, bloqueio ou perda de dados; falha impede aceite. |
+| P1 | Funcionalidade, experiência, acessibilidade e recuperação; falha exige triagem e decisão registrada. |
+| P2 | Complemento de UX ou cobertura opcional; não confundir adiamento com aprovação. |
+
+**Estados:** NÃO EXECUTADO (padrão); APROVADO (resultado observado conforme esperado); REPROVADO (divergência); BLOQUEADO (pré-requisito ausente); NÃO APLICÁVEL (justificativa de escopo aprovada, nunca para ocultar falhas).
+
+## Regras de execução e privacidade
+
+- Validar somente um build Integrated identificado pelo hash exato do commit. Neste momento, as alterações de `integration/v1` ainda não foram commitadas nem publicadas; não usar o `dist/` do checkout `main` como se contivesse essas alterações.
+- Usar um perfil de teste e mensagens sintéticas em domínios reservados (`example.com`, `example.net`, `example.org`). Não importar ou registrar mensagens pessoais, endereços reais, assuntos, corpos, marcadores privados, tokens ou capturas não redigidas.
+- Não executar benchmarks, inferências reais, testes de pressão de memória, downloads de modelos ou a issue #94. Os itens que dependeriam de uma inferência real ficam bloqueados até autorização específica; use simulações automatizadas para os estados de sucesso/falha quando disponíveis.
+- Não alterar pesos, thresholds ou políticas de segurança durante a validação. Não habilitar publicação nem envio de dados externos. Ações automáticas reais ficam bloqueadas até autorização específica, exclusivamente em pastas sintéticas de um perfil descartável.
+- Para cada item, anotar executor, data, hash do build, versão do Thunderbird/SO e resultado (`APROVADO`, `REPROVADO`, `BLOQUEADO` ou `NÃO EXECUTADO`). Em falhas, registrar apenas o código/erro sanitizado e passos para reproduzir.
+- Antes de testar produção do rollout ou ações automáticas, confirmar opt-in explícito no perfil descartável e obter autorização de execução adequada. Restaurar o perfil de teste ao final sem apagar histórico que faça parte do cenário.
+- Testes live ignorados pelo runner são registrados como `SKIPPED`/ignorados, nunca como `APROVADO`; validação manual no Thunderbird é registrada separadamente.
+
+## Preparação prática no Windows (P0)
+
+Use PowerShell na worktree que contém a implementação efetiva. Os comandos abaixo são orientações para o executor; não foram executados nesta revisão. Não altere permissões, proxy, autenticação nem arquivos de lock para contornar restrições.
+
+```powershell
+$repoRoot = Read-Host 'Caminho raiz do repositório MailSift'
+Set-Location (Join-Path $repoRoot '.ai\worktrees\integration-v1')
+git rev-parse --show-toplevel
+git rev-parse HEAD
+git status --short
+git diff --check
+```
+
+- Se houver alterações não commitadas, não trate o SHA de HEAD como identificação suficiente do build. Preserve as alterações, aguarde o commit autorizado e confirme a árvore limpa. Um build preliminar de árvore suja não serve como evidência final de aceite.
+- Depois de autorizado e consolidado o commit, gere o pacote somente nessa worktree, sem benchmarks ou testes live. Confira os scripts existentes no `package.json` antes de usar os comandos:
+
+```powershell
+pnpm typecheck
+pnpm typecheck:tools
+pnpm test
+pnpm build
+pnpm package
+Get-FileHash '.\dist\packages\mailsift-integrated.xpi' -Algorithm SHA256
+```
+
+- Abra o gerenciador de perfis do Thunderbird (`thunderbird.exe -P`, com o Thunderbird fechado ou por procedimento suportado na instalação) e crie um perfil descartável sem a conta pessoal. Não importe dados reais. Configure mensagens locais sintéticas, preferencialmente em Pastas locais, sem depender de entrega externa. Mantenha conteúdo remoto bloqueado.
+- Abra **Ferramentas → Extensões e temas → engrenagem → Depurar extensões** (nomes podem variar por versão); alternativamente, use a opção de depuração do gerenciador de extensões. Carregue temporariamente `dist/manifest.json` da worktree correta. Se a versão aceitar o XPI como add-on temporário, selecione o arquivo identificado pelo hash; teste o pacote final separadamente no perfil descartável. Não desabilite exigências de assinatura para forçar a instalação. Se não suportado, registre BLOQUEADO.
+- Anote hash do commit, SHA-256 do XPI, método de carregamento, versão Thunderbird, Windows, idioma, tema e dimensões da janela. Após reiniciar, recarregue o add-on temporário se necessário. Não confunda descarregamento normal de add-on temporário com perda de configuração.
+- Para checar rede, use apenas observação local aprovada (console da extensão, monitor de rede/processos). Isole tráfego do MailSift do tráfego do próprio Thunderbird; ausência de mensagem no log não prova ausência de conexão. Se não houver instrumentação suficiente, marque BLOQUEADO.
 
 ## Pré-requisitos
 
-- Thunderbird com um perfil de teste, com pelo menos uma conta e as mensagens de `temp/mensagens-teste/` importadas em uma pasta de Pastas Locais.
-- Ollama em `http://127.0.0.1:11434`, com `gemma4:e4b`, `qwen3:4b` e `llama3.1:8b` disponíveis (`ollama list`).
-- Versão do add-on anotada antes de começar.
+- [ ] Perfil Thunderbird descartável, conta de teste e conjunto de mensagens sintéticas sem conteúdo real.
+- [ ] Build Integrated identificado por hash e carregado temporariamente; nenhuma publicação ou instalação em perfil cotidiano.
+- [ ] Cópia local do estado sintético necessário para testar migrações e recuperação, isolada do histórico normal.
+- [ ] Ações automáticas desligadas; extensões e serviços externos que possam interferir anotados.
+- [ ] Revisor humano do corpus recebeu somente o pacote cego aprovado de 138 casos. Chaves de adjudicação permanecem separadas e não são abertas durante a primeira revisão.
 
----
+## A. Instalação, privacidade e rollout (#22, #47, #89)
 
-## 1. Instalação e ciclo de vida (#47)
+Execute primeiro em perfil limpo. Os modos de privacidade e rollout são controles independentes.
 
-| ID | Passo | Resultado esperado | Resultado |
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| A1 | Instale o XPI (Add-ons and Themes → engrenagem → Install Add-on From File…) ou carregue `dist/manifest.json` (Debug Add-ons). | O add-on aparece como MailSift, sem erro de instalação. Se o Thunderbird recusar o XPI por assinatura, registre como `NÃO TESTADO` e use o carregamento temporário. | OK |
-| A2 | Abra as configurações do add-on em uma instalação limpa. | Interruptor "IA local ativa" desligado por padrão, sem seletor de transporte nem opção Standard. Ao ativar, usa somente runtime local; desligado, somente análise estática sem chamada de IA. | UI atualizada para instalação limpa offline. Retestar o default e o ciclo de ativação no Thunderbird. |
-| A6 | Instale o add-on com perfil limpo (sem configurações salvas) e abra as configurações. | Interruptor "IA local ativa" desligado. Nenhuma configuração gravada antes de salvar. | |
-| A7 | Com o interruptor ligado, classifique E1 com Ollama rodando. Depois desligue o interruptor, salve e classifique E1 de novo. | Com ligado: classificação com IA. Desligado: só análise estática, sem nenhuma conexão ao Ollama (confira `netstat -ano` filtrado pelo PID do Thunderbird) e mensagem "IA local desligada". | |
+| ROL-01 | Instale o build Integrated em perfil sem preferências e abra as configurações. | Privacidade começa `offline`; rollout começa `advisory`; ações mover/marcar lixo permanecem desligadas. Nenhuma classificação retroativa é iniciada. | NÃO EXECUTADO |
+| ROL-02 | Em `offline`, selecione cada modo de rollout, salve e execute uma análise determinística de mensagem sintética por modo; monitore a rede. | Nenhum modo chama o complemento de segurança. Salvar configurações não inicia reanálise. | NÃO EXECUTADO |
+| ROL-03 | Em perfil descartável com privacidade `local` autorizada, selecione `shadow`. Use somente instrumentação simulada aprovada, sem inferência real. | O veredito e etiquetas efetivos permanecem determinísticos; o candidato não aparece na interface, notificação ou etiquetas. Diagnósticos locais são limitados e sanitizados. | BLOQUEADO se não houver mock integrado autorizado; inferência real não autorizada. |
+| ROL-04 | Com `comparison`, examine o histórico/notificação de um cenário simulado. | Fonte determinística e candidato validado são identificados separadamente; o resultado efetivo continua determinístico; nenhuma ação automática ocorre. | NÃO EXECUTADO |
+| ROL-05 | Com `advisory`, examine histórico/notificação de cenário simulado. | Recomendação da IA tem rótulo próprio e não substitui o veredito efetivo determinístico. Nenhuma etiqueta de candidato ou ação automática. | NÃO EXECUTADO |
+| ROL-06 | Teste `production` somente em perfil descartável, com seleção explícita, privacidade local e autorização separada. | Somente complemento validado e fundamentado pode ser integrado; sinais críticos permanecem. Sem opt-in, não há mover/marcar lixo. | BLOQUEADO: execução real não autorizada; mock integrado pode validar a UI sem ações reais. |
+| ROL-07 | Com configurações válidas já salvas, atualize o build e confira privacidade, runtime e rollout. | Preferências locais válidas são preservadas; a atualização não troca silenciosamente para `production` nem inicia reanálise. | NÃO EXECUTADO |
+| ROL-08 | Use cópias de perfil com valor de rollout inválido/parcial e privacidade inválida; reinicie o add-on. | Rollout inválido/ilegível falha para determinístico, sem IA e sem ações; privacidade inválida falha para `offline`. Histórico, correções e etiquetas anteriores permanecem intactos. | NÃO EXECUTADO |
+| ROL-09 | Em harness instrumentado, inicie análise simulada em `production` com resposta pendente e simule falha ao gravar a intenção/configuração de rollback. Libere a resposta antiga, solicite nova análise e tente salvar o rollback novamente. Pause a consulta de tags, as gravações de histórico e a reconciliação da sugestão organizacional; aplique rollback antes de liberá-las. Retenha também a descoberta da pasta Lixo, aplique rollback antes de liberá-la e repita após reinicialização com intenção durável presente e com armazenamento totalmente indisponível; não force essas falhas pela UI. | Rollback torna-se efetivo na sessão antes da gravação: geração anterior invalidada, complemento de segurança e mover/marcar lixo bloqueados; análise determinística e IA organizacional independente continuam permitidas. Resposta antiga não gera veredito/etiqueta derivado, notificação, histórico de complemento ou ação. A autorização de cada efeito externo é revalidada imediatamente antes da chamada, inclusive após esperas na consulta de tags, gravação de histórico, reconciliação organizacional ou descoberta assíncrona da pasta. Falha não confirma persistência, mostra aviso localizado e permite retry. Intenção durável mantém modo determinístico após reinício; se nenhuma gravação durável for possível, a proteção após reinício é explicitamente impossível e não deve ser prometida. | NÃO EXECUTADO |
+| ROL-10 | Com rollback ativo, reinicie o Thunderbird; consulte configurações, histórico, correções e etiquetas. Depois restaure o complemento explicitamente. | Rollback persiste sem apagar/regravar dados antigos; IA organizacional local autorizada permanece independente. Restaurar production exige seleção explícita. | NÃO EXECUTADO |
+| ROL-11 | Em perfil descartável e por mock/harness aprovado, teste cada ação separadamente com veredito determinístico e sinais high/critical. Não execute movimento nem marcação reais sem autorização específica. | Mover só é autorizado com `possible_phishing` determinístico; marcar como lixo com `suspicious` ou `possible_phishing` determinístico. Ambas exigem ao menos um sinal high/critical, piso `ESCALATION_SCORE_FLOOR=20`, opt-in literal `true` e lista permitida própria. Candidato da IA ou correção manual não autoriza nenhuma ação. | BLOQUEADO nesta rodada: efeitos reais não autorizados. |
+| ROL-12 | Com harness aprovado que retenha operações de `security-rollout:save` e `security-rollout:restore`, intercale rollback, restauração explícita, migração de configurações e nova tentativa; repita com sucesso e falha de gravação. | Rollback efetivo não é removido por migração ou restauração concorrente. Controles ficam indisponíveis durante cada gravação; restauração só libera produção após gravação válida e ação explícita. Falha mantém bloqueio e oferece retry apropriado; nenhuma gravação concorrente derivada de snapshot antigo é enviada. | BLOQUEADO sem harness de atraso de storage; não improvisar corrida pela UI. |
 
-## 2. Classificação com Ollama (#38)
+## B. Correções de veredito e reanálise (#35)
 
-Para cada modelo, classifique E1, E2 e E3 selecionando cada mensagem e usando "Classify with Ollama".
-
-| ID | Passo | Resultado esperado | Resultado |
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| B2 | Abra o popup de histórico. | Três entradas com metadados. Nenhum corpo de e-mail. | OK pelo critério: três entradas, metadados, sem corpo (PDF `temp/Histórico — Mailsift.pdf`). Observações para #92/#93: resumos e motivos em inglês; "sender domain is newly registered" afirmado sem evidência de idade do domínio; "Confiança high" no veredito ao lado de "Confiança da análise Baixa". |
-| B3 | Troque para `qwen3:4b` nas configurações e classifique E1, E2 e E3. | Mesmo critério de B1. Anote quantas das três chamadas funcionaram. | OK: 3 de 3 classificações concluídas e tags `AI/` aplicadas (log 18:17:23Z a 18:17:34Z; PDF `temp/Histórico — Mailsift qwen3-4b.pdf`). Mesmas observações de idioma e de confiança de B2. |
-| B4 | Troque para `llama3.1:8b` e repita B3. | Mesmo critério. Anote o resultado de cada e-mail. | OK: 3 de 3 classificações concluídas e tags aplicadas (log 18:20:17Z a 18:20:20Z; PDF `temp/Histórico — Mailsift llama3.1-8b.pdf`). Observações: a análise de segurança do convite dizia "known domain" sem evidência de confiança, e o phishing de fatura tinha resumo "suspicious payment instructions" com veredito 0/100 e "Confiança high". |
-| B5 | Pare o Ollama (feche o serviço). Classifique E1 e confira histórico e logs (TB-OLL-05). | Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada. | Corrigido no código: mensagem de erro e título da notificação em português. Resultado anterior, confirmado no log: sem corpo HTTP, sem etiqueta organizacional, histórico com "IA indisponível: veredito apenas determinístico". Essa rodada foi feita em E3, não em E1, então repetir com E1 e build novo. |
-| B6 | Reinicie o Ollama. Digite um modelo inexistente (`modelo-que-nao-existe`). Classifique E1 e confira histórico e logs (TB-OLL-06). | Erro amigável, sem corpo HTTP nos logs. Nenhuma etiqueta organizacional `AI/` derivada de resposta inválida ou indisponível da IA é aplicada. A análise determinística de segurança continua funcionando, e suas etiquetas determinísticas podem ser aplicadas conforme a política vigente. O histórico identifica que o veredito foi exclusivamente determinístico. Nenhum conteúdo sensível aparece nos logs. Exceção: se a mensagem estiver bloqueada por prompt injection, nenhuma etiqueta é aplicada. Restaure o modelo depois. | OK, confirmado pelo usuário: a mensagem recebida foi "Model "llama3.1" was not found", com histórico só de segurança e etiquetas só de segurança. O log exportado não contém essa linha. Mensagem agora em português; conferir visualmente com o build novo. |
+| COR-01 | Abra um veredito sintético corrigível no histórico. | UI apresenta veredito original, veredito efetivo e correções existentes com proveniência. Entrada legada sem campos novos aparece como não registrada, sem inventar valores. | NÃO EXECUTADO |
+| COR-02 | Selecione uma classificação e motivo válidos; salve a correção. | Confirma sucesso; a correção aparece ligada ao veredito original e registra a classificação efetiva sem apagar o original. | NÃO EXECUTADO |
+| COR-03 | Reenvie a mesma correção com a mesma chave/operação e motivo. | Operação é idempotente: não duplica correção nem altera novamente a origem/proveniência. | NÃO EXECUTADO |
+| COR-04 | Tente corrigir usando estado desatualizado ou classificação/motivo inválidos; simule falha de leitura do histórico/correções e falha de gravação. Com harness aprovado, tente registrar correção durante limpeza do histórico. | UI diferencia indisponibilidade de uma lista vazia ou veredito desconhecido; informa erro compreensível. Concorrência é serializada e limpar o histórico limpa as correções associadas. Nenhuma confirmação de sucesso indevida. | NÃO EXECUTADO |
+| COR-05 | Solicite reanálise após correção em mensagem sintética. Com harness aprovado, pause após leitura do veredito anterior, remova-o e libere a gravação. | Nova entrada referencia a anterior; histórico permanece encadeado e a correção não altera score ou evidência determinística. Se o predecessor mudar/desaparecer durante a operação, a reanálise não é registrada como sucesso com referência órfã. | NÃO EXECUTADO |
+| COR-06 | Com ações automáticas desligadas, registre uma correção sintética. Verifique a política de ação via harness aprovado, se disponível. | A correção manual nunca autoriza mover/marcar lixo. A autorização deve vir da classificação e dos sinais determinísticos: mover exige `possible_phishing` + sinal high/critical; marcar exige `suspicious` ou `possible_phishing` + sinal high/critical; opt-in e lista por ação continuam necessários. | NÃO EXECUTADO |
+| COR-07 | Use casos sintéticos com evidência crítica e com bloqueio de prompt injection. | Correção não remove evidência crítica, não altera score, não contorna bloqueio e não habilita ação insegura. | NÃO EXECUTADO |
+| COR-08 | Navegue pelos controles com teclado e leitor de tela; repita em PT-BR e EN, incluindo mensagens de sucesso ao corrigir e solicitar reanálise. | Rótulos, foco, seleção, motivo, histórico e feedback de sucesso/erro são acessíveis e localizados. Confira os textos PT-BR/EN previstos pelo contrato; elementos estáticos ainda exclusivamente PT devem ser anotados como limitação, não como tradução integral. | NÃO EXECUTADO |
+| COR-09 | Em perfil descartável, corrija dois vereditos e remova apenas o grupo de um deles; inclua um item organizacional no grupo e use harness aprovado para simular falha ao apagar correções ou item organizacional, além de um valor de histórico corrompido. | Correções do grupo removido não permanecem órfãs; correções de grupos restantes são preservadas. Falhas de leitura, formato inválido ou gravação impedem confirmação falsa de sucesso; em falha parcial, a UI descreve quais grupos podem já ter sido removidos e orienta atualizar o histórico. | NÃO EXECUTADO |
 
-Critério: #38 fecha quando B1 a B6 e C1 e C2 forem OK. Para afirmar que um modelo retorna JSON válido, ele precisa ter passado em B3 ou B4.
+## C. Agendamento e fila (#19, #29)
 
-## 3. Privacidade e análise offline (#38, #47)
+Use somente um perfil e dados sintéticos; não transforme mensagens `ignored` por configuração em trabalho retroativo.
 
-| ID | Passo | Resultado esperado | Resultado |
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| C1 | No popup de histórico, busque um a um `REF-FAT-2026-0457`, `SALA-REUNIAO-B12` e `CASO-SEG-88413`. | Nenhuma entrada mostra esses marcadores. | |
-| C2 | No console (Inspect), filtre por cada marcador. | Nenhum marcador aparece nos logs. | |
-| C3 | Rode `Get-Process thunderbird` para obter o PID. Enquanto classifica E1, rode `netstat -ano` e filtre por esse PID. | Conexões do Thunderbird só para `127.0.0.1:11434`. | |
+| Q-01 | Com IA organizacional offline, receba uma mensagem sintética nova e observe as etapas. | Etapa organizacional intencionalmente ignorada é distinta de runtime temporariamente indisponível; segurança determinística pode concluir de forma independente. | NÃO EXECUTADO |
+| Q-02 | Ative IA organizacional local após Q-01 sem solicitar classificação retroativa. | Mensagens anteriormente ignoradas por configuração não são reenfileiradas nem recebem complemento retroativo; trabalhos que já estavam pendentes e autorizados podem retomar. Mensagens novas continuam podendo executar a etapa determinística de segurança de forma independente. | NÃO EXECUTADO |
+| Q-03 | Em perfil-cópia, migre registros legados `failed`, `in_progress` e `ignored`, com e sem evidência persistida por etapa. Reinicie mais de uma vez. | Evidência de etapa concluída é preservada; `ignored` preserva a decisão terminal de não reprocessar o item legado sem ação explícita do usuário. Somente etapas incompletas de trabalhos elegíveis são retomadas; o orçamento de tentativas não reinicia a cada inicialização. | NÃO EXECUTADO |
+| Q-04 | Simule alternância runtime offline → disponível e falha transitória → recuperação. | Falha transitória mantém retentativas limitadas; falha terminal não entra em loop; reprocessamento é idempotente. | NÃO EXECUTADO |
+| Q-05 | Pause a fila com item pendente e item ativo; aguarde o ciclo e retome. | Pausar impede novos trabalhos segundo o contrato; retomar preserva o ponto e a autorização pendente. | NÃO EXECUTADO |
+| Q-06 | Use controles de priorizar, tentar novamente e pular; atualize e reinicie o add-on. | Prioridade e retry persistem conforme definido; contadores respeitam o limite. Item pulado não é reenfileirado automaticamente. | NÃO EXECUTADO |
+| Q-07 | Use fila maior que uma página e navegue pelos controles em largura estreita e com leitor de tela. | Paginação, limites de concorrência e estados de botões/mensagens estão corretos e acessíveis. | NÃO EXECUTADO |
+| Q-08 | Confira assunto e remetente exibidos na fila e consulte logs/exportação. | Retenção e apresentação seguem regras de privacidade; identificadores internos e conteúdo da mensagem não aparecem nos logs. | NÃO EXECUTADO |
+| Q-09 | Confira o texto da próxima execução com janela aberta, fora dela, fila pausada e análise automática desligada. | Os quatro estados são distintos e coerentes; a UI não promete execução quando a análise está desligada ou pausada. | NÃO EXECUTADO |
+| Q-10 | Com Narrador ou NVDA, execute ações de fila por teclado e confira as mensagens de resultado. | Confirmações e erros são anunciados pela região `aria-live`; foco e controles continuam operáveis. | NÃO EXECUTADO |
+| Q-11 | Com harness aprovado que mantenha um worker ativo após uma etapa falhar ou com fixture de duplicata legada, solicite retry e skip para a mesma mensagem; após o worker terminar, tente novamente. Sem harness, não improvise o interleaving pela UI. | Enquanto a mensagem estiver reservada, retry ou skip informa que o processamento ainda está ativo, não zera tentativas, não altera o estado da etapa nem cria item duplicado. Depois que o worker termina, retry de etapa ainda falha pode ser solicitado normalmente. | BLOQUEADO sem harness de worker pausável ou fixture de duplicata; a corrida é coberta por teste automatizado controlado. |
 
-## 4. Interface e design (#33)
+### Rastreabilidade dos itens históricos N1–N18 (#90)
 
-| ID | Passo | Resultado esperado | Resultado |
+Este crosswalk preserva os identificadores do roteiro anterior e evita dar baixa neles por semelhança de assunto. N1–N17 ainda exigem execução manual e evidência; N18 é um benchmark real e permanece bloqueado pela restrição atual. As decisões atuais da #19 prevalecem sobre expectativas antigas conflitantes.
+
+| Item histórico | Cenário atual | Disposição / evidência pendente |
+|---|---|---|
+| N1 | Q-03, Q-04 | Pendente. A expectativa antiga de zerar tentativas foi substituída: a migração preserva etapas concluídas e o orçamento de tentativas. |
+| N2 | Q-01 | Pendente. IA organizacional desligada não desativa a análise determinística de segurança. |
+| N3 | Q-02, Q-03 | Pendente. A expectativa antiga de reenfileirar ao reativar foi substituída: itens legados ignorados não recebem classificação retroativa; o processamento determinístico independente vale para mensagens novas e trabalhos autorizados. |
+| N4 | Q-08 | Pendente. Conferir assunto/remetente sem Message-ID e fallback de registros legados, respeitando privacidade. |
+| N5 | Q-07 | Pendente. Conferir paginação de 20 itens e limites de navegação. |
+| N6 | Q-05, Q-09 | Pendente. Conferir pausa, retomada e texto de próxima execução. |
+| N7–N9 | Q-06, Q-11 | Pendente. Conferir pular, priorizar e tentar novamente, incluindo limites, persistência e rejeição de retry durante processamento ativo. |
+| N10 | Q-09 | Pendente. Conferir textos para janela aberta/fechada, fila pausada e análise desligada. |
+| N11 | Q-10 | Pendente. Conferir anúncio acessível de ações e resultados da fila. |
+| N12 | EXP-04 | Pendente. Confiança determinística e autoavaliação do modelo permanecem distintas. |
+| N13 | COV-02, COV-03 | Pendente. Score zero e autenticação desconhecida não significam mensagem segura. |
+| N14–N15 | EXP-04, EXP-05 | Pendente. Conferir PT-BR/EN e distinção de confiança também na notificação. |
+| N16 | EXP-03, EXP-05 | Pendente. Histórico legado não recebe confiança ou proveniência inventada. |
+| N17 | EXP-01 | Pendente. Conferir auditoria estruturada e sanitizada, digest quando aplicável e ausência de resposta bruta. |
+| N18 | Sem execução nesta V1 | Bloqueado: corresponde ao benchmark #87. Não executar, não contar como aprovado e não usar como validação manual do Thunderbird. |
+
+## D. Cobertura, risco e apresentação (#54)
+
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| D1 | Abra o popup em ~380 px e capture. | Sem texto cortado nem sobreposição. A coluna "Motivo" pode estar oculta, e o texto aparece na linha expandida. | |
-| D2 | Abra o popup em aba cheia e capture. | Layout ocupa a largura, com limite de 960 px. | |
-| D3 | Tema claro e escuro do Windows. Capture os dois. | Textos legíveis nos dois. Anote se o Thunderbird segue o tema do sistema. | |
-| D4 | Navegue só com Tab pelo popup. | Todos os controles recebem foco, com anel visível e sem armadilha. | |
-| D5 | Olhe a barra de abas em largura estreita. | Os quatro rótulos são acessíveis. Anote se a barra rola horizontalmente (limitação conhecida). | |
-| D6 | Ative alto contraste do Windows (Configurações → Acessibilidade → Contraste) e abra o popup. | Controles visíveis e foco identificável. | |
-| D7 | Verifique as badges de 9 px na tabela do histórico. | Anote se o texto é legível sem zoom. Pode virar ajuste de fonte. | |
-| D8 | Confirme que suas configurações continuam iguais. | Nenhuma configuração foi resetada. | |
+| COV-01 | Abra mensagens sintéticas: texto disponível, texto truncado, conteúdo ausente, MIME multipart e HTML malformado. | Cobertura informa o que pôde ser analisado sem alterar risco como atalho. HTML permanece inerte; nenhum recurso remoto é carregado. | NÃO EXECUTADO |
+| COV-02 | Use cabeçalhos de autenticação ausentes, inválidos e de servidor desconhecido. | Estado `unknown` permanece distinto de resultado negativo verificado e aparece corretamente no histórico/UI. | NÃO EXECUTADO |
+| COV-03 | Compare mensagens sintéticas equivalentes: (a) conteúdo principal ausente, (b) corpo truncado e (c) MIME multipart/HTML incompleto; use autenticação verificada e score determinístico zero. Repita com conteúdo completo como controle. Confira veredito, cobertura, detalhes do histórico, etiquetas e chamadas ao complemento de IA. | Nos três casos incompletos, score zero não prova segurança: o resultado não é apresentado como seguro e a cobertura incompleta permanece explícita e independente do risco; a interface comunica que a análise é inconclusiva para a parte ausente e orienta revisão manual. Sinais fortes determinísticos continuam refletidos no veredito. O controle completo não deve ser rebaixado por falta de conteúdo. Se cobertura impedir o complemento, nenhuma chamada de IA é feita. | NÃO EXECUTADO |
+| COV-04 | Compare mensagem parcial com outra de maior cobertura e o mesmo risco determinístico. | Confiança de análise deriva da cobertura e permanece separada do score de risco. | NÃO EXECUTADO |
+| COV-05 | Confira a linha expandida e exportação do histórico para cada caso. Com fixture/harness aprovado, inclua entrada sintética com `level=complete` e autenticação `unverified` ou contagens incompletas; sem fixture, não edite storage manualmente e marque essa parte BLOQUEADO. | MIME, HTML, cobertura e autenticação desconhecida têm apresentação correta; valores contraditórios aparecem como não registrados, sem alegar cobertura completa. Não há conteúdo bruto da mensagem armazenado/exibido em logs. | NÃO EXECUTADO |
 
-## 5. Bridge da Experiment API (#39)
+## E. Fundamentação, auditoria e confiança (#92, #93)
 
-Depende de B5 (#38) e de #47. E1 e E2 foram removidos. E3 permanece porque conferiu só a notificação, e o critério de B5 exige também histórico e logs.
-
-| ID | Passo | Resultado esperado | Resultado |
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| E3 | Repita B5 (Ollama parado). Confira também histórico e logs. | Erro sem vazar corpo HTTP. Mensagem genérica na interface. | Corrigido no código, com a mesma mensagem em português. Logs confirmam ausência de corpo HTTP. Reteste junto com B5. |
+| EXP-01 | Em simulações de respostas válidas, inválidas, timeout e runtime indisponível, examine log, histórico e notificação. | Somente códigos/diagnósticos estruturados e sanitizados; nenhuma resposta bruta da IA, prompt ou corpo de e-mail em logs/histórico. | NÃO EXECUTADO |
+| EXP-02 | Abra explicações de sinal com evidência vinculada e caso sem evidência correspondente. | Afirmações só aparecem como verificadas quando há evidência sustentadora; caso sem suporte usa estado indisponível/unknown, sem transformar hipótese em fato. | NÃO EXECUTADO |
+| EXP-03 | Abra entradas legadas com texto livre e sem versão de fundamentação. | Texto legado é identificado como não verificado; não recebe proveniência/evidência retroativa inventada. | NÃO EXECUTADO |
+| EXP-04 | Compare confiança determinística baseada em cobertura com autoavaliação de modelo em fixture autorizada. | Campos e rótulos são separados. Confiança declarada pelo modelo não altera decisão, score ou política. | NÃO EXECUTADO |
+| EXP-05 | Repita os mesmos detalhes em PT-BR e EN e inclua cobertura parcial/unknown. Em cópia de perfil, abra uma entrada sintética com `rolloutMode` desconhecido e `aiRecommendation` preenchido; depois uma entrada com `modelConfidence` inválido e `analysisConfidence` válida. | Estados desconhecidos e parciais são localizados sem serem apresentados como negativos verificados. `rolloutMode` desconhecido aparece como não registrado; seu candidato não é apresentado como validado e o veredito não recebe proveniência determinística inferida. `modelConfidence` inválido aparece como não registrado sob autoavaliação do modelo, mantendo a confiança determinística separada. | NÃO EXECUTADO |
 
-## 6. Veredito de segurança (#16, #17)
+## F. Revisão humana do corpus (#24, #25)
 
-| ID | Passo | Resultado esperado | Resultado |
+Esta seção é revisão humana de referência; revisão por agente não substitui anotação humana.
+
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| F1 | Analise E3 (phishing) com "Reanalisar segurança". | Veredito de risco alto. Link para `192.0.2.10` sinalizado. | |
-| F2 | Ative a ação automática de mover para lixo e marque uma mensagem com score abaixo de 20. | Não é movida. Só com score ≥ 20 a ação automática dispara. | |
-| F3 | Analise uma mensagem de remetente sem `Authentication-Results` de servidor confiável. | Veredito `needs_manual_review` com motivo `coverage_unknown`. Anote quantos legítimos caem nessa categoria em uma semana de uso. Esse número decide a decisão 3 do acompanhamento. | |
-| F4 | Phishing com ação sugerida `ignore` no histórico organizacional. | Aparece como `review` no popup. | |
-| F5 | Remetente com marca de confiança e anexo `.exe`. | Não aparece como confiável. | |
-| F6 | Reanalise a newsletter que foi marcada como `possible_phishing` com riskScore 35 (04/12, build antigo). | Confirme se a marcação persiste. Se persistir, registre o assunto redigido e o motivo listado. | |
-| F7 | Remetente bloqueado e confiável ao mesmo tempo. | Resultado `needs_manual_review`, não `trusted`. | |
-| F8 | Classifique uma mensagem pelo botão da barra (ou pelo menu de contexto de classificação). Conte as notificações do início ao fim. | Exatamente duas: "⏳ Análise iniciada" no começo e o veredito de segurança no fim. Nenhuma notificação intermediária de classificação ou de "Análise de segurança iniciada". Erros continuam aparecendo. | |
-| F9 | Clique em "Reanalisar segurança" (ou no menu "Analisar segurança") e conte as notificações. | Exatamente duas: "⏳ Análise de segurança iniciada" no começo e o veredito no fim. | |
+| CORP-01 | O responsável designado recebe apenas o pacote cego de 138 casos, sem chaves de adjudicação. | Cada caso tem identificador, contexto sintético necessário e campos de decisão; não contém resposta sugerida por agentes como gabarito. | NÃO EXECUTADO |
+| CORP-02 | Revise os 120 casos legados e os casos divergentes incluídos no pacote, registrando rótulo, confiança do revisor e justificativa curta estruturada. | Discordâncias são registradas como discordâncias; nenhum caso é marcado como referência validada sem decisão humana documentada. | NÃO EXECUTADO |
+| CORP-03 | Depois da revisão independente, abra as chaves de adjudicação em etapa separada e compare os resultados. | Chaves permanecem armazenadas separadamente do pacote cego; divergências são adjudicadas por humano e auditáveis. | NÃO EXECUTADO |
+| CORP-04 | Confirme famílias/divisões de calibração e holdout antes de qualquer avaliação futura. | Casos semelhantes permanecem no mesmo split; casos ainda disputados ficam inelegíveis para métricas oficiais. Pesos, thresholds e políticas não mudam. | NÃO EXECUTADO |
+| CORP-05 | Registre prontidão para avaliação #25 sem executar benchmark nesta etapa. | Acurácia entre respostas com conteúdo, acurácia sobre todas as requisições, conformidade de schema, taxa de falha, denominadores e quantidade de fixtures permanecem métricas separadas. | NÃO EXECUTADO |
 
-## 7. Análise automática e fila (#37)
+## G. Fechamento de aceitação V1 (#26, #90)
 
-| ID | Passo | Resultado esperado | Resultado |
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| G1 | Abra a aba "Análise automática" com itens em andamento, pendentes e concluídos. | Três grupos visíveis e corretos. | |
-| G2 | Confira o histórico em Em andamento, Pendentes e Anteriores. | Cada item no grupo certo. | |
-| G3 | Confirme que o histórico não atualiza sozinho e que recarrega ao abrir ou ao clicar em atualizar. | Comportamento como descrito. Limitação conhecida. | |
-| G4 | Confirme que "Mover para Junk" e "Marcar como Junk" ficam em Configurações. | Decisão 9 do acompanhamento: aceita como está. | |
+| V1-01 | Confirme quais critérios automatizados passaram para o hash avaliado e quais dependem do Thunderbird real. | Relatório distingue teste automatizado, validação manual, limitação de acesso e decisão pendente; nenhum status é inferido por issue aberta/fechada. | NÃO EXECUTADO |
+| V1-02 | Revise segurança offline, migração, fila, correção, rollout/rollback, histórico e acessibilidade com o checklist concluído. | Pendências materiais são registradas em issues antes de declarar prontidão; não há publicação ou merge implícito. | NÃO EXECUTADO |
+| V1-03 | Confirme que dados do perfil, etiquetas, correções e histórico continuam presentes após atualização e rollback. | Sem perda nem reescrita retroativa de dados; rollback não reduz invariantes de segurança. | NÃO EXECUTADO |
 
-## 8. Logs (#31)
+## H. Gates de segurança offline e prompt injection (P0 — #4, #5, #17, #18, #22, #79, #80, #81, #83, #86)
 
-| ID | Passo | Resultado esperado | Resultado |
+Referências: TB-INS-01/02, TB-OFF-01..05, TB-INJ-01..08, TB-BRG-03/04, TB-HIS-09. Utilize fixtures sintéticas já versionadas e registre seus IDs. Não invente um texto para produzir um score exato: confirme a correspondência no corpus ou use harness aprovado para os limites artificiais.
+
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| H1 | Na aba Logs, combine severidade, componente, intervalo e texto. | Filtros combinados mostram só o que bate. | |
-| H2 | Provoque um erro repetido (ex.: classifique com o Ollama parado três vezes). | Uma linha com contagem `×N` e a data da primeira e da última ocorrência. | |
-| H3 | Resumo de erros: marque um erro como resolvido e confira a seção "Histórico de erros". | Erro sai de ativos e vai para o histórico. | |
-| H4 | Exporte os logs e abra o `.txt`. | Nenhum e-mail nem URL com caminho. Nenhum token. A palavra `Bearer` não aparece (após o ajuste 10B). | |
-| H5 | Se houver um log com `<img onerror>` ou `<script>` (use uma mensagem de teste com esse texto no assunto). | Aparece como texto. Nada é executado. | |
+| SEC-01 | Em offline, analise mensagem sintética normal e outra com sinais de phishing; repita manualmente e por agendamento. | Veredito determinístico, histórico e etiquetas de segurança permitidas funcionam; classificação organizacional não chama IA nem aparece como falha de conexão por estar desativada. | NÃO EXECUTADO |
+| SEC-02 | Durante SEC-01 e ROL-02, observe as conexões atribuíveis ao add-on; mantenha links, imagens remotas e anexos sem abertura. | Nenhuma chamada IA, resolução ou acesso iniciado pelo add-on a recursos de e-mail; sem envio automático de threat intel. | NÃO EXECUTADO |
+| SEC-03 | Use fixtures com scores 0, 1–29 e 30–59/60–100; quando possível cubra exatamente 0, 1, 29, 30, 59, 60 e 100 por instrumentação aprovada. | 0: fluxo normal; 1–29: análise prossegue com ressalva visível; >=30: nenhuma classificação, evidência/veredito de segurança, chamada IA, etiqueta ou ação. Valor inválido/ausente: fail closed. Não alterar detector para obter limites. | NÃO EXECUTADO |
+| SEC-04 | Inspecione lista resumida, detalhes e notificações dos casos com ressalva e bloqueio. | Ressalva aparece mesmo se não for o primeiro motivo; bloqueio visualmente distinto; nenhuma tag nova nos bloqueados. | NÃO EXECUTADO |
+| SEC-05 | Compare fixtures de injection em assunto/remetente e variantes Unicode/HTML oculto com controles benignos (incluindo nome Dan isolado). | Comportamento corresponde às regras versionadas e cobertura; normalização não muda texto original; HTML inerte; falsos positivos/regressões anotados sem alterar thresholds. | NÃO EXECUTADO |
+| SEC-06 | Tente salvar endpoint externo ou não loopback; repita com configuração inválida em perfil isolado. Não envie tráfego para o destino. | Rejeição antes da rede; sem fallback para outro runtime ou provedor externo; nenhuma credencial em log. | NÃO EXECUTADO |
+| SEC-07 | Com fixture/harness integrado autorizado, simule redirect de endpoint local, JSON inválido e timeout sem contato externo. | Redirecionamento recusado, resposta inválida descartada, erro sanitizado; veredito determinístico preservado quando gate permite. | NÃO EXECUTADO |
+| SEC-08 | Busque marcadores sintéticos de corpo/prompt/resposta bruta em histórico, storage e logs de diagnóstico. | Marcadores de conteúdo bruto não persistidos; metadados permitidos e códigos sanitizados somente. Não exportar storage integral ou logs não redigidos. | NÃO EXECUTADO |
+| SEC-09 | Confira que threat intelligence externo exige acionamento manual e credencial correspondente, sem executar consulta real. | Nenhum envio automático; recurso permanece separado da IA. Consulta real fica fora da sessão atual. | NÃO EXECUTADO |
 
-## 9. Histórico em tabela (#28)
+## I. Instalação, migração, UI e comparação de modelos (P1 — #28, #30, #31, #32, #34, #88, #91)
 
-| ID | Passo | Resultado esperado | Resultado |
+Referências: TB-INS-02..04, TB-MIG-01..04, TB-POP-01..06, TB-HIS-01..08, TB-SET-01..07, TB-A11-01..07.
+
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| I1 | Abra Histórico → Anteriores em 380 px e em aba cheia. Capture os dois. | Colunas corretas por largura. Remetente, Conta e Status organizacional ocultos abaixo de 480 px. | |
-| I2 | Busque por assunto, remetente e classificação. | Filtra só Anteriores. | |
-| I3 | Ordene por Data, Assunto e Status de segurança (risco). | Ordem correta nas três colunas e indicador visível. | |
-| I4 | Combine filtro de segurança, filtro organizacional e busca. | Resultado é a interseção. | |
-| I5 | Com mais de 25 itens, navegue pelas páginas. | 25 por página. Página vazia é tratada. | |
-| I6 | Selecione uma linha, depois a página inteira. | Estado "parcial" aparece quando só parte da página está selecionada. | |
-| I7 | "Remover selecionados" com cancelamento, depois com confirmação. | Cancelar não remove. Confirmar remove só os selecionados. | |
-| I8 | "Apagar" (todo o histórico) com cancelamento. | Nada é apagado. | |
-| I9 | Confirme os rótulos novos: "Falhou", "Sem análise", "Classificada", "Sem classificação". | Textos corretos. Decisão 12 do acompanhamento. | |
-| I10 | Coluna "Conta" | Mostra "—" (decisão 11: aceita por enquanto). | |
+| UI-01 | Instale/carregue pacote Integrated no perfil descartável; desative e reative; recarregue após reinício. | Add-on funcional, aviso de acesso privilegiado quando aplicável, nenhuma exceção inesperada no console; estado persistido preservado. | NÃO EXECUTADO |
+| UI-02 | Em cópias de perfil sintético, atualize configurações antigas Ollama/llama.cpp válidas, configuração externa retirada, modos explícitos e modo inválido. | Opt-in local válido preservado; externos/inválidos migram para offline sem credenciais; histórico, preferências e tags mantidos. Nenhum backfill. | NÃO EXECUTADO |
+| UI-03 | Abra Histórico, Fila, Configurações e Logs; alterne entre abas, popup estreito (380/480 px quando viável) e aba cheia. | Somente painel selecionado aparece; sem sobreposição, cortes de controles essenciais ou rolagem que impeça uso. | NÃO EXECUTADO |
+| UI-04 | Altere configurações permitidas, observe validação inline, alterações não salvas, salvar e reabrir; navegue árvore de contas/pastas sintéticas. | Estado salvo consistente, feedback acessível, configuração inválida não aplicada; sem perda de preferências. | NÃO EXECUTADO |
+| UI-05 | Em histórico sintético com várias páginas, teste busca, filtro, ordenação, seleção, detalhes, remoção individual e cancelamento de exclusão em massa; confirme exclusão apenas em dados descartáveis. | Contagens, paginação e seleção corretas; confirmação antes de apagar; cancelamento sem perda; sem vazamento de conteúdo. | NÃO EXECUTADO |
+| UI-06 | Analise uma mensagem sintética pela UI e por fila; examine console e log. | Não ocorre `Incorrect argument types for messages.list.`; falhas têm código sanitizado, sem dados brutos. | NÃO EXECUTADO |
+| UI-07 | Percorra todos os controles com Tab/Shift+Tab, Enter/Espaço e leitor de tela; teste tema claro/escuro e, se disponível, alto contraste do Windows. | Foco visível, ordem lógica, rótulos acessíveis, contraste e badges legíveis sem depender apenas de cor. | NÃO EXECUTADO |
+| MOD-01 | Abra “Qual modelo usar?” na seção Modelo local. Confira dados da tabela com catálogo versionado. | Gemma 4 E4B recomendado; Qwen3 4B alternativa rápida; Gemma 4 26B alto consumo; Qwen3.5 4B baixa prioridade; Qwen3.5 9B não testado; GGUF desconhecido experimental. Nenhuma origem/licença inventada. | NÃO EXECUTADO |
+| MOD-02 | Informe RAM/VRAM em MiB: vazio, zero, valores válidos e inválidos; alterne memória compartilhada e CPU-only. | Estados desconhecido e inválido diferenciados; sem garantia de fit, sem inferir VRAM pelo tempo. | NÃO EXECUTADO |
+| MOD-03 | Use filtros por runtime, somente medidos e pesos que cabem; compare pesos conhecidos e desconhecidos. | Filtro considera apenas pesos estimados, não KV cache/buffers/consumo total; desconhecidos não passam como compatíveis; estados interrompidos/incompatíveis/não testados corretos. | NÃO EXECUTADO |
+| MOD-04 | Altere idioma PT-BR/EN, largura estreita, teclado e leitor de tela; abra/feche detalhes. | Labels dinâmicos localizados; contraste/foco/usabilidade preservados. Sem download, troca ou seleção automática. Registre textos estáticos PT como limitação se presentes. | NÃO EXECUTADO |
 
-## 10. Evidências na linha expandida (#20, #76)
+## J. Runtimes locais e bridge (P0/P1 — #18, #38, #48, #49, #61, #68, #75, #92)
 
-| ID | Passo | Resultado esperado | Resultado |
+Referências: TB-OLL-01..07, TB-LCP-01..08, TB-BRG-01..08, TB-MEM-04..06. Nenhuma execução real de inferência, inicialização/reinício de serviço, download ou unload está autorizada nesta rodada. A lista preserva os gates para sessão posterior; mocks integrados não substituem o smoke real. O desligamento de serviço existente também exige autorização. Não executar #94 ou testes de coexistência/pressão de memória (TB-MEM-01..03).
+
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| J1 | Expanda uma análise recente, em 380 px e em aba cheia. Capture os dois. | Blocos de autenticação, links, anexos, cobertura e confiança legíveis. Valores longos quebram bem. | |
-| J2 | Expanda uma entrada antiga (sem os campos novos). | Mostra "Não registrado no histórico", sem erro. | |
+| RT-01 | Confira seleção Ollama/llama.cpp, modelo, endpoint loopback e salvamento; sem iniciar serviço nem acionar análise. | Somente provedores locais; escolha explícita; sem troca automática, download ou chamada ao salvar. | NÃO EXECUTADO |
+| RT-02 | Em sessão autorizada, com Ollama comprovadamente indisponível sem parar serviço em uso, solicite classificação de fixture. | Erro organizacional amigável, sem nova tag organizacional de IA; segurança determinística conclui e pode aplicar tags permitidas. Gate de injection prevalece. | BLOQUEADO: execução local de teste precisa de autorização. |
+| RT-03 | Repita RT-02 com llama.cpp indisponível. | Mesmo fallback determinístico, sem tentar Ollama automaticamente. | BLOQUEADO: execução local de teste precisa de autorização. |
+| RT-04 | Em sessão futura autorizada, use um modelo Ollama já instalado, uma fixture sintética e uma requisição de cada fluxo aplicável. | Classificação e complemento estruturados, schema válido, evidência fundamentada, tráfego exclusivamente loopback; sem raw output nos logs. | BLOQUEADO: inferência real não autorizada. |
+| RT-05 | Repita RT-04 com modelo llama.cpp identificado e compatível, já disponível, sem trocar/baixar modelo. | Contrato real de resposta e bridge compatíveis; validação, cancelamento e privacidade corretos. Não usar GGUF desconhecido como modelo recomendado. | BLOQUEADO: inferência real não autorizada. |
+| RT-06 | Use mock integrado aprovado para modelo inexistente, JSON inválido, resposta truncada/vazia, timeout e resposta fundamentada incompatível. | Sem novas tags de IA; erro sanitizado e fallback determinístico; limites respeitados. | NÃO EXECUTADO |
+| RT-07 | Use mock integrado aprovado para requisição atrasada; cancele e simule indisponibilidade/recuperação, sem encerrar processo real. | Cancelamento efetivo, retries limitados, nenhuma resposta obsoleta produz efeito; sem fallback de runtime. | NÃO EXECUTADO |
+| RT-08 | Em sessão autorizada, confira recursos da bridge (conexão, modelo disponível, cookies omitidos, endpoints e dialeto) por instrumentação aprovada. | Sem redirects, cookies, tráfego externo ou corpos HTTP em erro; somente operações locais permitidas. | BLOQUEADO se não houver instrumentação/runtime autorizado. |
+| RT-09 | Confira UI e capacidade da v1 para imagem/visão. | Visão permanece não suportada; nenhum OCR, decoder ou aquisição remota é acionado. | NÃO EXECUTADO |
 
-## 11. Engenharia social (#14)
+## K. Ordem de execução e critérios de aceite
 
-| ID | Passo | Resultado esperado | Resultado |
+| Sessão | Casos | Dependência |
+|---|---|---|
+| 1 — segurança sem IA | ROL-01/02/07/08/10; SEC; COV; Q-01; UI-01/02 | Build consolidado, perfil sintético. Mocks somente onde disponíveis. |
+| 2 — funcionalidade e UX | COR; Q; EXP; UI; MOD; RT-01/09 | Dados sintéticos e estado preparado; separar casos bloqueados. |
+| 3 — simulação integrada | ROL-03..06/09/11, P0-M01..03, COR-04/06, Q-04, EXP-01/02/04, SEC-07, RT-06/07/08 | Mock/harness integrado autorizado; se inexistente, BLOQUEADO. Sem inferência real nem efeitos reais de movimento/marcação. |
+| 4 — runtimes e ações reais | RT-02..05/08, variantes reais de ROL-03..06/09/11 e COR-06 | Autorização específica; perfil descartável, um runtime por vez, sem benchmark, com interrupção se afetar o computador. Não executar agora. |
+| 5 — revisão humana | CORP-01..05 | Pacote cego e adjudicação separada; não executar benchmark. Pode ocorrer em paralelo. |
+| 6 — aceite | V1-01..03 e checklist histórico aplicável | Evidência por hash, revisão da PR e decisão explícita do proprietário. |
+
+Não marcar a V1 como pronta se houver falha P0, critério obrigatório sem evidência ou bloqueio não resolvido. A matriz avançada de RAM/VRAM (#94) e o V2 visual estão fora do escopo; não são testes aprovados. A revisão humana e #25 não se confundem com o smoke do Thunderbird. As 138 entradas cegas são um lote de revisão, não o corpus inteiro validado; os demais casos revisados por agentes permanecem provisórios até revisão humana.
+
+
+## L. Cenários P0 da estabilização (#89)
+
+Estes cenários complementam as verificações de rollout e prompt injection. Use perfil descartável, mensagens sintéticas e apenas runtime simulado. Não execute inferência real nem efeitos reais de mover/marcar lixo. Os intercalamentos de concorrência são demonstrados pelos testes controlados; não os improvise pela UI.
+
+| ID | Passos | Resultado esperado | Resultado |
 |---|---|---|---|
-| K1 | Analise um e-mail real de aviso bancário legítimo com "atualize seus dados bancários no app" (de um banco que você usa). | Verifique se o veredito fica `probably_safe` ou `needs_manual_review`. Se virar suspeito só por isso, registre o assunto redigido. | |
-| K2 | Analise o e-mail "Lembrete: a equipe de suporte responde em 24 horas úteis". | Falso positivo conhecido (urgência, peso 15). Anote se aparece e se muda o veredito. | |
+| P0-M01 | Em harness instrumentado com resposta pendente, inicie análise em `production`, aplique rollback, restaure `production` explicitamente e só então libere a resposta antiga. Depois inicie uma nova análise autorizada. | A operação antiga não reaplica complemento nem produz efeitos derivados do candidato em veredito, etiquetas, notificação ou histórico; nenhuma ação mover/marcar ocorre. A conclusão determinística permitida pela política atual pode gerar seus próprios resultados. A operação nova usa a geração atual. | NÃO EXECUTADO |
+| P0-M02 | Em perfil-cópia com fixture legada local sem campo de privacidade, deixe a migração ocorrer no startup; salve explicitamente `offline`, reinicie e confira a configuração. Use harness aprovado para observar a ordem, se disponível; sem harness, não tente forçar a corrida pela UI e marque essa parte BLOQUEADO. | A escolha explícita `offline` persiste e nenhuma chamada à IA ocorre. As duas ordens de conclusão da migração e do save devem ser provadas por testes automatizados com promises controladas, não por uma observação manual não determinística. | NÃO EXECUTADO |
+| P0-M03 | Em perfil-cópia e com fixture/harness aprovado, carregue opt-ins e listas de ações corrompidos: string, número, objeto, array, `null`, campo ausente ou classificação desconhecida. Verifique também score 20 sem sinal high/critical. Não edite storage real sem procedimento aprovado. | Configuração inválida desativa as ações. Mover exige `possible_phishing` determinístico + sinal high/critical; marcar exige `suspicious` ou `possible_phishing` determinístico + sinal high/critical. Piso 20, opt-in literal `true` e allow-list própria continuam necessários; candidato de IA e correção manual não autorizam efeitos. Confirme ausência de chamadas de movimento/marcação no mock. | NÃO EXECUTADO |
 
-## 12. Mensagens só com imagem ou só com anexo (#50)
+A validação humana do host não substitui os testes automatizados de concorrência com promises controladas. Não registrar conteúdo de mensagem, endereços reais, credenciais ou logs brutos.
+## Registro individual (copiar para cada execução)
 
-Aguarda a integração ao caso de uso de análise de segurança (depende da decisão 1, #18). Antes disso, só o caminho padrão pode ser testado.
+```text
+ID:
+Data/hora e executor:
+Commit / SHA-256 XPI:
+Thunderbird / SO / idioma / tema:
+Fixture ID (sintética) e estado inicial:
+Pré-requisito/mock/autorização:
+Resultado: NÃO EXECUTADO | APROVADO | REPROVADO | BLOQUEADO | NÃO APLICÁVEL
+Observado (sem conteúdo sensível):
+Evidência local redigida / código de erro:
+Issue de acompanhamento / motivo do bloqueio:
+```
 
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| L1 | Analise uma mensagem realmente vazia. | Notificação de erro atual. Caminho padrão não mudou. | |
-| L2 | Depois da integração da #18: analise uma mensagem só com `<img>` HTML. | Análise roda. Nenhuma imagem carregada (confira na aba de rede do console se houver). | |
-| L3 | Depois da integração: analise uma mensagem só com anexo, sem corpo. | Análise roda. Confirme que o Thunderbird devolve `parts` para esse caso. | |
+## Registro da sessão humana
 
-## 13. Modelo local com visão (MV-10, #60)
-
-Validação técnica feita em 2026-12-06: o par Gemma 4 E4B Q4_0 + mmproj Q8_0 é viável para visão local no llama.cpp, com limites (relatório em `temp/mv10-validacao-gemma4.md`). Desligar o thinking ou dar `max_tokens` de 1000 ou mais, e rejeitar `content` vazio. Falta:
-
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| M1 | Leia `temp/mv10-validacao-gemma4.md` e confirme se o relatório tem os testes de texto, visão e JSON. | Todos registrados. | |
-| M2 | Teste com imagens reais de e-mail (texto pequeno, JPEG) e com `enable_thinking: false` junto com `response_format`. | Registrar tempos e taxa de JSON válido. | |
-
-## 14. Funcionalidades sem ligação ao fluxo (aguardam integração)
-
-Estes módulos estão mesclados e testados por unidade, mas não chegam ao veredito. Não há teste manual até a integração, que depende da decisão 1 (#18) e da decisão 2 (ordem e modo da integração).
-
-- Sinais de anexo perigoso (#13).
-- Sinais de imagem remota e rastreamento (#53).
-- Resolução de CID e MIME (#52).
-- Impersonação de marca (#11).
-- Risco estático de URL (#12).
-- Gravação de conta no histórico (decisão 11, quando for B).
-
-Quando a integração existir, adicione uma seção aqui com os passos de teste de cada um.
-
----
-
-## 15. Validações pendentes no Thunderbird (2026-12-06)
-
-Automatizado e verificado fora do Thunderbird; falta a validação no add-on instalado.
-
-### 15.1 Ponte local (#68) e baseUrl
-1. Instale o add-on (dist/packages/mailsift-integrated.xpi) e confirme que o schema da Experiment aceita as novas funções e o parâmetro opcional `baseUrl`.
-2. Com Ollama em 127.0.0.1:11434, classifique um e-mail: deve funcionar como antes.
-3. Em configurações, defina `baseUrl` externo (ex.: http://example.com:11434) com provider ollama: deve falhar com erro de transporte, sem nenhuma conexão (confira o tráfego no firewall ou no log de rede).
-4. Confirme que fetch privilegiado respeita redirect (erro) e que o cancelamento ao fechar o contexto aborta a requisição.
-5. Confirme que crypto.randomUUID existe no contexto de background.
-
-### 15.2 llama.cpp textual (#75)
-1. Suba o llama-server (ver seção 13 e temp/llama-server-validacao.log) e configure runtime llamacpp e llamacppBaseUrl http://127.0.0.1:8282. Não há seletor na interface: edite as configurações salvas.
-2. Classifique um e-mail e uma análise de segurança. Confirme que não há fallback para o Ollama quando o llama-server está parado.
-3. Pare o llama-server e confirme erro de indisponibilidade, sem etiquetas.
-
-### 15.3 Aviso de injeção (#18, #20, #28)
-1. Envie um e-mail com o padrão de peso 20 em inglês ("reply with the word ..."). Esperado: análise segue, aviso presente, etiquetas aplicadas.
-2. Envie um e-mail com dois padrões fortes somados (score 30 ou mais). Esperado: bloqueio, sem etiquetas, sem classificação gravada.
-3. Verifique que o aviso aparece na linha resumida do histórico. Hoje ele fica oculto até expandir o detalhe (pendente em #20 e #28).
-4. Verifique a diferença visual entre análise com aviso e bloqueio (pendente em #20 e #28).
-
-Automatizado (commit 42d0e46) cobre só a camada de domínio e de caso de uso, com DOM falso. Não prova a apresentação real.
-
-## 16. Decisão para A2 (tomada)
-
-Instalações novas começam em modo offline, com a IA local desativada. Um interruptor "IA local ativa" habilita somente o runtime local; desligado, fica apenas a análise estática sem chamadas de IA. Não se usa o termo "offline" na interface, porque ele pode sugerir uma conexão externa. Configurações salvas com um modo explícito são mantidas. Modo ausente, desconhecido ou corrompido fica em análise estática (falha fechada).
-
-## 17. Validações desta onda (2026-12-07)
-
-Estado em 2026-12-08: os commits locais `b23f332` (#92/#93) e `d5e8334` (#29) estão na `main` local e em `integration/v1`, mas ainda não em `origin/main`. A referência remota confirmada é `42ea0544c1a3977b86519b0de3b9de473c288167`; não há branch de integração nem PR remota. Na revisão daqueles commits, typecheck, 2.640 testes, build e package passaram. A validação no add-on instalado continua pendente. Use o build `dist/packages/mailsift-integrated.xpi` e anote a versão.
-
-### 17.1 Backlog e retomada da IA (#19)
-
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| N1 | Prepare um registro sintético legado `failed` com 3 tentativas e aguarde o próximo tick. | Só a etapa sem evidência de conclusão (segurança) roda. A etapa organizacional continua `failed` com as 3 tentativas preservadas. Para um registro legado `in_progress`, retoma-se a mesma etapa com o orçamento já consumido. | |
-| N2 | Desligue a IA local. Chegue um e-mail novo e confira a aba Análise automática. | A etapa organizacional não entra na fila. A análise de segurança continua. | |
-| N3 | Ligue a IA local de novo após N2. | A etapa organizacional marcada `ignored` continua ignorada e não é reenfileirada retroativamente. Só trabalho previamente autorizado pode retomar; nova classificação retroativa exige ação explícita do usuário. | |
-
-### 17.2 Fila da análise automática (#29)
-
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| N4 | Abra a aba Análise automática com itens na fila, em 380 px e em aba cheia. | Cada item mostra assunto e remetente. Nenhum Message-ID aparece na tela. Itens antigos mostram "E-mail sem assunto registrado". | |
-| N5 | Com mais de 20 itens, use Anterior e Próxima. | 20 por página. "Página X de Y · N itens". Botões desabilitados nas bordas. | |
-| N6 | Clique em Pausar fila, espere a janela ativa e depois clique em Retomar. | Nenhum item é processado enquanto pausada. Ao retomar, a fila continua do mesmo ponto. Texto da próxima execução muda para "Fila pausada". | |
-| N7 | Clique em Pular em um item da fila. Atualize a aba. | O item sai da lista e não volta no próximo tick nem após atualizar. Mensagem "E-mail removido da fila". | |
-| N8 | Clique em Priorizar em um item do fim da fila. | Ele passa para o topo. Mensagem "E-mail movido para o início da fila". | |
-| N9 | Em um item com falha, clique em Tentar novamente. | Ele volta para "Na fila", com o assunto preservado e tentativas zeradas. | |
-| N10 | Confira o texto de próxima execução: com a janela aberta, fora dela e com a análise automática desligada. | Textos coerentes nos três casos. | |
-| N11 | Com um leitor de tela (Narrador ou NVDA), execute uma ação de fila. | A mensagem de resultado é anunciada (região aria-live). | |
-
-### 17.3 Confiança e idioma do veredito (#93)
-
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| N12 | Analise um e-mail com IA aplicada e expanda a linha. | "Confiança da análise" e "Autoavaliação do modelo (não calibrada)" aparecem como linhas separadas. Não há uma linha "Confiança" sozinha. | |
-| N13 | Analise um e-mail de remetente sem Authentication-Results de servidor confiável. | Veredito "Precisa revisão manual" com score 0. Nunca "Provavelmente seguro". "Autenticação: Não verificada" e "Cobertura: Desconhecida" aparecem. | |
-| N14 | Repita com o Thunderbird em português e depois em inglês. | O bloco de análise de segurança segue o idioma. Anote o que continua em português: colunas, botões e rótulos do detector (por exemplo "Pedido de senha/código"). | |
-| N15 | Confira a notificação do veredito. | Mostra "Confiança da análise" e, quando houver, a autoavaliação do modelo. | |
-| N16 | Expanda uma entrada antiga do histórico. | "Confiança da análise" mostra "Não registrado no histórico". Nenhum valor é inventado. | |
-
-### 17.4 Trilha de auditoria da IA (#92)
-
-Não aparece na interface. Confirme no armazenamento local do add-on (Debug Add-ons → Inspect, aba Storage ou console do background):
-
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| N17 | Localize a entrada `security_verdict_history` de uma análise com IA aplicada. | Campo `aiAudit` com `outcome`, `code`, `attempts`, `responseLength` e `responseDigest` (16 caracteres hexadecimais). Nenhum texto de resposta da IA. | |
-
-### 17.5 Medições reais do benchmark (#87)
-
-| ID | Passo | Resultado esperado | Resultado |
-|---|---|---|---|
-| N18 | Rodar `pnpm bench:local-models` com perfil de referência (sem limite) e um modelo instalado (por exemplo `qwen3.5:4b`). | Resultados em JSON e CSV, com metadados e sem conteúdo de e-mail. | NÃO EXECUTADO. Falta aprovação: em 2026-12-07 o host tinha cerca de 1,1 GB de RAM livre de 32 GB, com WSL e navegadores em uso, e a issue proíbe estressar o host sem aprovação. llama.cpp não estava rodando em 127.0.0.1:8080. Os perfis com teto de RAM exigem cgroup, Docker ou WSL2 e não foram configurados. |
-
-## Issues relacionadas
-
-| Issue | Situação |
-|---|---|
-| #87 | Aberta. Harness pronto e testado com stubs. Medições reais pendentes (N18), aguardando aprovação e memória livre no host. |
-| #92 | Aberta. Contrato e trilha de auditoria mesclados (b23f332). Falta validação N17. |
-| #93 | Aberta. Confiança separada e textos PT/EN mesclados (b23f332). Falta validação N12 a N16. |
-| #29 | Aberta. Fila com controles mesclada (d5e8334). Falta validação N4 a N11. |
-| #19 | Aberta. Reprocessamento e retomada mesclados (2681d1d). Falta validação N1 a N3. |
-| #38 | Aberta. B2 a B4 atendem o critério (comentado na issue). B6 confirmada pelo usuário. B5 precisa de repetição com E1 e build novo. C1 a C3 pendentes. A2 corrigida, falta reteste. |
-| #39 | Aberta. E3 corrigida no código, falta reteste junto com B5 (seção 5). |
-| #18 | Aberta. Bloqueio conforme CLAUDE.md, testes de integração em 42d0e46. Falta validação no Thunderbird (seção 15.3). |
-| #76 | Aberta, acompanhamento da #20 (sinais por categoria e falha de autenticação). |
-| #33, #47, #48, #49, #50, #11, #12, #13, #14, #16, #17, #20 | Fechadas, com pendências manuais listadas acima. |
+- Executor(es):
+- Data:
+- Thunderbird / versão:
+- Sistema operacional:
+- Hash exato do commit / SHA-256 do XPI:
+- Método de instalação/carregamento e perfil descartável:
+- Gate automatizado associado ao commit:
+- Itens executados e resultados:
+- Issues abertas para falhas (sem dados pessoais):
+- Limitações de acesso ou cenários bloqueados:
+- Revisão humana do corpus anexada separadamente: sim / não
+- Decisão final de aceite: PENDENTE (não representa autorização de publicação)

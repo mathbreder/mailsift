@@ -9,7 +9,10 @@ import { buildHistoryRecord, type HistoryRecord } from '../../../src/ui/popup/hi
 import type { HistoryTableGroup } from '../../../src/ui/popup/history-table';
 import type { HistoryEntry } from '../../../src/infrastructure/ollama/ollama-history';
 import type { SecurityHistoryEntry } from '../../../src/infrastructure/ollama/security-verdict-history';
-import { renderVerdictCorrectionView } from '../../../src/ui/popup/verdict-correction-view';
+import {
+  correctionSuccessFeedback,
+  renderVerdictCorrectionView,
+} from '../../../src/ui/popup/verdict-correction-view';
 
 interface FakeEvent {
   key?: string;
@@ -179,13 +182,14 @@ function securityEntry(overrides: Partial<SecurityHistoryEntry> = {}): SecurityH
 const XSS_SUBJECT = '<img src=x onerror="alert(1)">';
 const XSS_SENDER = '<script>alert(2)</script>';
 
-function setup(group: HistoryTableGroup, overrides: { selected?: boolean; onSelectChange?: (key: string, checked: boolean) => void } = {}) {
+function setup(group: HistoryTableGroup, overrides: { selected?: boolean; locale?: 'pt' | 'en'; onSelectChange?: (key: string, checked: boolean) => void } = {}) {
   const doc = new FakeDocument();
   const record: HistoryRecord = buildHistoryRecord(group);
   const actions = as(doc.createElement('div'));
   const onSelectChange = overrides.onSelectChange ?? vi.fn();
   const rendered = renderHistoryRow(doc, record, group, {
     selected: overrides.selected ?? false,
+    locale: overrides.locale,
     actions: actions as unknown as HTMLElement,
     onSelectChange,
   });
@@ -279,6 +283,13 @@ describe('verdict correction panel', () => {
 
     expect(onCorrect).toHaveBeenCalledWith('verdict-1', 'spam', 'missed_threat');
     expect(findByAttribute(panel, 'role', 'status')?.textContent).toBe('Correção salva.');
+  });
+
+  it('localizes successful correction and reanalysis feedback in both supported locales', () => {
+    expect(correctionSuccessFeedback('pt', 'saved')).toContain('Correção salva.');
+    expect(correctionSuccessFeedback('en', 'saved')).toContain('Correction saved.');
+    expect(correctionSuccessFeedback('pt', 'reanalyzed')).toContain('Reanálise concluída.');
+    expect(correctionSuccessFeedback('en', 'reanalyzed')).toContain('Reanalysis completed.');
   });
 
   it('reports a sanitized failure without displaying thrown details', async () => {
@@ -429,9 +440,10 @@ describe('renderHistoryRow: security status without a successful analysis', () =
 describe('renderHistoryRow: structured security evidence', () => {
   const COVERAGE = {
     level: 'partial',
-    authentication: 'unverified',
+    authentication: 'verified',
     links: { total: 4, analyzed: 2 },
     attachments: { total: 1, inspected: 1 },
+    content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
   };
 
   function detailText(details: FakeElement): string {
@@ -449,7 +461,7 @@ describe('renderHistoryRow: structured security evidence', () => {
 
     expect(text).toContain('Evidências de segurança');
     expect(text).toContain('Autenticação');
-    expect(text).toContain('Não verificada');
+    expect(text).toContain('Verificada');
     expect(text).toContain('4 links no total · 2 analisados');
     expect(text).toContain('1 anexo · 1 inspecionado só pelo nome');
     expect(text).toContain('Cobertura da análise');
@@ -521,6 +533,33 @@ describe('renderHistoryRow: structured security evidence', () => {
   });
 });
 
+describe('renderHistoryRow: model confidence provenance (#93)', () => {
+  it.each([
+    ['pt', 'Autoavaliação do modelo (não calibrada)', 'Confiança da análise', 'Não registrado no histórico', 'Alta'],
+    ['en', 'Model self-assessment (uncalibrated)', 'Analysis confidence', 'Not recorded in history', 'High'],
+  ] as const)('shows malformed model confidence as unknown in %s without replacing analysis confidence', (locale, modelLabel, analysisLabel, unknownText, analysisValue) => {
+    const group: HistoryTableGroup = {
+      key: 'm:7',
+      orgEntries: [],
+      securityEntries: [securityEntry({
+        coverage: {
+          level: 'complete',
+          authentication: 'verified',
+          links: { total: 0, analyzed: 0 },
+          attachments: { total: 0, inspected: 0 },
+          content: { text: 'complete' },
+        },
+        analysisConfidence: 'high',
+        modelConfidence: 'unrecognized-level',
+      })],
+    };
+    const { details } = setup(group, { locale });
+
+    expect(details.textContent).toContain(`${modelLabel}${unknownText}`);
+    expect(details.textContent).toContain(`${analysisLabel}${analysisValue}`);
+  });
+});
+
 describe('renderHistoryRow: signal categories and authentication failure', () => {
   const COVERAGE = {
     level: 'unknown',
@@ -586,6 +625,45 @@ describe('renderHistoryRow: signal categories and authentication failure', () =>
 });
 
 describe('renderHistoryRow: grounded explanation provenance (#92)', () => {
+  it('labels the advisory candidate separately from the deterministic effective verdict', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7', orgEntries: [],
+      securityEntries: [securityEntry({ classification: 'suspicious', deterministicClassification: 'suspicious', aiRecommendation: 'spam', rolloutMode: 'advisory' })],
+    };
+    const { details } = setup(group);
+    expect(details.textContent).toContain('Veredito efetivo determinístico');
+    expect(details.textContent).toContain('Candidato validado da IA (separado do veredito efetivo)');
+    expect(details.textContent).toContain('Spam');
+  });
+
+  it('never renders an AI candidate for a shadow history item', () => {
+    const group: HistoryTableGroup = {
+      key: 'm:7', orgEntries: [],
+      securityEntries: [securityEntry({ aiRecommendation: 'spam', rolloutMode: 'shadow' })],
+    };
+    const { details } = setup(group);
+    expect(details.textContent).not.toContain('Candidato validado da IA');
+  });
+
+  it.each([
+    ['pt', 'Modo de rollout', 'Não registrado no histórico'],
+    ['en', 'Rollout mode', 'Not recorded in history'],
+  ] as const)('does not certify an AI candidate for an unknown rollout mode in %s', (locale, modeLabel, unknownModeText) => {
+    const group: HistoryTableGroup = {
+      key: 'm:7', orgEntries: [],
+      securityEntries: [securityEntry({
+        aiRecommendation: 'spam',
+        rolloutMode: 'future-mode' as unknown as SecurityHistoryEntry['rolloutMode'],
+      })],
+    };
+    const { details } = setup(group, { locale });
+
+    expect(details.textContent).toContain(modeLabel);
+    expect(details.textContent).toContain(unknownModeText);
+    expect(details.textContent).not.toContain(locale === 'pt' ? 'Veredito efetivo determinístico' : 'Effective deterministic verdict');
+    expect(details.textContent).not.toContain(locale === 'pt' ? 'Candidato validado da IA' : 'Validated AI candidate');
+  });
+
   it('marks free text saved before grounded explanations as unverified, and keeps it visible', () => {
     const group: HistoryTableGroup = {
       key: 'm:7',

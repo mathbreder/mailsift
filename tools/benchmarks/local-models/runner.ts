@@ -79,9 +79,9 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
   result.startedAt = new Date(deps.now()).toISOString();
   result.coldMethod = e.unloadBetweenTrials && adapter.unload !== undefined ? 'unload_between_trials' : 'first_request_unverified';
   const fixtures = quick ? SYNTHETIC_FIXTURES.slice(0, quick.fixtureCount) : SYNTHETIC_FIXTURES;
+  result.fixtureCount = new Set(fixtures.map(({ id }) => id)).size;
   const deadline = quick ? deps.now() + quick.totalTimeLimitSec * 1000 : null;
   if (quick) {
-    result.fixtureCount = quick.fixtureCount;
     result.warmup = quick.warmup;
     if (quick.warmup && result.coldMethod === 'first_request_unverified') result.coldMethod = 'after_warmup';
   }
@@ -123,6 +123,7 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
   let retries = 0;
   let schemaValid = 0;
   let correct = 0;
+  const fixturesUsed = new Set<string>();
   const groundingScores: ResponseScore[] = [];
   let cancelled = false;
   let fatal: { status: 'ram_oom' | 'gpu_oom' | 'unverified'; reason: string; cause: string | null } | null = null;
@@ -158,6 +159,7 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
         retries++;
       }
       if (outcome === null) break trials;
+      fixturesUsed.add(fixture.id);
       requests++;
       if (outcome.ok) {
         successes++;
@@ -198,13 +200,22 @@ async function runScenario(scenario: Scenario, adapter: RuntimeAdapter, deps: Ru
   result.finishedAt = new Date(deps.now()).toISOString();
   result.requests = requests;
   result.successes = successes;
+  result.correctResponses = correct;
+  result.schemaValidResponses = schemaValid;
+  result.failedRequests = failures;
   result.retries = retries;
   result.staleSamples = stale;
+  result.distinctFixturesUsed = fixturesUsed.size;
   result.peakRamMiB = peakRam;
   result.peakVramMiB = peakVram;
   result.failureRate = requests > 0 ? round(failures / requests) : null;
+  result.failureRateDenominator = requests;
   result.schemaValidRate = successes > 0 ? round(schemaValid / successes) : null;
+  result.schemaValidDenominator = successes;
   result.accuracy = successes > 0 ? round(correct / successes) : null;
+  result.accuracyDenominator = successes;
+  result.accuracyAllRequests = requests > 0 ? round(correct / requests) : null;
+  result.accuracyAllRequestsDenominator = requests;
   if (e.explanations) {
     const summary = summarizeScores(groundingScores);
     result.explanationsEvaluated = summary.explanationsEvaluated;

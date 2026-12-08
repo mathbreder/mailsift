@@ -14,6 +14,7 @@ import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-
 import type { VerdictCorrection, CorrectionReasonCode } from '../../domain/verdict-correction.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
+import { SECURITY_ROLLOUT_MODES, type SecurityRolloutMode } from '../../domain/security-rollout.js';
 import {
   DISPLAY_TEXTS,
   localizeStoredText,
@@ -139,19 +140,40 @@ function appendSecurityDetails(
   }
 
   const classified = typeof entry.classification === 'string' && CLASSIFICATION_VALUES.includes(entry.classification);
+  const rolloutMode = isSecurityRolloutMode(entry.rolloutMode) ? entry.rolloutMode : undefined;
   container.appendChild(
     detailRow(
       doc,
-      texts.rows.verdictClassification,
+      rolloutMode && rolloutMode !== 'production'
+        ? locale === 'pt' ? 'Veredito efetivo determinístico' : 'Effective deterministic verdict'
+        : texts.rows.verdictClassification,
       classified && entry.classification
         ? badge(doc, texts.classification[entry.classification as keyof typeof texts.classification], riskClassFor(entry.classification))
         : texts.notRecorded
     )
   );
+  if (entry.rolloutMode !== undefined) {
+    const modeLabels: Record<SecurityRolloutMode, string> = locale === 'pt'
+      ? { shadow: 'Shadow', comparison: 'Comparação', advisory: 'Recomendação', production: 'Produção' }
+      : { shadow: 'Shadow', comparison: 'Comparison', advisory: 'Advisory recommendation', production: 'Production' };
+    container.appendChild(detailRow(
+      doc,
+      locale === 'pt' ? 'Modo de rollout' : 'Rollout mode',
+      rolloutMode ? modeLabels[rolloutMode] : texts.notRecorded
+    ));
+  }
+  if (entry.aiRecommendation && CLASSIFICATION_VALUES.includes(entry.aiRecommendation) && rolloutMode && rolloutMode !== 'shadow') {
+    const label = locale === 'pt' ? 'Candidato validado da IA (separado do veredito efetivo)' : 'Validated AI candidate (separate from effective verdict)';
+    container.appendChild(detailRow(doc, label, badge(doc, DISPLAY_TEXTS[locale].classification[entry.aiRecommendation as keyof typeof DISPLAY_TEXTS.pt.classification], riskClassFor(entry.aiRecommendation))));
+  }
   container.appendChild(detailRow(doc, texts.rows.riskScore, (entry.riskScore ?? '—') + '/100'));
   const modelConfidence = entry.modelConfidence;
-  if (modelConfidence !== undefined && isAnalysisLevel(modelConfidence)) {
-    container.appendChild(detailRow(doc, texts.modelConfidenceLabel, texts.analysisConfidence[modelConfidence]));
+  if (modelConfidence !== undefined) {
+    container.appendChild(detailRow(
+      doc,
+      texts.modelConfidenceLabel,
+      isAnalysisLevel(modelConfidence) ? texts.analysisConfidence[modelConfidence] : texts.notRecorded
+    ));
   }
   if (entry.summary) {
     container.appendChild(detailRow(doc, texts.rows.summary, localizeStoredText(entry.summary, locale)));
@@ -186,6 +208,10 @@ function appendSecurityDetails(
 
 function isAnalysisLevel(value: unknown): value is 'low' | 'medium' | 'high' {
   return value === 'low' || value === 'medium' || value === 'high';
+}
+
+function isSecurityRolloutMode(value: unknown): value is SecurityRolloutMode {
+  return typeof value === 'string' && SECURITY_ROLLOUT_MODES.includes(value as SecurityRolloutMode);
 }
 
 /**
