@@ -48,6 +48,6 @@ Messages and properties hold only fixed text, schema field names, reason codes a
 ## Limitations
 
 - Ollama receives JSON mode (`format: 'json'`), not the schema itself. Schema enforcement happens in the application after the response arrives.
-- The `organizational-v1` and `security-v1` schemas are the only versions. Visual analysis schemas are out of scope for this version.
+- `organizational-v1` serves organizational classification. `security-v2` is the active security contract; `security-v1` remains only as a legacy compatibility shape and its free-text fields are discarded. Visual analysis schemas are out of scope for this version.
 - Size and length limits were chosen for the current prompts. They must be checked against real models (see the opt-in live tests in `tests/live/`).
 - The llama.cpp adapter (`response_format`) is not implemented. The contract is provider-neutral, so an adapter can reuse it.

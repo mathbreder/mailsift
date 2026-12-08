@@ -174,16 +174,16 @@ So the AI cannot lower a verdict, cannot erase a critical signal, and cannot rai
 
 | Situation | Result | `aiStatus` | Stored |
 |---|---|---|---|
-| AI enabled, valid response | deterministic, raised by the merge when the AI is higher | `applied` | verdict with the AI summary and reasons |
+| AI enabled, valid response | deterministic, raised by the merge when the AI is higher | `applied` | verdict with application-rendered grounded explanations; raw model free text is discarded |
 | `securityAiEnabled: false` in settings | deterministic | `skipped`, `disabled` | verdict, no transport call |
 | Injection score of 30 or more, or malformed | blocked, no verdict | not applicable | failed history entry only (see the injection gate) |
 | Connection failure or HTTP error | deterministic | `unavailable`, `ai_unavailable` | verdict |
 | Timeout | deterministic | `unavailable`, `ai_timeout` | verdict |
-| Contract error after the retry (`security-v1`) | deterministic | `unavailable`, `ai_contract_error` | verdict |
+| Contract error after the retry (`security-v2`) | deterministic | `unavailable`, `ai_contract_error` | verdict with fixed, sanitized diagnostics |
 
 No AI failure stops the flow. The verdict is saved, tags are applied, the sender profile is updated, and the notification runs. A failure when applying tags is not an AI failure and keeps its previous behavior: no history success and an error notification. Automatic actions use the final classification and the same score floor as before, so an AI failure cannot start them.
 
-Each unavailable or skipped status adds one fixed Portuguese note to `reasons`. Signal explanations are never copied into `reasons`, because they can include text from the email. Only fixed signal labels are used.
+Each unavailable or skipped status adds a fixed, localized note to the presentation. Signal explanations are never copied from model text because that text can be unsupported or contain email content; only application-rendered grounded observations and fixed signal labels are presented.
 
 ### Settings
 
@@ -212,7 +212,7 @@ The new domain module has no network, console, `browser.storage` or `localStorag
 
 - `analysisConfidence` and `coverage` are optional on `SecurityVerdict` and `SecurityHistoryEntry`. Entries saved before MS-16 have neither field, and they remain valid. Nothing is rewritten on read.
 - `needs_manual_review` is an existing classification, so no whitelist or contract change is needed.
-- MS-17: `aiStatus` and `deterministicClassification` are optional on `SecurityHistoryEntry`. The `security-v1` contract and `AllowedCategories` are unchanged.
+- MS-17: `aiStatus` and `deterministicClassification` are optional on `SecurityHistoryEntry`. The active `security-v2` contract and `AllowedCategories` are used; `security-v1` is retained only as a compatibility shape whose free text is dropped.
 - MS-17: an injection attempt no longer stops the security analysis. It produces a deterministic verdict with the AI skipped. Previously it stored only an error entry.
 - MS-17: an AI failure that used to store `success: false` now stores `success: true` with `aiStatus.state: 'unavailable'`. Old `success: false` entries are not changed.
 - `riskScore` changes only for messages with a trust mark and a critical signal, or a trust mark and a block. Stored scores are not recomputed.

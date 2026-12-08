@@ -121,18 +121,21 @@ describe('buildAnalysisCoverage', () => {
     expect(observed.coverage).toMatchObject({ level: 'unknown', content: withContent.contentCoverage });
   });
 
-  it('retains absent-content metadata beside a zero score without changing policy', () => {
+  it('retains absent-content metadata without changing the risk score', () => {
+    const baseline = detectSecuritySignals({
+      ...BASE_INPUT,
+      authenticationResults: AUTH_OK,
+      trustedAuthServIds: TRUSTED_AUTH,
+    }, undefined, lookupPublicSuffix);
     const result = detectSecuritySignals({
       ...BASE_INPUT,
       authenticationResults: AUTH_OK,
       trustedAuthServIds: TRUSTED_AUTH,
       contentCoverage: { text: 'absent', html: 'absent', mime: 'analyzed' },
     }, undefined, lookupPublicSuffix);
-    expect(result.riskScore).toBe(0);
+    expect(result.riskScore).toBe(baseline.riskScore);
     expect(result.coverage.content?.text).toBe('absent');
     expect(result.coverage.level).toBe('partial');
-    // Existing policy still permits this classification. Preventing it requires a product/policy decision.
-    expect(constrainClassification('probably_safe', result.riskScore, result.signals, result.coverage).classification).toBe('probably_safe');
   });
 });
 

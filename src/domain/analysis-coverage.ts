@@ -66,7 +66,8 @@ export function buildAnalysisCoverage(facts: CoverageFacts): AnalysisCoverage {
     level = 'unknown';
   } else if (
     links.analyzed < links.total || attachments.inspected < attachments.total ||
-    (facts.content && Object.values(facts.content).some((state) => state !== 'analyzed' && state !== 'absent'))
+    (facts.content && Object.values(facts.content).some((state) => state !== 'analyzed' && state !== 'absent')) ||
+    facts.content?.text === 'absent'
   ) {
     level = 'partial';
   }

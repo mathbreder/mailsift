@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SecurityVerdict } from '../../../src/domain/security-verdict';
-import { deterministicSummary } from '../../../src/domain/deterministic-verdict';
-import { ThunderbirdNotificationService } from '../../../src/infrastructure/thunderbird/thunderbird-notification-service';
+import type { SecurityVerdict } from '../../src/domain/security-verdict';
+import { deterministicSummary } from '../../src/domain/deterministic-verdict';
+import { ThunderbirdNotificationService } from '../../src/infrastructure/thunderbird/thunderbird-notification-service';
+
+const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  if (navigatorDescriptor) {
+    Object.defineProperty(globalThis, 'navigator', navigatorDescriptor);
+  } else {
+    Reflect.deleteProperty(globalThis, 'navigator');
+  }
 });
 
 describe('ThunderbirdNotificationService security verdict localization', () => {
@@ -13,7 +20,7 @@ describe('ThunderbirdNotificationService security verdict localization', () => {
     ['en-US', 'Classification: Suspicious', 'Analysis confidence: High', 'Reasons:'],
   ])('uses app-owned labels for locale %s', async (language, classification, confidence, reasons) => {
     const create = vi.fn(async (_id?: string, _options?: { message?: string }) => 'notification-id');
-    vi.stubGlobal('navigator', { language });
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language } });
     vi.stubGlobal('browser', { notifications: { create } });
 
     const verdict = {
