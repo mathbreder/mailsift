@@ -4,6 +4,7 @@ import {
   PromptInjectionDetectedError,
 } from '../shared/errors.js';
 import { autoAnalysisStateRepo } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { runExclusive } from '../infrastructure/scheduling/analysis-stage-lock.js';
 import { logger } from '../shared/logger.js';
 import { EmailMessage } from '../domain/email-message.js';
 import { detectPromptInjection } from '../domain/prompt-injection-detector.js';
@@ -37,6 +38,7 @@ interface SaveHistoryInput {
 /** Result of a full classification run, used by the auto-analysis scheduler to decide retry behavior. */
 export type ExecuteOutcome =
   | { outcome: 'success'; messageId: number }
+  | { outcome: 'skipped' }
   | { outcome: 'error'; errorKind: 'connection' | 'content'; error: Error };
 
 // ── Use case ────────────────────────────────────────────────────
@@ -86,7 +88,24 @@ export class ClassifySelectedEmailUseCase {
   async execute(
     messageId?: number,
     trigger: 'manual' | 'auto' = 'manual',
-    options: { notifySuccess?: boolean } = {}
+    options: { notifySuccess?: boolean; shouldRun?: () => Promise<boolean> } = {}
+  ): Promise<ExecuteOutcome> {
+    const guarded = async (): Promise<ExecuteOutcome> => {
+      if (options.shouldRun && !(await options.shouldRun())) {
+        return { outcome: 'skipped' };
+      }
+      return this.run(messageId, trigger, options);
+    };
+    if (messageId === undefined) {
+      return guarded();
+    }
+    return runExclusive(`organizational:${messageId}`, guarded);
+  }
+
+  private async run(
+    messageId: number | undefined,
+    trigger: 'manual' | 'auto',
+    options: { notifySuccess?: boolean }
   ): Promise<ExecuteOutcome> {
     const silentErrors = trigger === 'auto';
 

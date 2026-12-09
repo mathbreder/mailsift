@@ -111,24 +111,12 @@ function whereOf(item: QueuedEmail): StageWhere {
  * (a manual run finished it) is left alone.
  */
 async function recordContentFailure(item: QueuedEmail, stage: AnalysisStage): Promise<boolean> {
-  if (await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, stage, item.accountId)) {
-    return false;
-  }
-  const attempts = await autoAnalysisStateRepo.incrementStageAttempts(
-    item.headerMessageId,
-    stage,
-    item.accountId,
-    item.folderPath
-  );
-  if (attempts >= MAX_STAGE_ATTEMPTS) {
-    await autoAnalysisStateRepo.setStageState(item.headerMessageId, stage, {
-      state: 'failed',
-      accountId: item.accountId,
-      folderPath: item.folderPath,
-    });
-    return false;
-  }
-  return true;
+  const result = await autoAnalysisStateRepo.recordStageFailure(item.headerMessageId, stage, {
+    accountId: item.accountId,
+    folderPath: item.folderPath,
+    maxAttempts: MAX_STAGE_ATTEMPTS,
+  });
+  return result === 'retry';
 }
 
 /**
@@ -149,7 +137,14 @@ async function runOrganizationalStage(
 
   let outcome: ExecuteOutcome;
   try {
-    outcome = await useCase.execute(numericId, 'auto');
+    outcome = await useCase.execute(numericId, 'auto', {
+      shouldRun: async () =>
+        !(await autoAnalysisStateRepo.isStageTerminal(
+          item.headerMessageId,
+          'organizational',
+          item.accountId
+        )),
+    });
   } catch (error) {
     log.error('Auto-analysis: organizational stage threw unexpectedly:', error);
     outcome = {
@@ -157,6 +152,10 @@ async function runOrganizationalStage(
       errorKind: 'content',
       error: error instanceof Error ? error : new Error('Unexpected organizational failure.'),
     };
+  }
+
+  if (outcome.outcome === 'skipped') {
+    return 'done';
   }
 
   if (outcome.outcome === 'success') {

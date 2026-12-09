@@ -293,6 +293,28 @@ describe('migration of records written before stage tracking', () => {
     expect(raw[stateKeyFor('account-a', ID)]).toBeUndefined();
   });
 
+  it('beginStage resumes abandoned in_progress after restart and refuses terminal states', async () => {
+    await autoAnalysisStateRepo.setStageState(ID, 'organizational', { state: 'in_progress', ...WHERE });
+    expect(await autoAnalysisStateRepo.beginStage(ID, 'organizational', WHERE)).toBe(true);
+
+    await autoAnalysisStateRepo.setStageState(ID, 'organizational', { state: 'analyzed', ...WHERE });
+    expect(await autoAnalysisStateRepo.beginStage(ID, 'organizational', WHERE)).toBe(false);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'organizational', WHERE.accountId))?.state).toBe('analyzed');
+  });
+
+  it('recordStageFailure atomically increments/fails and never overwrites a terminal manual completion', async () => {
+    expect(await autoAnalysisStateRepo.recordStageFailure(ID, 'organizational', { ...WHERE, maxAttempts: 2 })).toBe('retry');
+    expect((await autoAnalysisStateRepo.getStage(ID, 'organizational', WHERE.accountId))?.attempts).toBe(1);
+
+    await autoAnalysisStateRepo.setStageState(ID, 'organizational', { state: 'analyzed', ...WHERE });
+    expect(await autoAnalysisStateRepo.recordStageFailure(ID, 'organizational', { ...WHERE, maxAttempts: 2 })).toBe('terminal');
+    expect((await autoAnalysisStateRepo.getStage(ID, 'organizational', WHERE.accountId))?.state).toBe('analyzed');
+
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'not_analyzed', ...WHERE });
+    expect(await autoAnalysisStateRepo.recordStageFailure(ID, 'security', { ...WHERE, maxAttempts: 1 })).toBe('failed');
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security', WHERE.accountId))?.state).toBe('failed');
+  });
+
   it('a legacy failed record preserves its terminal organizational state and attempts', async () => {
     await seed({ [ID]: legacy('failed', 3) });
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);

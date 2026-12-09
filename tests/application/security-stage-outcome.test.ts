@@ -311,4 +311,50 @@ describe('privacy invariants', () => {
     expect(chat).not.toHaveBeenCalled();
     expect(applySecurityVerdictTags).not.toHaveBeenCalled();
   });
+
+  it('serializes manual and automatic ClassifySelectedEmailUseCase runs on the same message without duplicate inference', async () => {
+    const { ClassifySelectedEmailUseCase } = await import('../../src/application/classify-selected-email.use-case');
+    await install(LOCAL);
+
+    let releaseChat!: () => void;
+    const chatGate = new Promise<void>((resolve) => { releaseChat = resolve; });
+    let activeChats = 0;
+    let maxActiveChats = 0;
+    const chatMock = vi.fn(async () => {
+      activeChats++;
+      maxActiveChats = Math.max(maxActiveChats, activeChats);
+      await chatGate;
+      activeChats--;
+      return {
+        ok: true as const,
+        content: JSON.stringify({
+          categories: ['work'],
+          priority: 'medium',
+          summary: 'Resumo sintético.',
+          suggested_action: 'review',
+          risk: 'normal',
+        }),
+      };
+    });
+    (browser as unknown as { ollamaBridge: { chat: typeof chatMock } }).ollamaBridge = { chat: chatMock };
+
+    const classify = new ClassifySelectedEmailUseCase();
+    const manual = classify.execute(MESSAGE_ID, 'manual');
+    const auto = classify.execute(MESSAGE_ID, 'auto', {
+      shouldRun: async () => !(await autoAnalysisStateRepo.isStageTerminal(HEADER_ID, 'organizational', HEADER.folder.accountId)),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    releaseChat();
+    const [manualOutcome, autoOutcome] = await Promise.all([manual, auto]);
+
+    expect(manualOutcome.outcome).toBe('success');
+    expect(autoOutcome).toEqual({ outcome: 'skipped' });
+    expect(maxActiveChats).toBe(1);
+    expect(chatMock).toHaveBeenCalledTimes(1);
+
+    // Explicit fresh manual reanalysis after completion still runs.
+    const freshManual = await classify.execute(MESSAGE_ID, 'manual');
+    expect(freshManual.outcome).toBe('success');
+    expect(chatMock).toHaveBeenCalledTimes(2);
+  });
 });

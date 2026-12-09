@@ -117,7 +117,7 @@ describe('independent stages: both succeed', () => {
   it('passes the automatic trigger and a shouldRun guard to the security use case', async () => {
     await run();
     expect(security.execute).toHaveBeenCalledWith(11, 'auto', expect.objectContaining({ shouldRun: expect.any(Function) }));
-    expect(org.execute).toHaveBeenCalledWith(11, 'auto');
+    expect(org.execute).toHaveBeenCalledWith(11, 'auto', expect.objectContaining({ shouldRun: expect.any(Function) }));
   });
 });
 
@@ -506,6 +506,20 @@ describe('message identity', () => {
     expect(calls).toEqual([]);
     expect((await stage('organizational'))?.state).toBe('analyzed');
     expect((await stage('security'))?.state).toBe('analyzed');
+  });
+
+  it('passes shouldRun to organizational use case and skips without overwriting manual completion', async () => {
+    org.execute.mockImplementationOnce(async (_id, _trigger, opts?: { shouldRun?: () => Promise<boolean> }) => {
+      await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+      if (opts?.shouldRun && !(await opts.shouldRun())) {
+        return { outcome: 'skipped' as const };
+      }
+      calls.push('org');
+      return ORG_OK;
+    });
+    await run();
+    expect(calls).toEqual(['security']);
+    expect((await stage('organizational'))?.state).toBe('analyzed');
   });
 });
 

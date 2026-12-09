@@ -625,8 +625,11 @@ export const autoAnalysisStateRepo = {
   },
 
   /**
-   * Atomically transitions a stage to `in_progress` only when it is neither
-   * terminal nor already `in_progress`. Returns false if skipped.
+   * Atomically transitions a stage to `in_progress` when it is not yet terminal.
+   * Both `not_analyzed` and `in_progress` (abandoned persisted work after a
+   * restart; live worker ownership is guarded by `autoAnalysisQueueRepo.claimNext`
+   * and per-message stage locks) are allowed to start. Returns false when the
+   * stage is already terminal (e.g. completed manually meanwhile).
    */
   async beginStage(
     headerMessageId: string,
@@ -722,6 +725,36 @@ export const autoAnalysisStateRepo = {
       log.error(`Failed to increment ${stage} attempts for ${headerMessageId}:`, error);
       return (await this.getStage(headerMessageId, stage))?.attempts ?? 0;
     }
+  },
+
+  /**
+   * Atomically records a stage failure inside `mutate()`: if the stage is already
+   * terminal (e.g. completed manually meanwhile), leaves it untouched and returns
+   * `'terminal'`. Otherwise increments attempts and sets `failed` once
+   * `maxAttempts` is reached, or `not_analyzed` for retry.
+   */
+  async recordStageFailure(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    fields: { accountId: string; folderPath: string; maxAttempts: number }
+  ): Promise<'retry' | 'failed' | 'terminal'> {
+    return mutate(async () => {
+      const all = await readAll();
+      const found = findRecordEntry(all, headerMessageId, fields.accountId);
+      const current = found
+        ? stageOf(found.record, stage)
+        : { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: '' };
+      if (isTerminalState(current.state)) {
+        return 'terminal';
+      }
+      const nextAttempts = current.attempts + 1;
+      const exhausted = nextAttempts >= fields.maxAttempts;
+      await updateStage(headerMessageId, stage, fields.accountId, fields.folderPath, () => ({
+        state: exhausted ? 'failed' : 'not_analyzed',
+        attempts: nextAttempts,
+      }));
+      return exhausted ? 'failed' : 'retry';
+    });
   },
 
   /** Organizational variant of `incrementStageAttempts`. */
