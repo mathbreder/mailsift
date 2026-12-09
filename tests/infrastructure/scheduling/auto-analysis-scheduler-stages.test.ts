@@ -444,6 +444,47 @@ describe('message identity', () => {
     const stored = (await stub.storage.local.get(STATE_KEY))[STATE_KEY] as Record<string, Record<string, unknown>>;
     expect(stored[stateKeyFor(WHERE.accountId, ID)].security).toBeUndefined();
   });
+
+  it('brackets security-only local inference in keepalive begin/end on both success and failure', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await run();
+    expect(calls).toEqual(['security']);
+    expect(keepalive.begin).toHaveBeenCalledTimes(1);
+    expect(keepalive.end).toHaveBeenCalledTimes(1);
+
+    keepalive.begin.mockClear();
+    keepalive.end.mockClear();
+    calls = [];
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'not_analyzed', ...WHERE });
+    securityOutcome = SEC_CONTENT;
+    await run();
+    expect(calls).toEqual(['security']);
+    expect(keepalive.begin).toHaveBeenCalledTimes(1);
+    expect(keepalive.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers pre-effect history_unavailable without burning retry budget even on explicit security state, and recovers', async () => {
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'not_analyzed', ...WHERE });
+    securityOutcome = {
+      outcome: 'error',
+      errorKind: 'history_unavailable',
+      error: new Error('history read failed'),
+    };
+
+    for (let i = 0; i < 4; i++) {
+      await run();
+      const s = await stage('security');
+      expect(s?.state).toBe('not_analyzed');
+      expect(s?.attempts).toBe(0);
+      expect(await autoAnalysisQueueRepo.contains(ID, WHERE.accountId)).toBe(true);
+    }
+
+    await autoAnalysisQueueRepo.remove(ID, WHERE.accountId);
+    securityOutcome = SEC_OK;
+    await run();
+    expect((await stage('security'))?.state).toBe('analyzed');
+  });
 });
 
 describe('privacy of the persisted stage state', () => {

@@ -235,6 +235,15 @@ async function runSecurityStage(
     return false;
   }
 
+  if (outcome.errorKind === 'history_unavailable') {
+    await autoAnalysisStateRepo.setStageState(where.headerMessageId, 'security', {
+      state: 'not_analyzed',
+      accountId: where.accountId,
+      folderPath: where.folderPath,
+    });
+    return true;
+  }
+
   return recordContentFailure(item, 'security');
 }
 
@@ -318,8 +327,9 @@ export async function processQueuedEmail(
 
   let organizationalResult: 'done' | 'retry_front' | 'retry_back' = 'done';
   let securityRetry = securityDeferred;
+  const needsKeepalive = aiAllowed && (organizationalPending || securityPending);
 
-  if (aiAllowed && organizationalPending) {
+  if (needsKeepalive) {
     await keepalive.begin();
   }
   try {
@@ -330,7 +340,7 @@ export async function processQueuedEmail(
       securityRetry = await runSecurityStage(securityUseCase, numericId, item);
     }
   } finally {
-    if (aiAllowed && organizationalPending) {
+    if (needsKeepalive) {
       await keepalive.end();
     }
   }

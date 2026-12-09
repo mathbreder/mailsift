@@ -60,6 +60,10 @@ export interface AnalysisGroupsInput<T> {
  * Records with unknown states that are not in the queue are not listed in any
  * group. Empty input yields three empty groups.
  */
+function groupItemKey(accountId: string, headerMessageId: string): string {
+  return JSON.stringify([accountId, headerMessageId]);
+}
+
 export function groupAnalyses<T>(input: AnalysisGroupsInput<T>): AnalysisGroups<T> {
   const queue = input.queue ?? [];
   const records = input.records ?? [];
@@ -69,8 +73,12 @@ export function groupAnalyses<T>(input: AnalysisGroupsInput<T>): AnalysisGroups<
     .filter((record) => record.state === 'in_progress')
     .sort((a, b) => compareNewestFirst(a.updatedAt, b.updatedAt));
 
-  const inProgressIds = new Set(inProgressRecords.map((record) => record.headerMessageId));
-  const recordById = new Map(records.map((record) => [record.headerMessageId, record] as const));
+  const inProgressIds = new Set(
+    inProgressRecords.map((record) => groupItemKey(record.accountId, record.headerMessageId))
+  );
+  const recordById = new Map(
+    records.map((record) => [groupItemKey(record.accountId, record.headerMessageId), record] as const)
+  );
 
   const inProgress: AnalysisListItem[] = inProgressRecords.map((record) => ({
     headerMessageId: record.headerMessageId,
@@ -83,13 +91,13 @@ export function groupAnalyses<T>(input: AnalysisGroupsInput<T>): AnalysisGroups<
   const pending: AnalysisListItem[] = [];
   const listedIds = new Set<string>();
   for (const item of queue) {
-    const id = item.headerMessageId;
-    if (listedIds.has(id) || inProgressIds.has(id)) continue;
-    const record = recordById.get(id);
+    const key = groupItemKey(item.accountId, item.headerMessageId);
+    if (listedIds.has(key) || inProgressIds.has(key)) continue;
+    const record = recordById.get(key);
     if (record && isTerminal(record.state)) continue;
-    listedIds.add(id);
+    listedIds.add(key);
     pending.push({
-      headerMessageId: id,
+      headerMessageId: item.headerMessageId,
       accountId: item.accountId,
       folderPath: item.folderPath,
       status: 'pending',

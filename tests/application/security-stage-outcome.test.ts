@@ -272,4 +272,23 @@ describe('privacy invariants', () => {
     expect(dump).not.toContain(BODY_MARKER);
     expect(dump).not.toContain(PROMPT_CANARY);
   });
+
+  it('auto run fails closed with history_unavailable before invoking AI or tags when history is corrupt', async () => {
+    await install(LOCAL);
+    await base.storage.local.set({ security_verdict_history: 'corrupt-history' });
+    const chat = vi.fn(async (): Promise<Result<string>> => ok(PROMPT_CANARY));
+    const applySecurityVerdictTags = vi.fn(async () => ok(undefined));
+
+    const outcome = await new AnalyzeEmailSecurityUseCase({
+      createAiClient: () => ({ chat }),
+      tagService: { applySecurityVerdictTags },
+    }).execute(MESSAGE_ID, 'auto');
+
+    expect(outcome.outcome).toBe('error');
+    if (outcome.outcome === 'error') {
+      expect(outcome.errorKind).toBe('history_unavailable');
+    }
+    expect(chat).not.toHaveBeenCalled();
+    expect(applySecurityVerdictTags).not.toHaveBeenCalled();
+  });
 });

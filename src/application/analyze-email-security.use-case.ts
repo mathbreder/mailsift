@@ -87,10 +87,17 @@ export interface AnalyzeEmailSecurityDeps {
  * - `error` / `content`: read, tag or unexpected failure; worth a retry.
  * - `error` / `blocked`: prompt-injection gate; deterministic, never retried.
  */
+class HistoryUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'HistoryUnavailableError';
+  }
+}
+
 export type SecurityOutcome =
   | { outcome: 'success'; messageId: number }
   | { outcome: 'skipped' }
-  | { outcome: 'error'; errorKind: 'content' | 'blocked'; error: Error };
+  | { outcome: 'error'; errorKind: 'content' | 'blocked' | 'history_unavailable'; error: Error };
 
 /** Optional controls for one run. */
 export interface SecurityExecuteOptions {
@@ -266,7 +273,9 @@ export class AnalyzeEmailSecurityUseCase {
       accountId: email.accountId,
     });
     if (!previous.success) {
-      throw new Error('Não foi possível consultar o histórico para preservar a relação entre vereditos.');
+      throw new HistoryUnavailableError(
+        'Não foi possível consultar o histórico para preservar a relação entre vereditos.'
+      );
     }
     if (trigger !== 'manual') return { trigger };
     return previous.value ? { trigger, reanalysisOf: previous.value.id } : { trigger };
@@ -570,6 +579,11 @@ export class AnalyzeEmailSecurityUseCase {
         return { outcome: 'success', messageId: email.id };
       });
     } catch (error) {
+      if (error instanceof HistoryUnavailableError) {
+        log.warn('Security analysis deferred because history storage is unavailable.');
+        await this.notificationService.showError(error, { silent: silentErrors });
+        return { outcome: 'error', errorKind: 'history_unavailable', error };
+      }
       const err =
         error instanceof Error
           ? error

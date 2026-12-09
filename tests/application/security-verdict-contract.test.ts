@@ -803,7 +803,7 @@ describe('security verdict flow: security-v1 contract', () => {
     const result = await new AnalyzeEmailSecurityUseCase().execute(MESSAGE_ID, 'manual');
     base.storage.local.get = originalGet;
 
-    expect(result).toMatchObject({ outcome: 'error', errorKind: 'content' });
+    expect(result).toMatchObject({ outcome: 'error', errorKind: 'history_unavailable' });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(messages.update).not.toHaveBeenCalled();
     expect(await securityHistory()).toEqual([]);
