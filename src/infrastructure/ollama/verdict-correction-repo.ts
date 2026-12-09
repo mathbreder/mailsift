@@ -38,6 +38,7 @@ export type CorrectionFailure =
   | 'invalid_classification'
   | 'invalid_reason'
   | 'storage_read_failed'
+  | 'storage_invalid'
   | 'storage_write_failed';
 
 export interface RecordedCorrection {
@@ -68,7 +69,9 @@ async function readStoredItems(): Promise<Result<unknown[], CorrectionFailure>> 
   try {
     const result = await browser.storage.local.get(STORAGE_KEY);
     const data = result[STORAGE_KEY];
-    return ok(Array.isArray(data) ? data : []);
+    if (data === undefined) return ok([]);
+    if (!Array.isArray(data)) return fail('storage_invalid');
+    return ok(data);
   } catch {
     return fail('storage_read_failed');
   }

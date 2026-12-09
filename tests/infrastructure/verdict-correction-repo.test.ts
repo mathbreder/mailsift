@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../support/browser-stub';
 import { verdictCorrectionRepo } from '../../src/infrastructure/ollama/verdict-correction-repo';
 import { securityVerdictHistoryRepo } from '../../src/infrastructure/ollama/security-verdict-history';
@@ -220,6 +220,45 @@ describe('verdictCorrectionRepo.list', () => {
       { id: 'c-2', verdictId: 'v-2', correctedClassification: 'suspicious', correctedAt: 't', source: 'user' },
       { legacy: true },
     ]);
+  });
+
+  it('returns an empty list when the storage key is absent and allows normal creation', async () => {
+    await seedVerdicts([verdict('v-1', 10, '2026-12-07T10:00:00.000Z')]);
+
+    expect(await verdictCorrectionRepo.listResult()).toEqual({ success: true, value: [] });
+    const created = await verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam' });
+    expect(created.success).toBe(true);
+    expect(await storedCorrections()).toHaveLength(1);
+  });
+
+  it.each([
+    ['object', { version: 2, items: [] }],
+    ['string', 'corrupt-correction-payload'],
+    ['null', null],
+  ])('refuses to overwrite or clear a present non-array %s root', async (_label, corruptRoot) => {
+    await seedVerdicts([verdict('v-1', 10, '2026-12-07T10:00:00.000Z')]);
+    await stub.storage.local.set({ [CORRECTIONS_KEY]: corruptRoot });
+
+    const setSpy = vi.spyOn(stub.storage.local, 'set');
+    const removeSpy = vi.spyOn(stub.storage.local, 'remove');
+
+    expect(await verdictCorrectionRepo.listResult()).toEqual({
+      success: false,
+      error: 'storage_invalid',
+    });
+    expect(await verdictCorrectionRepo.record({ verdictId: 'v-1', classification: 'spam' })).toEqual({
+      success: false,
+      error: 'storage_invalid',
+    });
+    expect(await verdictCorrectionRepo.deleteForVerdicts(['v-1'])).toEqual({
+      success: false,
+      error: 'storage_invalid',
+    });
+
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(removeSpy).not.toHaveBeenCalled();
+    const rawAfter = await stub.storage.local.get(CORRECTIONS_KEY);
+    expect(rawAfter[CORRECTIONS_KEY]).toEqual(corruptRoot);
   });
 });
 
