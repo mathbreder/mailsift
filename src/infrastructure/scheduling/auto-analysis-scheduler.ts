@@ -86,7 +86,7 @@ export async function runAutoAnalysisTick(
   try {
     await processQueuedEmail(useCase, securityUseCase, item, keepalive);
   } finally {
-    await autoAnalysisQueueRepo.releaseClaim(item.headerMessageId);
+    await autoAnalysisQueueRepo.releaseClaim(item.headerMessageId, item.accountId);
   }
 }
 
@@ -111,7 +111,7 @@ function whereOf(item: QueuedEmail): StageWhere {
  * (a manual run finished it) is left alone.
  */
 async function recordContentFailure(item: QueuedEmail, stage: AnalysisStage): Promise<boolean> {
-  if (await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, stage)) {
+  if (await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, stage, item.accountId)) {
     return false;
   }
   const attempts = await autoAnalysisStateRepo.incrementStageAttempts(
@@ -197,7 +197,12 @@ async function runSecurityStage(
   let outcome: SecurityOutcome;
   try {
     outcome = await securityUseCase.execute(numericId, 'auto', {
-      shouldRun: async () => !(await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, 'security')),
+      shouldRun: async () =>
+        !(await autoAnalysisStateRepo.isStageTerminal(
+          item.headerMessageId,
+          'security',
+          item.accountId
+        )),
     });
   } catch (error) {
     log.error('Auto-analysis: security stage threw unexpectedly:', error);
@@ -258,7 +263,11 @@ export async function processQueuedEmail(
   const aiAllowed = resolveAiPolicy(await settingsRepo.get()).allowed;
   if (
     !aiAllowed &&
-    !(await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, 'organizational'))
+    !(await autoAnalysisStateRepo.isStageTerminal(
+      item.headerMessageId,
+      'organizational',
+      item.accountId
+    ))
   ) {
     // Configuration intentionally disabled AI for this queued message. Mark
     // that choice as terminal so enabling local AI later does not backfill it.
@@ -270,16 +279,21 @@ export async function processQueuedEmail(
   }
   const organizationalPending =
     aiAllowed &&
-    !(await autoAnalysisStateRepo.isStageTerminal(item.headerMessageId, 'organizational'));
+    !(await autoAnalysisStateRepo.isStageTerminal(
+      item.headerMessageId,
+      'organizational',
+      item.accountId
+    ));
   const securityPending = !(await autoAnalysisStateRepo.isStageTerminal(
     item.headerMessageId,
-    'security'
+    'security',
+    item.accountId
   ));
   if (!organizationalPending && !securityPending) {
     return;
   }
 
-  const numericId = await resolveMessageId(item.headerMessageId);
+  const numericId = await resolveMessageId(item.headerMessageId, item.accountId, item.folderPath);
   if (numericId === undefined) {
     // The message no longer exists where expected (moved/deleted between
     // discovery and processing). No state is written for it, so if it

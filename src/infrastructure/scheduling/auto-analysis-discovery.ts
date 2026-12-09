@@ -113,8 +113,17 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
             sender: typeof message.author === 'string' ? message.author : undefined,
           };
           const result = await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
-            if (queue.some((item) => item.headerMessageId === headerMessageId)) return 'queued' as const;
-            if (await autoAnalysisStateRepo.isTerminal(headerMessageId, aiAvailable)) return 'terminal' as const;
+            if (
+              queue.some(
+                (item) =>
+                  item.headerMessageId === headerMessageId && item.accountId === accountId
+              )
+            ) {
+              return 'queued' as const;
+            }
+            if (await autoAnalysisStateRepo.isTerminal(headerMessageId, aiAvailable, accountId)) {
+              return 'terminal' as const;
+            }
             queue.push(queuedItem);
             await commit();
             return 'enqueued' as const;

@@ -605,6 +605,12 @@ describe('security verdict history migration', () => {
     });
     expect(legacyLookup).toEqual({ success: true, value: null });
 
+    // Ambiguous headerMessageId without accountId returns null even with a single candidate.
+    const withoutAccount = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: '<stable-1@example.invalid>',
+    });
+    expect(withoutAccount).toEqual({ success: true, value: null });
+
     // Ambiguous headerMessageId across accounts without accountId returns null.
     const ambiguous = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
       headerMessageId: '<shared-header@example.invalid>',

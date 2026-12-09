@@ -10,14 +10,15 @@ import type {
 } from '../../../src/application/analyze-email-security.use-case';
 import { OllamaConnectionError } from '../../../src/shared/errors';
 
-const resolveMessageId = vi.fn<(id: string) => Promise<number | undefined>>();
+const resolveMessageId = vi.fn<(id: string, accountId?: string, folderPath?: string) => Promise<number | undefined>>();
 
 vi.mock('../../../src/infrastructure/scheduling/email-identity-resolver', () => ({
-  resolveMessageId: (id: string) => resolveMessageId(id),
+  resolveMessageId: (id: string, accountId?: string, folderPath?: string) =>
+    resolveMessageId(id, accountId, folderPath),
 }));
 
 const { processQueuedEmail } = await import('../../../src/infrastructure/scheduling/auto-analysis-scheduler');
-const { autoAnalysisStateRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-state');
+const { autoAnalysisStateRepo, stateKeyFor } = await import('../../../src/infrastructure/scheduling/auto-analysis-state');
 const { autoAnalysisQueueRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-queue');
 const { autoAnalysisSessionRepo } = await import('../../../src/infrastructure/scheduling/auto-analysis-session');
 const { retryFailedStages } = await import('../../../src/infrastructure/scheduling/auto-analysis-actions');
@@ -406,6 +407,13 @@ describe('message identity', () => {
     expect((await stage('security', other.headerMessageId))?.state).toBe('failed');
     expect((await stage('security'))?.state).toBe('analyzed');
   });
+
+  it('passes accountId and folderPath when resolving message id and drops without side effects when ambiguous', async () => {
+    resolveMessageId.mockResolvedValueOnce(undefined);
+    await run();
+    expect(resolveMessageId).toHaveBeenCalledWith(ID, WHERE.accountId, WHERE.folderPath);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe('privacy of the persisted stage state', () => {
@@ -413,8 +421,9 @@ describe('privacy of the persisted stage state', () => {
     securityOutcome = SEC_CONTENT;
     await run();
     const stored = (await stub.storage.local.get(STATE_KEY))[STATE_KEY] as Record<string, Record<string, unknown>>;
-    expect(Object.keys(stored[ID]).sort()).toEqual(['accountId', 'attempts', 'folderPath', 'security', 'state', 'updatedAt']);
-    expect(Object.keys(stored[ID].security as object).sort()).toEqual(['attempts', 'state', 'updatedAt']);
+    const key = stateKeyFor(WHERE.accountId, ID);
+    expect(Object.keys(stored[key]).sort()).toEqual(['accountId', 'attempts', 'folderPath', 'headerMessageId', 'security', 'state', 'updatedAt']);
+    expect(Object.keys(stored[key].security as object).sort()).toEqual(['attempts', 'state', 'updatedAt']);
   });
 });
 

@@ -4,6 +4,7 @@ import {
   autoAnalysisStateRepo,
   openStateOf,
   securityStageOf,
+  stateKeyFor,
   type EmailAnalysisRecord,
 } from '../../../src/infrastructure/scheduling/auto-analysis-state';
 
@@ -132,8 +133,10 @@ describe('migration of records written before stage tracking', () => {
     await seed({ [ID]: legacy('failed', 3) });
     await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
     const stored = (await stub.storage.local.get(KEY))[KEY] as Record<string, EmailAnalysisRecord>;
-    expect(stored[ID].security?.state).toBe('not_analyzed');
-    expect(stored[ID].state).toBe('analyzed');
+    const key = stateKeyFor(WHERE.accountId, ID);
+    expect(stored[key].security?.state).toBe('not_analyzed');
+    expect(stored[key].state).toBe('analyzed');
+    expect(stored[ID]).toBeUndefined();
   });
 
   it('is idempotent: migrating twice gives the same stage', () => {
@@ -190,6 +193,104 @@ describe('migration of records written before stage tracking', () => {
     expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
     expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+  });
+
+  it('keeps distinct stage records for two accounts sharing the same headerMessageId', async () => {
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', accountId: 'account-b', folderPath: '/Inbox' });
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', accountId: 'account-b', folderPath: '/Inbox' });
+
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true, 'account-b')).toBe(true);
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true, 'account-a')).toBe(false);
+    expect(await autoAnalysisStateRepo.getStage(ID, 'security', 'account-a')).toBeUndefined();
+
+    // Unqualified lookup refuses ambiguity when both accounts have records.
+    await autoAnalysisStateRepo.setState(ID, { state: 'failed', accountId: 'account-a', folderPath: '/Inbox' });
+    expect(await autoAnalysisStateRepo.get(ID)).toBeUndefined();
+    expect(await autoAnalysisStateRepo.resetFailedStages(ID)).toBe(false);
+  });
+
+  it.each([
+    ['string "false" success', { id: 'bad-1', timestamp: '2026-01-02T00:00:00.000Z', headerMessageId: ID, accountId: WHERE.accountId, model: 's', emailSubject: 's', emailFrom: 'a@b.c', success: 'false', classification: 'probably_safe' }],
+    ['missing classification', { id: 'bad-2', timestamp: '2026-01-02T00:00:00.000Z', headerMessageId: ID, accountId: WHERE.accountId, model: 's', emailSubject: 's', emailFrom: 'a@b.c', success: true }],
+    ['invalid timestamp', { id: 'bad-3', timestamp: 'not-a-date', headerMessageId: ID, accountId: WHERE.accountId, model: 's', emailSubject: 's', emailFrom: 'a@b.c', success: true, classification: 'probably_safe' }],
+  ])('rejects malformed completion evidence (%s) during legacy reconciliation', async (_label, badEntry) => {
+    await seed({ [ID]: legacy('analyzed') });
+    await stub.storage.local.set({ [SECURITY_HISTORY_KEY]: [badEntry] });
+
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true, WHERE.accountId)).toBe(false);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security', WHERE.accountId))?.state).toBe('not_analyzed');
+  });
+
+  it('refuses reconciliation when legacy state has no accountId even if history has a single candidate', async () => {
+    await seed({ [ID]: { state: 'analyzed', accountId: '', folderPath: '/Inbox', attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } });
+    await stub.storage.local.set({
+      [SECURITY_HISTORY_KEY]: [
+        {
+          id: 'sec-single',
+          timestamp: '2026-01-02T00:00:00.000Z',
+          headerMessageId: ID,
+          accountId: 'account-other',
+          model: 'synthetic',
+          emailSubject: 's',
+          emailFrom: 'a@example.test',
+          success: true,
+          classification: 'probably_safe',
+        },
+      ],
+    });
+
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.state).toBe('not_analyzed');
+  });
+
+  it('keeps unreadable history distinct from absence without writing a durable analyzed tombstone', async () => {
+    await seed({ [ID]: legacy('analyzed') });
+    await stub.storage.local.set({ [SECURITY_HISTORY_KEY]: 'corrupt-history' });
+
+    // Discovery skips this pass so unreadable history does not cause accidental reprocessing.
+    expect(await autoAnalysisStateRepo.isTerminal(ID, true, WHERE.accountId)).toBe(true);
+    // No durable analyzed tombstone was persisted.
+    const raw = (await stub.storage.local.get(KEY))[KEY] as Record<string, EmailAnalysisRecord>;
+    expect(raw[ID].security).toBeUndefined();
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security', WHERE.accountId))?.state).toBe('not_analyzed');
+  });
+
+  it('rechecks identity inside serialized write if stored record account changes concurrently', async () => {
+    await seed({ [ID]: { state: 'analyzed', accountId: 'account-a', folderPath: '/Inbox', attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } });
+    await stub.storage.local.set({
+      [SECURITY_HISTORY_KEY]: [
+        {
+          id: 'sec-a',
+          timestamp: '2026-01-02T00:00:00.000Z',
+          headerMessageId: ID,
+          accountId: 'account-a',
+          model: 'synthetic',
+          emailSubject: 's',
+          emailFrom: 'a@example.test',
+          success: true,
+          classification: 'probably_safe',
+        },
+      ],
+    });
+
+    const originalGet = stub.storage.local.get.bind(stub.storage.local);
+    let flipped = false;
+    stub.storage.local.get = async (keys) => {
+      const res = await originalGet(keys);
+      if (!flipped && keys === KEY) {
+        flipped = true;
+        // Simulate concurrent writer changing accountId before reconcile writes.
+        const map = res[KEY] as Record<string, Record<string, unknown>>;
+        if (map?.[ID]) map[ID].accountId = 'account-b';
+      }
+      return res;
+    };
+
+    const terminal = await autoAnalysisStateRepo.isTerminal(ID, true, 'account-a');
+    stub.storage.local.get = originalGet;
+    expect(terminal).toBe(false);
+    const raw = (await stub.storage.local.get(KEY))[KEY] as Record<string, EmailAnalysisRecord>;
+    expect(raw[stateKeyFor('account-a', ID)]).toBeUndefined();
   });
 
   it('a legacy failed record preserves its terminal organizational state and attempts', async () => {

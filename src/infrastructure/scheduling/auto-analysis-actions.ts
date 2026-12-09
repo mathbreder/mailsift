@@ -29,22 +29,33 @@ function isValidId(headerMessageId: unknown): headerMessageId is string {
   return typeof headerMessageId === 'string' && headerMessageId.length > 0 && headerMessageId.length <= MAX_ID_LENGTH;
 }
 
-export async function prioritizeQueuedEmail(headerMessageId: string): Promise<QueueActionResult> {
+export async function prioritizeQueuedEmail(
+  headerMessageId: string,
+  accountId?: string
+): Promise<QueueActionResult> {
   if (!isValidId(headerMessageId)) return { success: false, error: 'invalid_id' };
-  const moved = await autoAnalysisQueueRepo.moveToFront(headerMessageId);
+  const moved = await autoAnalysisQueueRepo.moveToFront(headerMessageId, accountId);
   return moved ? { success: true } : { success: false, error: 'not_queued' };
 }
 
-export async function skipQueuedEmail(headerMessageId: string): Promise<QueueActionResult> {
+export async function skipQueuedEmail(
+  headerMessageId: string,
+  accountId?: string
+): Promise<QueueActionResult> {
   if (!isValidId(headerMessageId)) return { success: false, error: 'invalid_id' };
   try {
     return await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
-      if (autoAnalysisQueueRepo.isClaimed(headerMessageId)) {
+      if (autoAnalysisQueueRepo.isClaimed(headerMessageId, accountId)) {
         return { success: false, error: 'in_progress' };
       }
-      const index = queue.findIndex((item) => item.headerMessageId === headerMessageId);
-      if (index < 0) return { success: false, error: 'not_queued' };
-      const [item] = queue.splice(index, 1);
+      const matches = queue
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) =>
+          item.headerMessageId === headerMessageId &&
+          (accountId === undefined || item.accountId === accountId)
+        );
+      if (matches.length !== 1) return { success: false, error: 'not_queued' };
+      const [item] = queue.splice(matches[0].idx, 1);
       // One state-map write becomes the durable tombstone before queue removal
       // is committed. Discovery rechecks terminal state under the same queue
       // mutation lock, so interrupted skips cannot be re-enqueued.
@@ -60,19 +71,24 @@ export async function skipQueuedEmail(headerMessageId: string): Promise<QueueAct
   }
 }
 
-export async function retryFailedStages(headerMessageId: string): Promise<QueueActionResult> {
+export async function retryFailedStages(
+  headerMessageId: string,
+  accountId?: string
+): Promise<QueueActionResult> {
   if (!isValidId(headerMessageId)) return { success: false, error: 'invalid_id' };
   try {
     return await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
-      if (autoAnalysisQueueRepo.isClaimed(headerMessageId)) {
+      if (autoAnalysisQueueRepo.isClaimed(headerMessageId, accountId)) {
         return { success: false, error: 'in_progress' };
       }
-      if (!(await autoAnalysisStateRepo.resetFailedStages(headerMessageId))) {
+      if (!(await autoAnalysisStateRepo.resetFailedStages(headerMessageId, accountId))) {
         return { success: false, error: 'not_failed' };
       }
-      const record = await autoAnalysisStateRepo.get(headerMessageId);
+      const record = await autoAnalysisStateRepo.get(headerMessageId, accountId);
       if (!record) return { success: false, error: 'storage_failed' };
-      const existingIndex = queue.findIndex((item) => item.headerMessageId === headerMessageId);
+      const existingIndex = queue.findIndex(
+        (item) => item.headerMessageId === headerMessageId && item.accountId === record.accountId
+      );
       const item = existingIndex >= 0
         ? queue.splice(existingIndex, 1)[0]
         : {

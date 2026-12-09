@@ -27,7 +27,10 @@
  */
 
 import { logger } from '../../shared/logger.js';
-import { securityVerdictHistoryRepo } from '../ollama/security-verdict-history.js';
+import {
+  isVerifiedCompletionEvidence,
+  securityVerdictHistoryRepo,
+} from '../ollama/security-verdict-history.js';
 
 const log = logger.scoped('auto-analysis');
 
@@ -55,6 +58,8 @@ export interface EmailAnalysisRecord {
   state: AnalysisState;
   accountId: string;
   folderPath: string;
+  /** RFC 822 Message-ID header, stored when keyed by `(accountId, headerMessageId)`. */
+  headerMessageId?: string;
   /** Organizational stage attempts. */
   attempts: number;
   /** ISO timestamp of the last organizational state change. */
@@ -112,7 +117,62 @@ function normalizeStage(value: unknown): StageRecord | undefined {
   };
 }
 
-function normalizeRecord(value: unknown): EmailAnalysisRecord | undefined {
+function normalizeAccountId(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function stateKeyFor(accountId: string, headerMessageId: string): string {
+  const normalizedAccount = normalizeAccountId(accountId);
+  return normalizedAccount ? JSON.stringify([normalizedAccount, headerMessageId]) : headerMessageId;
+}
+
+export function headerMessageIdOfKey(key: string, record?: Pick<EmailAnalysisRecord, 'headerMessageId'>): string {
+  if (typeof record?.headerMessageId === 'string' && record.headerMessageId.length > 0) {
+    return record.headerMessageId;
+  }
+  if (key.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(key) as unknown;
+      if (Array.isArray(parsed) && parsed.length === 2 && typeof parsed[1] === 'string') {
+        return parsed[1];
+      }
+    } catch {
+      // fall through to raw key
+    }
+  }
+  return key;
+}
+
+function findRecordEntry(
+  all: Record<string, EmailAnalysisRecord>,
+  headerMessageId: string,
+  accountId?: string
+): { key: string; record: EmailAnalysisRecord } | undefined {
+  if (accountId !== undefined) {
+    const normalized = normalizeAccountId(accountId);
+    if (!normalized) return undefined;
+    const compositeKey = stateKeyFor(normalized, headerMessageId);
+    const compositeRecord = all[compositeKey];
+    if (compositeRecord) return { key: compositeKey, record: compositeRecord };
+    const legacyRecord = all[headerMessageId];
+    if (legacyRecord && normalizeAccountId(legacyRecord.accountId) === normalized) {
+      return { key: headerMessageId, record: legacyRecord };
+    }
+    return undefined;
+  }
+
+  const matches: Array<{ key: string; record: EmailAnalysisRecord }> = [];
+  for (const [key, record] of Object.entries(all)) {
+    if (headerMessageIdOfKey(key, record) === headerMessageId) {
+      matches.push({ key, record });
+    }
+  }
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function normalizeRecord(value: unknown, key?: string): EmailAnalysisRecord | undefined {
   const raw = asObject(value);
   if (!raw) return undefined;
   const record: EmailAnalysisRecord = {
@@ -122,6 +182,12 @@ function normalizeRecord(value: unknown): EmailAnalysisRecord | undefined {
     attempts: safeAttempts(raw.attempts),
     updatedAt: safeTimestamp(raw.updatedAt),
   };
+  if (typeof raw.headerMessageId === 'string' && raw.headerMessageId.length > 0) {
+    record.headerMessageId = raw.headerMessageId;
+  } else if (key && key.startsWith('[')) {
+    const parsedHeader = headerMessageIdOfKey(key);
+    if (parsedHeader !== key) record.headerMessageId = parsedHeader;
+  }
   const security = normalizeStage(raw.security);
   if (security) record.security = security;
   if (typeof raw.subject === 'string') record.subject = raw.subject;
@@ -178,7 +244,7 @@ async function readAll(): Promise<Record<string, EmailAnalysisRecord>> {
   if (!data) return {};
   const records: Record<string, EmailAnalysisRecord> = {};
   for (const [id, value] of Object.entries(data)) {
-    const record = normalizeRecord(value);
+    const record = normalizeRecord(value, id);
     if (record) records[id] = record;
   }
   return records;
@@ -191,14 +257,20 @@ async function writeAll(records: Record<string, EmailAnalysisRecord>): Promise<v
 async function reconcileLegacySecurity(
   headerMessageId: string,
   record: EmailAnalysisRecord
-): Promise<EmailAnalysisRecord> {
-  if (record.security) return record;
+): Promise<{ record: EmailAnalysisRecord; evidenceUnavailable: boolean }> {
+  if (record.security) return { record, evidenceUnavailable: false };
+  const accountId = normalizeAccountId(record.accountId);
+  if (!accountId) return { record, evidenceUnavailable: false };
+
   const evidence = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
     headerMessageId,
-    accountId: record.accountId || undefined,
+    accountId,
   });
-  if (!evidence.success || !evidence.value || !evidence.value.success) {
-    return record;
+  if (!evidence.success) {
+    return { record, evidenceUnavailable: true };
+  }
+  if (!evidence.value || !isVerifiedCompletionEvidence(evidence.value)) {
+    return { record, evidenceUnavailable: false };
   }
   const reconciledStage: StageRecord = {
     state: 'analyzed',
@@ -208,20 +280,25 @@ async function reconcileLegacySecurity(
   let resultRecord: EmailAnalysisRecord = { ...record, security: reconciledStage };
   await mutate(async () => {
     const all = await readAll();
-    const existing = all[headerMessageId];
-    if (!existing || existing.security) {
-      if (existing) resultRecord = existing;
+    const found = findRecordEntry(all, headerMessageId, accountId);
+    if (!found || found.record.security || normalizeAccountId(found.record.accountId) !== accountId) {
+      if (found) resultRecord = found.record;
       return;
     }
+    const targetKey = stateKeyFor(accountId, headerMessageId);
     const updated: EmailAnalysisRecord = {
-      ...existing,
+      ...found.record,
+      headerMessageId,
       security: reconciledStage,
     };
-    all[headerMessageId] = updated;
+    if (found.key !== targetKey) {
+      delete all[found.key];
+    }
+    all[targetKey] = updated;
     await writeAll(all);
     resultRecord = updated;
   });
-  return resultRecord;
+  return { record: resultRecord, evidenceUnavailable: false };
 }
 
 let writeTail: Promise<unknown> = Promise.resolve();
@@ -256,7 +333,8 @@ async function updateStage(
   compute: (current: StageRecord) => StageUpdate
 ): Promise<StageUpdate> {
   const all = await readAll();
-  const existing = all[headerMessageId];
+  const found = findRecordEntry(all, headerMessageId, accountId);
+  const existing = found?.record;
   const current = existing
     ? stageOf(existing, stage)
     : { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: '' };
@@ -275,6 +353,7 @@ async function updateStage(
         state: existing?.state ?? 'not_analyzed',
         accountId,
         folderPath,
+        headerMessageId,
         attempts: existing?.attempts ?? 0,
         updatedAt: existing?.updatedAt ?? now,
         security,
@@ -284,6 +363,7 @@ async function updateStage(
         state: update.state,
         accountId,
         folderPath,
+        headerMessageId,
         attempts: update.attempts,
         updatedAt: now,
         security,
@@ -300,7 +380,11 @@ async function updateStage(
     delete updated.subject;
     delete updated.sender;
   }
-  all[headerMessageId] = updated;
+  const targetKey = stateKeyFor(accountId, headerMessageId);
+  if (found && found.key !== targetKey) {
+    delete all[found.key];
+  }
+  all[targetKey] = updated;
   await writeAll(all);
   return update;
 }
@@ -315,11 +399,11 @@ export const autoAnalysisStateRepo = {
     }
   },
 
-  /** Returns the record for a message, or undefined if never seen. */
-  async get(headerMessageId: string): Promise<EmailAnalysisRecord | undefined> {
+  /** Returns the record for a message (account-qualified when `accountId` is given), or undefined if never seen or ambiguous. */
+  async get(headerMessageId: string, accountId?: string): Promise<EmailAnalysisRecord | undefined> {
     try {
       const all = await readAll();
-      return all[headerMessageId];
+      return findRecordEntry(all, headerMessageId, accountId)?.record;
     } catch (error) {
       log.error(`Failed to read analysis state for ${headerMessageId}:`, error);
       return undefined;
@@ -327,29 +411,45 @@ export const autoAnalysisStateRepo = {
   },
 
   /** Returns one stage of a message (reconciling verified legacy evidence for security), or undefined if never seen. */
-  async getStage(headerMessageId: string, stage: AnalysisStage): Promise<StageRecord | undefined> {
-    const record = await this.get(headerMessageId);
+  async getStage(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    accountId?: string
+  ): Promise<StageRecord | undefined> {
+    const record = await this.get(headerMessageId, accountId);
     if (!record) return undefined;
     if (stage === 'security' && !record.security) {
-      return securityStageOf(await reconcileLegacySecurity(headerMessageId, record));
+      const reconciled = await reconcileLegacySecurity(headerMessageId, record);
+      return securityStageOf(reconciled.record);
     }
     return stageOf(record, stage);
   },
 
   /** True when the given stage has a terminal state. */
-  async isStageTerminal(headerMessageId: string, stage: AnalysisStage): Promise<boolean> {
-    const current = await this.getStage(headerMessageId, stage);
+  async isStageTerminal(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    accountId?: string
+  ): Promise<boolean> {
+    const current = await this.getStage(headerMessageId, stage, accountId);
     return current !== undefined && isTerminalState(current.state);
   },
 
   /**
    * True when discovery must skip the message. With local AI unavailable the
    * organizational stage is not pending work, so only the security stage counts.
+   * When history evidence is unreadable (`evidenceUnavailable`), discovery skips
+   * the message for this pass without writing a durable `analyzed` tombstone.
    */
-  async isTerminal(headerMessageId: string, aiAvailable = true): Promise<boolean> {
-    const raw = await this.get(headerMessageId);
+  async isTerminal(headerMessageId: string, aiAvailable = true, accountId?: string): Promise<boolean> {
+    const raw = await this.get(headerMessageId, accountId);
     if (!raw) return false;
-    const record = raw.security ? raw : await reconcileLegacySecurity(headerMessageId, raw);
+    let record = raw;
+    if (!raw.security) {
+      const reconciled = await reconcileLegacySecurity(headerMessageId, raw);
+      if (reconciled.evidenceUnavailable) return true;
+      record = reconciled.record;
+    }
     const organizationalDone = !aiAvailable || isTerminalState(organizationalStageOf(record).state);
     return organizationalDone && isTerminalState(securityStageOf(record).state);
   },
@@ -361,7 +461,8 @@ export const autoAnalysisStateRepo = {
   ): Promise<void> {
     await mutate(async () => {
       const all = await readAll();
-      const existing = all[headerMessageId];
+      const found = findRecordEntry(all, headerMessageId, fields.accountId);
+      const existing = found?.record;
       const now = new Date().toISOString();
       const currentOrg = existing ? organizationalStageOf(existing) : {
         state: 'not_analyzed' as AnalysisState,
@@ -383,6 +484,7 @@ export const autoAnalysisStateRepo = {
         state: organizational.state,
         accountId: fields.accountId,
         folderPath: fields.folderPath,
+        headerMessageId,
         attempts: organizational.attempts,
         updatedAt: organizational.updatedAt,
         security,
@@ -395,17 +497,22 @@ export const autoAnalysisStateRepo = {
         delete updated.subject;
         delete updated.sender;
       }
-      all[headerMessageId] = updated;
+      const targetKey = stateKeyFor(fields.accountId, headerMessageId);
+      if (found && found.key !== targetKey) {
+        delete all[found.key];
+      }
+      all[targetKey] = updated;
       await writeAll(all);
     });
   },
 
-  /** Resets all failed stages together. Returns false when none is retryable. */
-  async resetFailedStages(headerMessageId: string): Promise<boolean> {
+  /** Resets all failed stages together. Returns false when none is retryable or target is ambiguous. */
+  async resetFailedStages(headerMessageId: string, accountId?: string): Promise<boolean> {
     return mutate(async () => {
       const all = await readAll();
-      const existing = all[headerMessageId];
-      if (!existing) return false;
+      const found = findRecordEntry(all, headerMessageId, accountId);
+      if (!found) return false;
+      const existing = found.record;
       const currentOrg = organizationalStageOf(existing);
       const currentSecurity = securityStageOf(existing);
       const resetOrg = currentOrg.state === 'failed';
@@ -418,8 +525,13 @@ export const autoAnalysisStateRepo = {
       const security = resetSecurity
         ? { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: now }
         : currentSecurity;
-      all[headerMessageId] = {
+      const targetKey = stateKeyFor(existing.accountId, headerMessageId);
+      if (found.key !== targetKey) {
+        delete all[found.key];
+      }
+      all[targetKey] = {
         ...existing,
+        headerMessageId,
         state: organizational.state,
         attempts: organizational.attempts,
         updatedAt: organizational.updatedAt,
@@ -430,7 +542,6 @@ export const autoAnalysisStateRepo = {
     });
   },
 
-  /** Sets one stage's state, preserving that stage's attempt count. */
   /** Stores the subject and sender of a message for the queue view. Keeps the stage data. */
   async rememberTitle(
     headerMessageId: string,
@@ -439,7 +550,8 @@ export const autoAnalysisStateRepo = {
     try {
       await mutate(async () => {
         const all = await readAll();
-        const existing = all[headerMessageId];
+        const found = findRecordEntry(all, headerMessageId, fields.accountId);
+        const existing = found?.record;
         if (
           existing &&
           isTerminalState(existing.state) &&
@@ -453,11 +565,17 @@ export const autoAnalysisStateRepo = {
           state: 'not_analyzed',
           accountId: fields.accountId,
           folderPath: fields.folderPath,
+          headerMessageId,
           attempts: 0,
           updatedAt: new Date().toISOString(),
         };
-        all[headerMessageId] = {
+        const targetKey = stateKeyFor(fields.accountId, headerMessageId);
+        if (found && found.key !== targetKey) {
+          delete all[found.key];
+        }
+        all[targetKey] = {
           ...base,
+          headerMessageId,
           ...(fields.subject !== undefined ? { subject: fields.subject } : {}),
           ...(fields.sender !== undefined ? { sender: fields.sender } : {}),
         };

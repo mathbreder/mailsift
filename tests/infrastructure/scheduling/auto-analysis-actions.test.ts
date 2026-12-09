@@ -348,10 +348,58 @@ describe('title and stage writes do not overwrite each other', () => {
     await autoAnalysisStateRepo.rememberTitle(A, { ...WHERE, subject: 'Título' });
     await autoAnalysisStateRepo.setStageState(A, 'organizational', { state: 'analyzed', ...WHERE });
 
-    const record = (await autoAnalysisStateRepo.getAll())[A];
-    expect(record.subject).toBeUndefined();
-    expect(record.security?.state).toBe('analyzed');
-    expect(record.state).toBe('analyzed');
+    const record = await autoAnalysisStateRepo.get(A, WHERE.accountId);
+    expect(record?.subject).toBeUndefined();
+    expect(record?.security?.state).toBe('analyzed');
+    expect(record?.state).toBe('analyzed');
+  });
+
+  it('skipQueuedEmail and retryFailedStages target only the specified account when two accounts share headerMessageId', async () => {
+    const { skipQueuedEmail, retryFailedStages } = await import('../../../src/infrastructure/scheduling/auto-analysis-actions');
+    const acctA = { accountId: 'account-a', folderPath: '/Inbox' };
+    const acctB = { accountId: 'account-b', folderPath: '/Inbox' };
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...acctA });
+    await autoAnalysisQueueRepo.enqueue({ headerMessageId: A, ...acctB });
+
+    expect(await skipQueuedEmail(A, 'account-a')).toEqual({ success: true });
+    expect(await autoAnalysisQueueRepo.contains(A, 'account-a')).toBe(false);
+    expect(await autoAnalysisQueueRepo.contains(A, 'account-b')).toBe(true);
+    expect((await autoAnalysisStateRepo.getStage(A, 'security', 'account-a'))?.state).toBe('skipped');
+    expect(await autoAnalysisStateRepo.getStage(A, 'security', 'account-b')).toBeUndefined();
+
+    await autoAnalysisStateRepo.setStageState(A, 'security', { state: 'failed', ...acctB });
+    expect(await retryFailedStages(A, 'account-b')).toEqual({ success: true });
+    expect((await autoAnalysisStateRepo.getStage(A, 'security', 'account-b'))?.state).toBe('not_analyzed');
+    expect((await autoAnalysisStateRepo.getStage(A, 'security', 'account-a'))?.state).toBe('skipped');
+  });
+
+  it('resolveMessageId resolves exact account/folder and rejects cross-account or duplicate ambiguity', async () => {
+    const { resolveMessageId } = await import('../../../src/infrastructure/scheduling/email-identity-resolver');
+    const messagesApi = stub as unknown as {
+      messages: {
+        query: (q: { headerMessageId: string }) => Promise<{ messages: Array<{ id: number; folder?: { accountId: string; path: string } }> }>;
+      };
+    };
+    messagesApi.messages = {
+      query: async () => ({
+        messages: [
+          { id: 101, folder: { accountId: 'account-a', path: '/Inbox' } },
+          { id: 202, folder: { accountId: 'account-b', path: '/Inbox' } },
+        ],
+      }),
+    };
+
+    expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBe(101);
+    expect(await resolveMessageId(A, 'account-b', '/Inbox')).toBe(202);
+    expect(await resolveMessageId(A)).toBeUndefined();
+
+    messagesApi.messages.query = async () => ({
+      messages: [
+        { id: 301, folder: { accountId: 'account-a', path: '/Inbox' } },
+        { id: 302, folder: { accountId: 'account-a', path: '/Inbox' } },
+      ],
+    });
+    expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBeUndefined();
   });
 });
 

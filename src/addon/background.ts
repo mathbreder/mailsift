@@ -39,7 +39,7 @@ import type { SecurityRollbackPersistence, SecurityRolloutState } from '../domai
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
-import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES, openStateOf, securityStageOf } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { autoAnalysisStateRepo, headerMessageIdOfKey, TERMINAL_ANALYSIS_STATES, openStateOf, securityStageOf } from '../infrastructure/scheduling/auto-analysis-state.js';
 import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
 import { autoAnalysisControlRepo } from '../infrastructure/scheduling/auto-analysis-control.js';
@@ -78,9 +78,9 @@ type ExtensionMessage =
   | { type: 'queue:getStatus' }
   | { type: 'queue:pause' }
   | { type: 'queue:resume' }
-  | { type: 'queue:skip'; headerMessageId: string }
-  | { type: 'queue:retry'; headerMessageId: string }
-  | { type: 'queue:prioritize'; headerMessageId: string }
+  | { type: 'queue:skip'; headerMessageId: string; accountId?: string }
+  | { type: 'queue:retry'; headerMessageId: string; accountId?: string }
+  | { type: 'queue:prioritize'; headerMessageId: string; accountId?: string }
   | { type: 'settings:get' }
   | { type: 'security-rollout:save'; state: SecurityRolloutState }
   | { type: 'security-rollout:restore'; state: SecurityRolloutState }
@@ -277,10 +277,10 @@ function openRecords(
 ): QueueStatusRecord[] {
   return Object.entries(stateRecords)
     .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(openStateOf(record)) || hasFailedStage(record))
-    .map(([headerMessageId, record]) => {
+    .map(([key, record]) => {
       const security = securityStageOf(record);
       return {
-        headerMessageId,
+        headerMessageId: headerMessageIdOfKey(key, record),
         accountId: record.accountId,
         folderPath: record.folderPath,
         state: openStateOf(record),
@@ -452,7 +452,10 @@ async function handleMessage(
             : msg.type === 'queue:retry'
               ? retryFailedStages
               : prioritizeQueuedEmail;
-        const queueActionResult = await action(msg.headerMessageId);
+        const queueActionResult = await action(
+          msg.headerMessageId,
+          typeof msg.accountId === 'string' && msg.accountId.length > 0 ? msg.accountId : undefined
+        );
         return { ok: true, queueActionResult, queueStatus: await getQueueStatus() };
       }
 

@@ -19,6 +19,7 @@ import { runExclusive } from '../scheduling/analysis-stage-lock.js';
 import type { ThreatIntelResult } from '../../domain/threat-intel.js';
 import type { AnalysisConfidence, AnalysisCoverage } from '../../domain/analysis-coverage.js';
 import type { AiComplementStatus } from '../../domain/security-verdict.js';
+import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
 import type { AiAuditRecord } from '../../domain/ai-audit.js';
 import type {
   AuthenticationFailureState,
@@ -135,35 +136,51 @@ function normalizeIdentityPart(value: string | undefined): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+export function isVerifiedCompletionEvidence(
+  entry: unknown
+): entry is SecurityHistoryEntry & { success: true } {
+  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  const candidate = entry as Record<string, unknown>;
+  if (candidate.success !== true) return false;
+  if (typeof candidate.id !== 'string' || candidate.id.trim().length === 0) return false;
+  if (typeof candidate.timestamp !== 'string' || Number.isNaN(Date.parse(candidate.timestamp))) {
+    return false;
+  }
+  if (normalizeIdentityPart(candidate.headerMessageId as string | undefined) === undefined) {
+    return false;
+  }
+  if (normalizeIdentityPart(candidate.accountId as string | undefined) === undefined) {
+    return false;
+  }
+  if (
+    typeof candidate.classification !== 'string' ||
+    !(ALLOWED_SECURITY_CLASSIFICATIONS as readonly string[]).includes(candidate.classification)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function findLatestMatchingIdentity(
   entries: readonly SecurityHistoryEntry[],
   identity: MessageIdentity
 ): SecurityHistoryEntry | null {
   const headerId = normalizeIdentityPart(identity.headerMessageId);
-  if (!headerId) return null;
-
   const accountId = normalizeIdentityPart(identity.accountId);
-  const byHeader = entries.filter(
-    (entry) => normalizeIdentityPart(entry.headerMessageId) === headerId
-  );
-  if (byHeader.length === 0) return null;
+  if (!headerId || !accountId) return null;
 
-  let candidates: SecurityHistoryEntry[];
-  if (accountId !== undefined) {
-    candidates = byHeader.filter(
-      (entry) => normalizeIdentityPart(entry.accountId) === accountId
-    );
-  } else {
-    const distinctAccounts = new Set(
-      byHeader.map((entry) => normalizeIdentityPart(entry.accountId) ?? '')
-    );
-    if (distinctAccounts.size > 1) return null;
-    candidates = byHeader;
-  }
+  const candidates = entries.filter(
+    (entry) =>
+      normalizeIdentityPart(entry.headerMessageId) === headerId &&
+      normalizeIdentityPart(entry.accountId) === accountId
+  );
+  if (candidates.length === 0) return null;
 
   let latest: SecurityHistoryEntry | null = null;
   for (const entry of candidates) {
-    if (latest === null || new Date(entry.timestamp).getTime() > new Date(latest.timestamp).getTime()) {
+    const entryTime = Date.parse(entry.timestamp);
+    if (Number.isNaN(entryTime)) continue;
+    if (latest === null || entryTime > Date.parse(latest.timestamp)) {
       latest = entry;
     }
   }
