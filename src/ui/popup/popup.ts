@@ -36,7 +36,14 @@ import {
   type AnalysisListItem,
   type AnalysisStateView,
 } from './analysis-groups.js';
-import { filterHistoryRows, pickHeadEntry, type HistoryHeader } from './history-table.js';
+import {
+  filterHistoryRows,
+  groupHistoryEntries,
+  hasVerifiedStableIdentity,
+  pickHeadEntry,
+  type HistoryHeader,
+  type HistoryTableGroup,
+} from './history-table.js';
 import {
   DEFAULT_FILTERS,
   DEFAULT_SORT,
@@ -212,7 +219,7 @@ type BackgroundMessage =
   | { type: 'security:correct'; verdictId: string; classification: SecurityClassification; reasonCode: CorrectionReasonCode }
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
-  | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'security:reanalyze'; verdictId: string }
   | { type: 'queue:getStatus' }
   | { type: 'queue:pause' }
   | { type: 'queue:resume' }
@@ -323,8 +330,8 @@ async function markSender(emailFrom: string, marked: 'trusted' | 'blocked'): Pro
   if (!response.ok) throw new Error(response.error);
 }
 
-async function reanalyzeSecurity(messageId: number): Promise<void> {
-  const response = await sendToBackground({ type: 'security:reanalyze', messageId });
+async function reanalyzeSecurity(verdictId: string): Promise<void> {
+  const response = await sendToBackground({ type: 'security:reanalyze', verdictId });
   if (!response.ok) throw new Error(response.error);
 }
 
@@ -558,57 +565,7 @@ function showQueueError(msg: string): void {
 // ── Grouping ────────────────────────────────────────────────
 
 /** One email's combined organizational + security history. */
-interface HistoryGroup {
-  key: string;
-  messageId?: number;
-  orgEntries: HistoryEntry[];
-  securityEntries: SecurityHistoryEntry[];
-  latestTimestamp: string;
-}
-
-/**
- * Groups organizational and security entries by messageId. Entries
- * without a messageId (saved before this field existed) each get their
- * own group, keyed by their own id — same as today's ungrouped list.
- */
-function groupHistoryEntries(
-  orgEntries: readonly HistoryEntry[],
-  securityEntries: readonly SecurityHistoryEntry[]
-): HistoryGroup[] {
-  const groups = new Map<string, HistoryGroup>();
-
-  function getOrCreate(messageId: number | undefined, fallbackId: string): HistoryGroup {
-    const key = messageId !== undefined ? `m:${messageId}` : `e:${fallbackId}`;
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, messageId, orgEntries: [], securityEntries: [], latestTimestamp: '' };
-      groups.set(key, group);
-    }
-    return group;
-  }
-
-  for (const entry of orgEntries) {
-    getOrCreate(entry.messageId, entry.id).orgEntries.push(entry);
-  }
-  for (const entry of securityEntries) {
-    getOrCreate(entry.messageId, entry.id).securityEntries.push(entry);
-  }
-
-  for (const group of groups.values()) {
-    group.orgEntries.sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-    group.securityEntries.sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-    const timestamps = [...group.orgEntries, ...group.securityEntries].map((e) => e.timestamp);
-    group.latestTimestamp = timestamps.reduce((max, t) => (t > max ? t : max));
-  }
-
-  return Array.from(groups.values()).sort(
-    (a, b) => new Date(b.latestTimestamp).getTime() - new Date(a.latestTimestamp).getTime()
-  );
-}
+type HistoryGroup = HistoryTableGroup & { latestTimestamp: string };
 
 // ── Formatting helpers ──────────────────────────────────────
 
@@ -802,9 +759,10 @@ function renderHistoryTable(): void {
       }
     };
     const onReanalyze = async (): Promise<string> => {
-      if (group.messageId === undefined) throw new Error('Esta mensagem não pode ser reanalisada.');
+      const targetVerdict = [...group.securityEntries].reverse().find(hasVerifiedStableIdentity);
+      if (!targetVerdict) throw new Error('Esta mensagem não pode ser reanalisada.');
       try {
-        await reanalyzeSecurity(group.messageId);
+        await reanalyzeSecurity(targetVerdict.id);
         const feedback = correctionSuccessFeedback(currentDisplayLocale(), 'reanalyzed');
         tableState.correctionFeedback.set(group.key, feedback);
         await loadHistory();

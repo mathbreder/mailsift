@@ -686,4 +686,31 @@ describe('renderHistoryRow: grounded explanation provenance (#92)', () => {
 
     expect(details.textContent).not.toContain('não verificado contra as evidências');
   });
+
+  it('groups security entries by verified stable identity across numeric IDs, separates legacy entries, and gates reanalysis button', async () => {
+    const { groupHistoryEntries } = await import('../../../src/ui/popup/history-table');
+    const sec1 = securityEntry({ id: 's-1', messageId: 101, headerMessageId: '<m1@example.invalid>', accountId: 'acct-a', timestamp: '2026-12-07T09:00:00Z' });
+    const sec2 = securityEntry({ id: 's-2', messageId: 999, headerMessageId: '<m1@example.invalid>', accountId: 'acct-a', timestamp: '2026-12-07T10:00:00Z' });
+    const otherAcct = securityEntry({ id: 's-3', messageId: 101, headerMessageId: '<m1@example.invalid>', accountId: 'acct-b', timestamp: '2026-12-07T11:00:00Z' });
+    const legacy = securityEntry({ id: 's-leg', messageId: 101, timestamp: '2026-12-07T08:00:00Z' });
+
+    const groups = groupHistoryEntries([], [sec1, sec2, otherAcct, legacy]);
+    expect(groups).toHaveLength(3);
+    expect(groups.find((g) => g.securityEntries.some((e) => e.id === 's-1'))?.securityEntries.map((e) => e.id)).toEqual(['s-1', 's-2']);
+    expect(groups.find((g) => g.securityEntries.some((e) => e.id === 's-leg'))?.securityEntries.map((e) => e.id)).toEqual(['s-leg']);
+
+    const { renderHistoryDetails } = await import('../../../src/ui/popup/history-table-render');
+    const verifiedGroup = groups.find((g) => g.securityEntries.some((e) => e.id === 's-1'))!;
+    const legacyGroup = groups.find((g) => g.securityEntries.some((e) => e.id === 's-leg'))!;
+    const doc = new FakeDocument();
+    const actions = doc.createElement('div');
+    const correctionOptions = { onCorrect: vi.fn(async () => 'ok'), onReanalyze: vi.fn(async () => 'ok') };
+    const verifiedDetails = renderHistoryDetails(doc, verifiedGroup, buildHistoryRecord(verifiedGroup), actions, 'pt', correctionOptions) as unknown as FakeElement;
+    const legacyDetails = renderHistoryDetails(doc, legacyGroup, buildHistoryRecord(legacyGroup), actions, 'pt', correctionOptions) as unknown as FakeElement;
+
+    const verifiedBtn = verifiedDetails.walk().find((n) => n.tagName === 'button' && n.textContent.includes('Solicitar reanálise')) as (FakeElement & { disabled?: boolean }) | undefined;
+    const legacyBtn = legacyDetails.walk().find((n) => n.tagName === 'button' && n.textContent.includes('Solicitar reanálise')) as (FakeElement & { disabled?: boolean }) | undefined;
+    expect(verifiedBtn?.disabled).toBe(false);
+    expect(legacyBtn?.disabled).toBe(true);
+  });
 });

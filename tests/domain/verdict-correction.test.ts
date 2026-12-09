@@ -116,6 +116,20 @@ describe('applyCorrection', () => {
     expect(second.corrections.map((c) => c.correctedClassification)).toEqual(['spam', 'trusted']);
   });
 
+  it('allows reapplying a historical correction after an intervening change (A -> B -> A) while deduping immediate repeat', () => {
+    const first = applyCorrection([], { verdictId: 'v-1', classification: 'suspicious', reasonCode: 'missed_threat' }, 't1', sequence('c1'));
+    const second = applyCorrection(first.corrections, { verdictId: 'v-1', classification: 'trusted', reasonCode: 'missed_threat' }, 't2', sequence('c2'));
+    const otherVerdict = applyCorrection(second.corrections, { verdictId: 'v-2', classification: 'spam', reasonCode: 'missed_threat' }, 't3', sequence('c3'));
+    const third = applyCorrection(otherVerdict.corrections, { verdictId: 'v-1', classification: 'suspicious', reasonCode: 'missed_threat' }, 't4', sequence('c4'));
+    const immediateRepeat = applyCorrection(third.corrections, { verdictId: 'v-1', classification: 'suspicious', reasonCode: 'missed_threat' }, 't5', sequence('c5'));
+
+    expect(third.changed).toBe(true);
+    expect(third.corrections).toHaveLength(4);
+    expect(effectiveClassification('v-1', 'probably_safe', third.corrections)).toBe('suspicious');
+    expect(immediateRepeat.changed).toBe(false);
+    expect(immediateRepeat.corrections).toHaveLength(4);
+  });
+
   it('does not mutate the array it was given', () => {
     const base: VerdictCorrection[] = [];
     applyCorrection(base, { verdictId: 'v-1', classification: 'spam' }, 't1', sequence('c'));

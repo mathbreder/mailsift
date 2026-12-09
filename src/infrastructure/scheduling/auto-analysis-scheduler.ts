@@ -141,11 +141,11 @@ async function runOrganizationalStage(
   numericId: number,
   item: QueuedEmail
 ): Promise<'done' | 'retry_front' | 'retry_back'> {
-  await autoAnalysisStateRepo.setStageState(item.headerMessageId, 'organizational', {
-    state: 'in_progress',
+  const started = await autoAnalysisStateRepo.beginStage(item.headerMessageId, 'organizational', {
     accountId: item.accountId,
     folderPath: item.folderPath,
   });
+  if (!started) return 'done';
 
   let outcome: ExecuteOutcome;
   try {
@@ -188,11 +188,11 @@ async function runSecurityStage(
   item: QueuedEmail
 ): Promise<boolean> {
   const where = whereOf(item);
-  await autoAnalysisStateRepo.setStageState(where.headerMessageId, 'security', {
-    state: 'in_progress',
+  const started = await autoAnalysisStateRepo.beginStage(where.headerMessageId, 'security', {
     accountId: where.accountId,
     folderPath: where.folderPath,
   });
+  if (!started) return false;
 
   let outcome: SecurityOutcome;
   try {
@@ -236,8 +236,7 @@ async function runSecurityStage(
   }
 
   if (outcome.errorKind === 'history_unavailable') {
-    await autoAnalysisStateRepo.setStageState(where.headerMessageId, 'security', {
-      state: 'not_analyzed',
+    await autoAnalysisStateRepo.deferStageIfInProgress(where.headerMessageId, 'security', {
       accountId: where.accountId,
       folderPath: where.folderPath,
     });

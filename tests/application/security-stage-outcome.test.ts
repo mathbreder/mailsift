@@ -291,4 +291,24 @@ describe('privacy invariants', () => {
     expect(chat).not.toHaveBeenCalled();
     expect(applySecurityVerdictTags).not.toHaveBeenCalled();
   });
+
+  it('refuses reanalysis before AI or effects when resolved message identity does not match expectedIdentity', async () => {
+    await install(LOCAL);
+    const chat = vi.fn(async (): Promise<Result<string>> => ok(PROMPT_CANARY));
+    const applySecurityVerdictTags = vi.fn(async () => ok(undefined));
+
+    const outcome = await new AnalyzeEmailSecurityUseCase({
+      createAiClient: () => ({ chat }),
+      tagService: { applySecurityVerdictTags },
+    }).execute(MESSAGE_ID, 'manual', {
+      expectedIdentity: {
+        headerMessageId: '<different-message@example.com>',
+        accountId: HEADER.folder.accountId,
+      },
+    });
+
+    expect(outcome.outcome).toBe('error');
+    expect(chat).not.toHaveBeenCalled();
+    expect(applySecurityVerdictTags).not.toHaveBeenCalled();
+  });
 });

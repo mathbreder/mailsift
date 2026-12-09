@@ -93,8 +93,11 @@ export interface ApplyCorrectionOutcome {
 }
 
 /**
- * Appends a correction unless the same verdict was already corrected to the same
- * classification and reason, in which case the existing record is returned and nothing changes.
+ * Appends a correction unless the latest correction for the same verdict already
+ * has the same classification and reason, in which case the existing record is
+ * returned and nothing changes. Reapplying a historical value after an
+ * intervening change (e.g. A -> B -> A) appends a new correction so the
+ * effective verdict updates while keeping the append-only history.
  */
 export function applyCorrection(
   corrections: readonly VerdictCorrection[],
@@ -102,13 +105,17 @@ export function applyCorrection(
   correctedAt: string,
   makeId: () => string
 ): ApplyCorrectionOutcome {
-  const existing = corrections.find(
-    (c) =>
-      c.verdictId === input.verdictId &&
-      c.correctedClassification === input.classification &&
-      c.reasonCode === input.reasonCode
-  );
-  if (existing) return { changed: false, correction: existing, corrections: [...corrections] };
+  let latestForVerdict: VerdictCorrection | undefined;
+  for (const correction of corrections) {
+    if (correction.verdictId === input.verdictId) latestForVerdict = correction;
+  }
+  if (
+    latestForVerdict &&
+    latestForVerdict.correctedClassification === input.classification &&
+    latestForVerdict.reasonCode === input.reasonCode
+  ) {
+    return { changed: false, correction: latestForVerdict, corrections: [...corrections] };
+  }
 
   const correction: VerdictCorrection = {
     id: makeId(),

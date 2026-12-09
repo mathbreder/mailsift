@@ -485,6 +485,28 @@ describe('message identity', () => {
     await run();
     expect((await stage('security'))?.state).toBe('analyzed');
   });
+
+  it('does not overwrite manual completion when resolver suspends between pending check and stage start', async () => {
+    let releaseResolve!: (id: number | undefined) => void;
+    resolveMessageId.mockImplementationOnce(
+      () => new Promise<number | undefined>((resolve) => { releaseResolve = resolve; })
+    );
+
+    const tick = run();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Manual analysis completes both stages while resolver is suspended.
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    await autoAnalysisStateRepo.setStageState(ID, 'security', { state: 'analyzed', ...WHERE });
+
+    releaseResolve(11);
+    await tick;
+
+    expect(calls).toEqual([]);
+    expect((await stage('organizational'))?.state).toBe('analyzed');
+    expect((await stage('security'))?.state).toBe('analyzed');
+  });
 });
 
 describe('privacy of the persisted stage state', () => {

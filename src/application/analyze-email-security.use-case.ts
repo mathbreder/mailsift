@@ -111,6 +111,14 @@ export interface SecurityExecuteOptions {
    * combined analysis turns it off and announces the start itself.
    */
   announceStart?: boolean;
+  /**
+   * Expected stable identity for history-triggered reanalysis (#35).
+   * Verified after reading the message and before provenance, AI, or effects.
+   */
+  expectedIdentity?: {
+    readonly headerMessageId: string;
+    readonly accountId: string;
+  };
 }
 
 /** Input the AI complement needs. Email text is passed only to the prompt builder. */
@@ -313,6 +321,15 @@ export class AnalyzeEmailSecurityUseCase {
       }
 
       const email = emailResult.value;
+      if (
+        options.expectedIdentity &&
+        (email.headerMessageId.trim() !== options.expectedIdentity.headerMessageId.trim() ||
+          email.accountId.trim() !== options.expectedIdentity.accountId.trim())
+      ) {
+        const identityError = new Error('A mensagem resolvida não corresponde à identidade do veredito selecionado.');
+        await this.notificationService.showError(identityError, { silent: silentErrors });
+        return { outcome: 'error', errorKind: 'content', error: identityError };
+      }
       // Resolve lineage before AI or message effects. If history is unreadable,
       // stop instead of producing a successful but unlinked reanalysis.
       const provenance = await this.provenanceFor(email, trigger);

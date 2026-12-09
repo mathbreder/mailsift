@@ -624,6 +624,54 @@ export const autoAnalysisStateRepo = {
     }
   },
 
+  /**
+   * Atomically transitions a stage to `in_progress` only when it is neither
+   * terminal nor already `in_progress`. Returns false if skipped.
+   */
+  async beginStage(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    fields: { accountId: string; folderPath: string }
+  ): Promise<boolean> {
+    return mutate(async () => {
+      const all = await readAll();
+      const found = findRecordEntry(all, headerMessageId, fields.accountId);
+      const current = found
+        ? stageOf(found.record, stage)
+        : { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: '' };
+      if (isTerminalState(current.state)) {
+        return false;
+      }
+      await updateStage(headerMessageId, stage, fields.accountId, fields.folderPath, (stageRec) => ({
+        state: 'in_progress',
+        attempts: stageRec.attempts,
+      }));
+      return true;
+    });
+  },
+
+  /**
+   * Restores an `in_progress` stage back to `not_analyzed` without incrementing
+   * attempts. No-op if the stage already became terminal meanwhile.
+   */
+  async deferStageIfInProgress(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    fields: { accountId: string; folderPath: string }
+  ): Promise<void> {
+    await mutate(async () => {
+      const all = await readAll();
+      const found = findRecordEntry(all, headerMessageId, fields.accountId);
+      if (!found) return;
+      const current = stageOf(found.record, stage);
+      if (current.state !== 'in_progress') return;
+      await updateStage(headerMessageId, stage, fields.accountId, fields.folderPath, (stageRec) => ({
+        state: 'not_analyzed',
+        attempts: stageRec.attempts,
+      }));
+    });
+  },
+
   /** Sets one stage back to `not_analyzed` with a fresh attempt budget (manual retry). */
   async resetStage(
     headerMessageId: string,

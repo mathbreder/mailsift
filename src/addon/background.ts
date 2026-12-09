@@ -40,6 +40,7 @@ import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import { autoAnalysisStateRepo, headerMessageIdOfKey, TERMINAL_ANALYSIS_STATES, openStateOf, securityStageOf } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { resolveMessageId } from '../infrastructure/scheduling/email-identity-resolver.js';
 import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
 import { autoAnalysisControlRepo } from '../infrastructure/scheduling/auto-analysis-control.js';
@@ -68,7 +69,7 @@ type ExtensionMessage =
   | { type: 'security:getAll' }
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
-  | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'security:reanalyze'; verdictId: string }
   | {
       type: 'security:correct';
       verdictId: string;
@@ -413,10 +414,30 @@ async function handleMessage(
       }
 
       case 'security:reanalyze': {
+        if (typeof msg.verdictId !== 'string' || msg.verdictId.trim().length === 0) {
+          return { ok: false, error: 'Identificador de veredito inválido.' };
+        }
+        const historyResult = await securityVerdictHistoryRepo.getAllResult();
+        if (!historyResult.success) {
+          return { ok: false, error: 'Histórico de segurança indisponível.' };
+        }
+        const entry = historyResult.value.find((item) => item.id === msg.verdictId);
+        const headerMessageId = entry?.headerMessageId?.trim();
+        const accountId = entry?.accountId?.trim();
+        if (!entry || !headerMessageId || !accountId) {
+          return { ok: false, error: 'Este veredito não possui identidade verificada para reanálise.' };
+        }
+        const currentNumericId = await resolveMessageId(headerMessageId, accountId);
+        if (currentNumericId === undefined) {
+          return { ok: false, error: 'A mensagem não foi encontrada ou é ambígua para reanálise.' };
+        }
+
         activeClassifications++;
         await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
         try {
-          const outcome = await securityUseCase.execute(msg.messageId, 'manual');
+          const outcome = await securityUseCase.execute(currentNumericId, 'manual', {
+            expectedIdentity: { headerMessageId, accountId },
+          });
           if (outcome.outcome !== 'success') {
             return { ok: false, error: 'A reanálise não foi concluída. Consulte o histórico para ver o resultado.' };
           }

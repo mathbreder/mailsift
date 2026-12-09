@@ -22,7 +22,7 @@ import {
 } from '../../domain/security-display-text.js';
 import { explanationTemplateTexts, explanationTextOf } from '../../domain/grounded-explanations.js';
 import { INJECTION_STATE_EXPLANATIONS, INJECTION_STATE_LABELS } from './injection-state.js';
-import { latestEntry, type HistoryTableGroup } from './history-table.js';
+import { hasVerifiedStableIdentity, latestEntry, type HistoryTableGroup } from './history-table.js';
 import { buildEvidenceView, buildSignalEvidenceView } from './security-evidence-view.js';
 import {
   organizationalStatusText,
@@ -317,7 +317,7 @@ export function renderHistoryDetails(
       corrections: (correctionOptions.corrections ?? []).filter((correction) => verdictIds.has(correction.verdictId)),
       locale,
       initialFeedback: correctionFeedback,
-      reanalyzeAvailable: group.messageId !== undefined,
+      reanalyzeAvailable: group.securityEntries.some(hasVerifiedStableIdentity),
       onCorrect: correctionOptions.onCorrect,
       onReanalyze: correctionOptions.onReanalyze,
     }));
