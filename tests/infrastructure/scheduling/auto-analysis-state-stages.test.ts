@@ -8,6 +8,7 @@ import {
 } from '../../../src/infrastructure/scheduling/auto-analysis-state';
 
 const KEY = 'auto_analysis_state';
+const SECURITY_HISTORY_KEY = 'security_verdict_history';
 const ID = '<synthetic-state-0001@example.com>';
 const OTHER_ID = '<synthetic-state-0002@example.com>';
 const WHERE = { accountId: 'account-synthetic', folderPath: '/Inbox' };
@@ -108,15 +109,16 @@ describe('stage independence', () => {
 
 describe('migration of records written before stage tracking', () => {
   it.each([
-    ['analyzed', 'analyzed'],
-    ['ignored', 'ignored'],
+    ['analyzed', 'not_analyzed'],
+    ['ignored', 'not_analyzed'],
     ['failed', 'not_analyzed'],
     ['in_progress', 'not_analyzed'],
     ['not_analyzed', 'not_analyzed'],
-  ])('legacy %s yields security %s', async (legacyState, expected) => {
+  ])('legacy %s without durable evidence yields security %s', async (legacyState, expected) => {
     await seed({ [ID]: legacy(legacyState, 2) });
     const stage = await autoAnalysisStateRepo.getStage(ID, 'security');
     expect(stage?.state).toBe(expected);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'organizational'))?.state).toBe(legacyState);
   });
 
   it('migrates without mutating storage on read', async () => {
@@ -141,9 +143,53 @@ describe('migration of records written before stage tracking', () => {
     expect(twice).toEqual(once);
   });
 
-  it('a legacy analyzed record stays terminal for discovery', async () => {
+  it('a legacy analyzed record without security evidence is not terminal for discovery', async () => {
     await seed({ [ID]: legacy('analyzed') });
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+  });
+
+  it('reconciles a legacy analyzed record only when matched successful security evidence exists', async () => {
+    await seed({ [ID]: legacy('analyzed') });
+    await stub.storage.local.set({
+      [SECURITY_HISTORY_KEY]: [
+        {
+          id: 'sec-1',
+          timestamp: '2026-01-02T00:00:00.000Z',
+          headerMessageId: ID,
+          accountId: WHERE.accountId,
+          model: 'synthetic',
+          emailSubject: 's',
+          emailFrom: 'a@example.test',
+          success: true,
+          classification: 'probably_safe',
+        },
+      ],
+    });
     expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.state).toBe('analyzed');
+    // Idempotent across restart/second read even if history is later compacted.
+    await stub.storage.local.remove(SECURITY_HISTORY_KEY);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(true);
+  });
+
+  it.each([
+    ['failed evidence', { id: 'sec-f', timestamp: '2026-01-02T00:00:00.000Z', headerMessageId: ID, accountId: WHERE.accountId, model: 'synthetic', emailSubject: 's', emailFrom: 'a@example.test', success: false, error: 'boom' }],
+    ['unmatched legacy evidence without headerMessageId', { id: 'sec-u', timestamp: '2026-01-02T00:00:00.000Z', messageId: 99, model: 'synthetic', emailSubject: 's', emailFrom: 'a@example.test', success: true, classification: 'probably_safe' }],
+    ['other account evidence', { id: 'sec-o', timestamp: '2026-01-02T00:00:00.000Z', headerMessageId: ID, accountId: 'other-account', model: 'synthetic', emailSubject: 's', emailFrom: 'a@example.test', success: true, classification: 'probably_safe' }],
+  ])('does not mark legacy analyzed record terminal on %s', async (_label, entry) => {
+    await seed({ [ID]: legacy('analyzed') });
+    await stub.storage.local.set({ [SECURITY_HISTORY_KEY]: [entry] });
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
+    expect((await autoAnalysisStateRepo.getStage(ID, 'security'))?.state).toBe('not_analyzed');
+  });
+
+  it('a legacy ignored record with no security evidence preserves ignored organizational state and leaves security pending', async () => {
+    await seed({ [ID]: legacy('ignored') });
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'organizational')).toBe(true);
+    expect(await autoAnalysisStateRepo.isStageTerminal(ID, 'security')).toBe(false);
+    expect(await autoAnalysisStateRepo.isTerminal(ID)).toBe(false);
   });
 
   it('a legacy failed record preserves its terminal organizational state and attempts', async () => {

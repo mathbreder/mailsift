@@ -317,12 +317,35 @@ describe('idempotency, restart and migration', () => {
     expect((await stage('security'))?.state).toBe('failed');
   });
 
-  it('a legacy analyzed record is not reprocessed', async () => {
+  it('a legacy analyzed record with verified matched security evidence is not reprocessed', async () => {
+    await stub.storage.local.set({
+      [STATE_KEY]: { [ID]: { state: 'analyzed', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
+      security_verdict_history: [
+        {
+          id: 'sec-legacy-ok',
+          timestamp: '2026-01-01T00:00:00.000Z',
+          headerMessageId: ID,
+          accountId: WHERE.accountId,
+          model: 'synthetic',
+          emailSubject: 's',
+          emailFrom: 'a@example.test',
+          success: true,
+          classification: 'probably_safe',
+        },
+      ],
+    });
+    await run();
+    expect(calls).toEqual([]);
+  });
+
+  it('a legacy analyzed record without security evidence runs only the security stage without rerunning organizational', async () => {
     await stub.storage.local.set({
       [STATE_KEY]: { [ID]: { state: 'analyzed', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
     });
     await run();
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['security']);
+    expect((await stage('organizational'))?.state).toBe('analyzed');
+    expect((await stage('security'))?.state).toBe('analyzed');
   });
 
   it('a legacy failed stage remains terminal while only the stage without completion evidence runs', async () => {
@@ -336,13 +359,15 @@ describe('idempotency, restart and migration', () => {
     expect((await stage('security'))?.attempts).toBe(0);
   });
 
-  it('a legacy ignored record is not backfilled when local AI becomes available', async () => {
+  it('a legacy ignored record is not backfilled when local AI becomes available and only runs missing security', async () => {
     await setSettings({ privacyMode: 'local', runtime: 'ollama' });
     await stub.storage.local.set({
       [STATE_KEY]: { [ID]: { state: 'ignored', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
     });
     await run();
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['security']);
+    expect((await stage('organizational'))?.state).toBe('ignored');
+    expect((await stage('security'))?.state).toBe('analyzed');
   });
 });
 

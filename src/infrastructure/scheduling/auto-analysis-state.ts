@@ -27,6 +27,7 @@
  */
 
 import { logger } from '../../shared/logger.js';
+import { securityVerdictHistoryRepo } from '../ollama/security-verdict-history.js';
 
 const log = logger.scoped('auto-analysis');
 
@@ -129,16 +130,15 @@ function normalizeRecord(value: unknown): EmailAnalysisRecord | undefined {
 }
 
 /**
- * Security stage of a record, with the migration applied. A record that
- * already carries `security` wins. For a legacy record, `analyzed` and
- * `ignored` carry over; the other states have no evidence that security
- * completed, so that independent stage remains pending.
+ * Security stage of a record. A record that already carries `security` wins.
+ * Legacy records without `security` have no durable security evidence in the
+ * state record itself and default to `not_analyzed` (reconciled only from
+ * verified identity-matched security history).
  */
 export function securityStageOf(record: EmailAnalysisRecord): StageRecord {
   if (record.security) return record.security;
-  const carried = record.state === 'analyzed' || record.state === 'ignored';
   return {
-    state: carried ? record.state : 'not_analyzed',
+    state: 'not_analyzed',
     // Legacy attempts belonged only to the organizational stage.
     attempts: 0,
     updatedAt: record.updatedAt,
@@ -186,6 +186,42 @@ async function readAll(): Promise<Record<string, EmailAnalysisRecord>> {
 
 async function writeAll(records: Record<string, EmailAnalysisRecord>): Promise<void> {
   await browser.storage.local.set({ [STORAGE_KEY]: records });
+}
+
+async function reconcileLegacySecurity(
+  headerMessageId: string,
+  record: EmailAnalysisRecord
+): Promise<EmailAnalysisRecord> {
+  if (record.security) return record;
+  const evidence = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+    headerMessageId,
+    accountId: record.accountId || undefined,
+  });
+  if (!evidence.success || !evidence.value || !evidence.value.success) {
+    return record;
+  }
+  const reconciledStage: StageRecord = {
+    state: 'analyzed',
+    attempts: 0,
+    updatedAt: evidence.value.timestamp || record.updatedAt,
+  };
+  let resultRecord: EmailAnalysisRecord = { ...record, security: reconciledStage };
+  await mutate(async () => {
+    const all = await readAll();
+    const existing = all[headerMessageId];
+    if (!existing || existing.security) {
+      if (existing) resultRecord = existing;
+      return;
+    }
+    const updated: EmailAnalysisRecord = {
+      ...existing,
+      security: reconciledStage,
+    };
+    all[headerMessageId] = updated;
+    await writeAll(all);
+    resultRecord = updated;
+  });
+  return resultRecord;
 }
 
 let writeTail: Promise<unknown> = Promise.resolve();
@@ -290,10 +326,14 @@ export const autoAnalysisStateRepo = {
     }
   },
 
-  /** Returns one stage of a message (migration applied), or undefined if never seen. */
+  /** Returns one stage of a message (reconciling verified legacy evidence for security), or undefined if never seen. */
   async getStage(headerMessageId: string, stage: AnalysisStage): Promise<StageRecord | undefined> {
     const record = await this.get(headerMessageId);
-    return record ? stageOf(record, stage) : undefined;
+    if (!record) return undefined;
+    if (stage === 'security' && !record.security) {
+      return securityStageOf(await reconcileLegacySecurity(headerMessageId, record));
+    }
+    return stageOf(record, stage);
   },
 
   /** True when the given stage has a terminal state. */
@@ -307,8 +347,9 @@ export const autoAnalysisStateRepo = {
    * organizational stage is not pending work, so only the security stage counts.
    */
   async isTerminal(headerMessageId: string, aiAvailable = true): Promise<boolean> {
-    const record = await this.get(headerMessageId);
-    if (!record) return false;
+    const raw = await this.get(headerMessageId);
+    if (!raw) return false;
+    const record = raw.security ? raw : await reconcileLegacySecurity(headerMessageId, raw);
     const organizationalDone = !aiAvailable || isTerminalState(organizationalStageOf(record).state);
     return organizationalDone && isTerminalState(securityStageOf(record).state);
   },

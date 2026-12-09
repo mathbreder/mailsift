@@ -33,8 +33,14 @@ const MAX_ENTRIES = 200;
 /** Storage key used for the security verdict history array. */
 const STORAGE_KEY = 'security_verdict_history';
 
-export type SecurityHistoryReadFailure = 'storage_read_failed';
+export type SecurityHistoryReadFailure = 'storage_read_failed' | 'storage_invalid';
 export type SecurityHistoryClearFailure = 'storage_write_failed';
+
+/** Stable cross-session message identity used for #35 lineage (#19/#35). */
+export interface MessageIdentity {
+  readonly headerMessageId: string;
+  readonly accountId?: string;
+}
 
 function withHistoryLock<T>(operation: () => Promise<T>): Promise<T> {
   return runExclusive('security-verdict-history-storage', operation);
@@ -51,6 +57,17 @@ export interface SecurityHistoryEntry {
    * entries saved before this field existed.
    */
   messageId?: number;
+  /**
+   * Stable RFC 822 `Message-ID` header at the time of analysis (#35).
+   * Used with `accountId` for cross-session verdict lineage; absent on
+   * legacy entries saved before stable identity tracking.
+   */
+  headerMessageId?: string;
+  /**
+   * Thunderbird account id at the time of analysis (#35), used to
+   * disambiguate identical `headerMessageId` values across accounts.
+   */
+  accountId?: string;
   /** How the verdict was produced: `auto` for a new email, `manual` for a reanalysis requested by the user (#35). Absent on older entries. */
   trigger?: 'auto' | 'manual';
   /** Id of the previous verdict for the same message, when this entry reanalyzes it (#35). The previous entry is kept. */
@@ -112,15 +129,67 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function normalizeIdentityPart(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function findLatestMatchingIdentity(
+  entries: readonly SecurityHistoryEntry[],
+  identity: MessageIdentity
+): SecurityHistoryEntry | null {
+  const headerId = normalizeIdentityPart(identity.headerMessageId);
+  if (!headerId) return null;
+
+  const accountId = normalizeIdentityPart(identity.accountId);
+  const byHeader = entries.filter(
+    (entry) => normalizeIdentityPart(entry.headerMessageId) === headerId
+  );
+  if (byHeader.length === 0) return null;
+
+  let candidates: SecurityHistoryEntry[];
+  if (accountId !== undefined) {
+    candidates = byHeader.filter(
+      (entry) => normalizeIdentityPart(entry.accountId) === accountId
+    );
+  } else {
+    const distinctAccounts = new Set(
+      byHeader.map((entry) => normalizeIdentityPart(entry.accountId) ?? '')
+    );
+    if (distinctAccounts.size > 1) return null;
+    candidates = byHeader;
+  }
+
+  let latest: SecurityHistoryEntry | null = null;
+  for (const entry of candidates) {
+    if (latest === null || new Date(entry.timestamp).getTime() > new Date(latest.timestamp).getTime()) {
+      latest = entry;
+    }
+  }
+  return latest;
+}
+
 /**
  * Reads the full history array. Records saved before redaction are sanitized
  * here (one-time migration) and written back. A failed write-back is logged
- * but does not hide the readable entries.
+ * but does not hide the readable entries. Only an absent key is treated as empty;
+ * a present non-array root fails closed with `storage_invalid`.
  */
-async function readAllEntries(): Promise<SecurityHistoryEntry[]> {
-  const result = await browser.storage.local.get(STORAGE_KEY);
+async function readAllEntriesResult(): Promise<Result<SecurityHistoryEntry[], SecurityHistoryReadFailure>> {
+  let result: Record<string, unknown>;
+  try {
+    result = await browser.storage.local.get(STORAGE_KEY);
+  } catch (error) {
+    log.error('Failed to read security verdict history:', error);
+    return fail('storage_read_failed');
+  }
   const data = result[STORAGE_KEY];
-  if (!Array.isArray(data)) return [];
+  if (data === undefined) return ok([]);
+  if (!Array.isArray(data)) {
+    log.error('Security verdict history has an invalid stored shape.');
+    return fail('storage_invalid');
+  }
 
   const migration = migrateLegacyEntries(data);
   if (migration.changed) {
@@ -131,7 +200,7 @@ async function readAllEntries(): Promise<SecurityHistoryEntry[]> {
       log.error('Failed to write back migrated security verdict history:', error);
     }
   }
-  return migration.entries as SecurityHistoryEntry[];
+  return ok(migration.entries as SecurityHistoryEntry[]);
 }
 
 async function writeAllEntries(entries: SecurityHistoryEntry[]): Promise<void> {
@@ -143,18 +212,14 @@ async function writeAllEntries(entries: SecurityHistoryEntry[]): Promise<void> {
  * All methods are resilient to missing or corrupt storage.
  */
 export const securityVerdictHistoryRepo = {
-  /** Returns all entries or a typed failure when storage cannot be read. */
+  /** Returns all entries or a typed failure when storage cannot be read or is invalid. */
   async getAllResult(): Promise<Result<SecurityHistoryEntry[], SecurityHistoryReadFailure>> {
     return withHistoryLock(async () => {
-      try {
-        const entries = await readAllEntries();
-        return ok(entries.sort(
-          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-        ));
-      } catch (error) {
-        log.error('Failed to read security verdict history:', error);
-        return fail('storage_read_failed');
-      }
+      const read = await readAllEntriesResult();
+      if (!read.success) return read;
+      return ok(read.value.sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      ));
     });
   },
 
@@ -174,23 +239,36 @@ export const securityVerdictHistoryRepo = {
   ): Promise<string> {
     return withHistoryLock(async () => {
       try {
-        const entries = await readAllEntries();
+        const read = await readAllEntriesResult();
+        if (!read.success) return '';
+        const entries = read.value;
         // The history read can yield while a rollback invalidates the AI
         // operation. Check immediately before starting the storage write.
         if (!isAuthorized()) return '';
-        if (entry.trigger === 'manual' && entry.messageId !== undefined) {
-          const latest = entries
-            .filter((candidate) => candidate.messageId === entry.messageId)
-            .reduce<SecurityHistoryEntry | null>(
-              (current, candidate) => current === null ||
-                new Date(candidate.timestamp).getTime() > new Date(current.timestamp).getTime()
-                ? candidate
-                : current,
-              null
-            );
-          if (latest?.id !== entry.reanalysisOf) {
-            log.warn('Manual verdict history append rejected because its predecessor changed.');
-            return '';
+        if (entry.trigger === 'manual') {
+          if (entry.headerMessageId !== undefined) {
+            const latest = findLatestMatchingIdentity(entries, {
+              headerMessageId: entry.headerMessageId,
+              accountId: entry.accountId,
+            });
+            if (latest?.id !== entry.reanalysisOf) {
+              log.warn('Manual verdict history append rejected because its predecessor changed.');
+              return '';
+            }
+          } else if (entry.messageId !== undefined) {
+            const latest = entries
+              .filter((candidate) => candidate.messageId === entry.messageId && candidate.headerMessageId === undefined)
+              .reduce<SecurityHistoryEntry | null>(
+                (current, candidate) => current === null ||
+                  new Date(candidate.timestamp).getTime() > new Date(current.timestamp).getTime()
+                  ? candidate
+                  : current,
+                null
+              );
+            if (latest?.id !== entry.reanalysisOf) {
+              log.warn('Manual verdict history append rejected because its predecessor changed.');
+              return '';
+            }
           }
         }
         const fullEntry: SecurityHistoryEntry = {
@@ -222,25 +300,32 @@ export const securityVerdictHistoryRepo = {
     });
   },
 
+  /** Returns the newest entry matching a stable message identity (`headerMessageId` + `accountId`). */
+  async findLatestForMessageIdentityResult(
+    identity: MessageIdentity
+  ): Promise<Result<SecurityHistoryEntry | null, SecurityHistoryReadFailure>> {
+    return withHistoryLock(async () => {
+      const read = await readAllEntriesResult();
+      if (!read.success) return read;
+      return ok(findLatestMatchingIdentity(read.value, identity));
+    });
+  },
+
   /** Returns the newest entry saved for a Thunderbird message, or null when there is none. */
   async findLatestForMessageResult(
     messageId: number
   ): Promise<Result<SecurityHistoryEntry | null, SecurityHistoryReadFailure>> {
     return withHistoryLock(async () => {
-      try {
-        const entries = await readAllEntries();
-        let latest: SecurityHistoryEntry | null = null;
-        for (const entry of entries) {
-          if (entry.messageId !== messageId) continue;
-          if (latest === null || new Date(entry.timestamp).getTime() > new Date(latest.timestamp).getTime()) {
-            latest = entry;
-          }
+      const read = await readAllEntriesResult();
+      if (!read.success) return read;
+      let latest: SecurityHistoryEntry | null = null;
+      for (const entry of read.value) {
+        if (entry.messageId !== messageId) continue;
+        if (latest === null || new Date(entry.timestamp).getTime() > new Date(latest.timestamp).getTime()) {
+          latest = entry;
         }
-        return ok(latest);
-      } catch (error) {
-        log.error('Failed to look up the previous security verdict:', error);
-        return fail('storage_read_failed');
       }
+      return ok(latest);
     });
   },
 
@@ -250,14 +335,9 @@ export const securityVerdictHistoryRepo = {
     operation: (entry: SecurityHistoryEntry) => Promise<Result<T, E>>
   ): Promise<Result<T, E | 'unknown_verdict' | SecurityHistoryReadFailure>> {
     return withHistoryLock(async () => {
-      let entries: SecurityHistoryEntry[];
-      try {
-        entries = await readAllEntries();
-      } catch (error) {
-        log.error('Failed to read security verdict history:', error);
-        return fail('storage_read_failed' as const);
-      }
-      const verdict = entries.find((entry) => entry.id === id && entry.success);
+      const read = await readAllEntriesResult();
+      if (!read.success) return read;
+      const verdict = read.value.find((entry) => entry.id === id && entry.success);
       if (!verdict) return fail('unknown_verdict' as const);
       return operation(verdict);
     });
@@ -285,7 +365,9 @@ export const securityVerdictHistoryRepo = {
     const deletedIds = new Set(ids);
     return withHistoryLock(async () => {
       try {
-        const entries = await readAllEntries();
+        const read = await readAllEntriesResult();
+        if (!read.success) return fail('storage_write_failed');
+        const entries = read.value;
         const filtered = entries.filter((entry) => !deletedIds.has(entry.id));
         if (filtered.length !== entries.length) {
           await writeAllEntries(filtered);
@@ -327,7 +409,9 @@ export const securityVerdictHistoryRepo = {
   ): Promise<void> {
     return withHistoryLock(async () => {
       try {
-        const entries = await readAllEntries();
+        const read = await readAllEntriesResult();
+        if (!read.success) return;
+        const entries = read.value;
         const idx = entries.findIndex((e) => e.id === id);
         if (idx === -1) {
           log.warn(`Security verdict history entry not found for update (#${id}).`);

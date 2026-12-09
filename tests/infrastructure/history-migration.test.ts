@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBrowserStub, removeBrowserStub, type BrowserStub } from '../support/browser-stub';
 import { historyRepo } from '../../src/infrastructure/ollama/ollama-history';
 import { securityVerdictHistoryRepo } from '../../src/infrastructure/ollama/security-verdict-history';
@@ -487,6 +487,129 @@ describe('security verdict history migration', () => {
 
     expect(newId).toBe('');
     expect(await securityVerdictHistoryRepo.getAll()).toEqual([]);
+  });
+
+  it.each([
+    ['object', { version: 2, entries: [] }],
+    ['string', 'corrupt-history-root'],
+    ['null', null],
+  ])('fails closed and preserves a present non-array %s root without overwriting', async (_label, corruptRoot) => {
+    await stub.storage.local.set({ [SECURITY_KEY]: corruptRoot });
+    const setSpy = vi.spyOn(stub.storage.local, 'set');
+    const removeSpy = vi.spyOn(stub.storage.local, 'remove');
+
+    expect(await securityVerdictHistoryRepo.getAllResult()).toEqual({
+      success: false,
+      error: 'storage_invalid',
+    });
+    expect(await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: '<msg-1@example.invalid>',
+      accountId: 'account-1',
+    })).toEqual({
+      success: false,
+      error: 'storage_invalid',
+    });
+    expect(await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Should not overwrite',
+      emailFrom: 'a@example.invalid',
+      messageId: 1,
+      headerMessageId: '<msg-1@example.invalid>',
+      accountId: 'account-1',
+      success: true,
+      classification: 'spam',
+    })).toBe('');
+    expect(await securityVerdictHistoryRepo.deleteManyResult(['v-1'])).toEqual({
+      success: false,
+      error: 'storage_write_failed',
+    });
+
+    expect(setSpy.mock.calls.some(([items]) => Object.hasOwn(items, SECURITY_KEY))).toBe(false);
+    expect(removeSpy).not.toHaveBeenCalled();
+    const raw = await stub.storage.local.get(SECURITY_KEY);
+    expect(raw[SECURITY_KEY]).toEqual(corruptRoot);
+  });
+
+  it('tracks lineage by stable headerMessageId + accountId across numeric messageId changes and ignores reused numeric IDs or legacy entries', async () => {
+    const firstId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Original',
+      emailFrom: 'a@example.invalid',
+      messageId: 101,
+      headerMessageId: '<stable-1@example.invalid>',
+      accountId: 'account-a',
+      success: true,
+      classification: 'suspicious',
+    });
+    await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Legacy without headerMessageId',
+      emailFrom: 'legacy@example.invalid',
+      messageId: 202,
+      success: true,
+      classification: 'spam',
+    });
+    await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Other account same header',
+      emailFrom: 'other@example.invalid',
+      messageId: 303,
+      headerMessageId: '<shared-header@example.invalid>',
+      accountId: 'account-b',
+      success: true,
+      classification: 'probably_safe',
+    });
+    await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Account A same header',
+      emailFrom: 'a@example.invalid',
+      messageId: 304,
+      headerMessageId: '<shared-header@example.invalid>',
+      accountId: 'account-a',
+      success: true,
+      classification: 'spam',
+    });
+
+    // Same stable identity with a new numeric messageId after reindex/restart.
+    const foundAfterReindex = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: '<stable-1@example.invalid>',
+      accountId: 'account-a',
+    });
+    expect(foundAfterReindex).toMatchObject({ success: true, value: { id: firstId } });
+
+    const manualId = await securityVerdictHistoryRepo.add({
+      model: 'synthetic-model',
+      emailSubject: 'Manual reanalysis',
+      emailFrom: 'a@example.invalid',
+      messageId: 999,
+      headerMessageId: '<stable-1@example.invalid>',
+      accountId: 'account-a',
+      trigger: 'manual',
+      reanalysisOf: firstId,
+      success: true,
+      classification: 'spam',
+    });
+    expect(manualId).not.toBe('');
+
+    // Reused numeric ID 101 for a different message does not match.
+    const unrelated = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: '<different@example.invalid>',
+      accountId: 'account-a',
+    });
+    expect(unrelated).toEqual({ success: true, value: null });
+
+    // Legacy entry with numeric messageId 202 but no headerMessageId is not inferred.
+    const legacyLookup = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: '<legacy-new@example.invalid>',
+      accountId: 'account-a',
+    });
+    expect(legacyLookup).toEqual({ success: true, value: null });
+
+    // Ambiguous headerMessageId across accounts without accountId returns null.
+    const ambiguous = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: '<shared-header@example.invalid>',
+    });
+    expect(ambiguous).toEqual({ success: true, value: null });
   });
 
   it('deletes a history group in one write and preserves all entries if the write fails', async () => {

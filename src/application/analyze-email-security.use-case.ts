@@ -258,11 +258,14 @@ export class AnalyzeEmailSecurityUseCase {
    * previous entry is kept.
    */
   private async provenanceFor(
-    messageId: number,
+    email: Pick<EmailMessage, 'headerMessageId' | 'accountId'>,
     trigger: 'manual' | 'auto'
   ): Promise<{ trigger: 'manual' | 'auto'; reanalysisOf?: string }> {
     if (trigger !== 'manual') return { trigger };
-    const previous = await securityVerdictHistoryRepo.findLatestForMessageResult(messageId);
+    const previous = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
+      headerMessageId: email.headerMessageId,
+      accountId: email.accountId,
+    });
     if (!previous.success) {
       throw new Error('Não foi possível consultar o histórico para preservar a relação entre vereditos.');
     }
@@ -303,7 +306,7 @@ export class AnalyzeEmailSecurityUseCase {
       const email = emailResult.value;
       // Resolve lineage before AI or message effects. If history is unreadable,
       // stop instead of producing a successful but unlinked reanalysis.
-      const provenance = await this.provenanceFor(email.id, trigger);
+      const provenance = await this.provenanceFor(email, trigger);
       const securityBody = getSecurityAnalysisBody(email);
 
       const senderDomain = domainOf(email.sender);
@@ -349,6 +352,8 @@ export class AnalyzeEmailSecurityUseCase {
           emailSubject: email.subject,
           emailFrom: email.sender,
           messageId: email.id,
+          headerMessageId: email.headerMessageId,
+          accountId: email.accountId,
           ...provenance,
           success: false,
           error: injectionError.message,
@@ -427,6 +432,8 @@ export class AnalyzeEmailSecurityUseCase {
             emailSubject: email.subject,
             emailFrom: email.sender,
             messageId: email.id,
+            headerMessageId: email.headerMessageId,
+            accountId: email.accountId,
             ...provenance,
             success: false,
             error: tagResult.error.message,
@@ -466,6 +473,8 @@ export class AnalyzeEmailSecurityUseCase {
           emailSubject: email.subject,
           emailFrom: email.sender,
           messageId: email.id,
+          headerMessageId: email.headerMessageId,
+          accountId: email.accountId,
           ...provenance,
           success: true,
           classification: verdict.classification,
