@@ -34,6 +34,7 @@ export type QueueRowTone = 'in_progress' | 'pending' | 'failed';
 
 export interface QueueRowView {
   headerMessageId: string;
+  accountId: string;
   title: string;
   sender: string;
   folderPath: string;
@@ -91,6 +92,7 @@ function rowOf(record: QueueRecordView, queued: boolean, now: Date): QueueRowVie
   const statusLabel = tone === 'in_progress' ? 'Em análise' : tone === 'pending' ? 'Na fila' : 'Falhou';
   return {
     headerMessageId: record.headerMessageId,
+    accountId: record.accountId,
     title: record.subject && record.subject.trim() !== '' ? record.subject : NO_SUBJECT_TEXT,
     sender: record.sender && record.sender.trim() !== '' ? record.sender : NO_SENDER_TEXT,
     folderPath: record.folderPath,
@@ -105,13 +107,19 @@ function rowOf(record: QueueRecordView, queued: boolean, now: Date): QueueRowVie
   };
 }
 
+function queueRowKey(accountId: string, headerMessageId: string): string {
+  return JSON.stringify([accountId, headerMessageId]);
+}
+
 /**
  * Rows in processing order: the emails in analysis, then the queue in its
  * order, then failed emails that are not queued (newest change first). Each
- * message appears once.
+ * message appears once per account.
  */
 export function buildQueueRows(status: QueueStatusView, now: Date): QueueRowView[] {
-  const recordById = new Map(status.records.map((record) => [record.headerMessageId, record] as const));
+  const recordById = new Map(
+    status.records.map((record) => [queueRowKey(record.accountId, record.headerMessageId), record] as const)
+  );
   const seen = new Set<string>();
   const rows: QueueRowView[] = [];
 
@@ -119,15 +127,17 @@ export function buildQueueRows(status: QueueStatusView, now: Date): QueueRowView
     .filter((record) => isInProgress(record))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   for (const record of inProgress) {
-    if (seen.has(record.headerMessageId)) continue;
-    seen.add(record.headerMessageId);
+    const key = queueRowKey(record.accountId, record.headerMessageId);
+    if (seen.has(key)) continue;
+    seen.add(key);
     rows.push(rowOf(record, false, now));
   }
 
   for (const item of status.queue) {
-    if (seen.has(item.headerMessageId)) continue;
-    seen.add(item.headerMessageId);
-    const record = recordById.get(item.headerMessageId) ?? {
+    const key = queueRowKey(item.accountId, item.headerMessageId);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const record = recordById.get(key) ?? {
       ...item,
       state: 'not_analyzed',
       attempts: 0,
@@ -139,10 +149,10 @@ export function buildQueueRows(status: QueueStatusView, now: Date): QueueRowView
   }
 
   const failed = status.records
-    .filter((record) => hasFailedStage(record) && !seen.has(record.headerMessageId))
+    .filter((record) => hasFailedStage(record) && !seen.has(queueRowKey(record.accountId, record.headerMessageId)))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   for (const record of failed) {
-    seen.add(record.headerMessageId);
+    seen.add(queueRowKey(record.accountId, record.headerMessageId));
     rows.push(rowOf(record, false, now));
   }
 

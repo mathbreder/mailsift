@@ -44,6 +44,11 @@ export type AnalysisState =
 
 export type AnalysisStage = 'organizational' | 'security';
 
+export interface StageLookupResult {
+  readonly stage: StageRecord;
+  readonly evidenceUnavailable: boolean;
+}
+
 /** State of one independent stage. */
 export interface StageRecord {
   state: AnalysisState;
@@ -340,11 +345,11 @@ async function updateStage(
     : { state: 'not_analyzed' as AnalysisState, attempts: 0, updatedAt: '' };
   const update = compute(current);
   const now = new Date().toISOString();
-  const security: StageRecord =
+  const preservedSecurity: StageRecord | undefined =
     stage === 'security'
       ? { ...update, updatedAt: now }
       : existing
-        ? securityStageOf(existing)
+        ? existing.security
         : { state: 'not_analyzed', attempts: 0, updatedAt: now };
 
   const title = titleOf(existing);
@@ -356,7 +361,7 @@ async function updateStage(
         headerMessageId,
         attempts: existing?.attempts ?? 0,
         updatedAt: existing?.updatedAt ?? now,
-        security,
+        ...(preservedSecurity ? { security: preservedSecurity } : {}),
         ...title,
       }
     : {
@@ -366,16 +371,17 @@ async function updateStage(
         headerMessageId,
         attempts: update.attempts,
         updatedAt: now,
-        security,
+        ...(preservedSecurity ? { security: preservedSecurity } : {}),
         ...title,
       };
   // Queue labels are useful only while work is open or retryable. Remove
   // mailbox-derived subject/sender once both stages finish without failure.
+  const securityStateForCleanup = preservedSecurity?.state ?? 'not_analyzed';
   if (
     isTerminalState(updated.state) &&
-    isTerminalState(security.state) &&
+    isTerminalState(securityStateForCleanup) &&
     updated.state !== 'failed' &&
-    security.state !== 'failed'
+    securityStateForCleanup !== 'failed'
   ) {
     delete updated.subject;
     delete updated.sender;
@@ -410,19 +416,34 @@ export const autoAnalysisStateRepo = {
     }
   },
 
+  /** Returns one stage plus whether legacy evidence lookup was unavailable. */
+  async getStageStatus(
+    headerMessageId: string,
+    stage: AnalysisStage,
+    accountId?: string
+  ): Promise<StageLookupResult | undefined> {
+    const record = await this.get(headerMessageId, accountId);
+    if (!record) return undefined;
+    if (stage === 'security' && !record.security) {
+      const reconciled = await reconcileLegacySecurity(headerMessageId, record);
+      return {
+        stage: securityStageOf(reconciled.record),
+        evidenceUnavailable: reconciled.evidenceUnavailable,
+      };
+    }
+    return {
+      stage: stageOf(record, stage),
+      evidenceUnavailable: false,
+    };
+  },
+
   /** Returns one stage of a message (reconciling verified legacy evidence for security), or undefined if never seen. */
   async getStage(
     headerMessageId: string,
     stage: AnalysisStage,
     accountId?: string
   ): Promise<StageRecord | undefined> {
-    const record = await this.get(headerMessageId, accountId);
-    if (!record) return undefined;
-    if (stage === 'security' && !record.security) {
-      const reconciled = await reconcileLegacySecurity(headerMessageId, record);
-      return securityStageOf(reconciled.record);
-    }
-    return stageOf(record, stage);
+    return (await this.getStageStatus(headerMessageId, stage, accountId))?.stage;
   },
 
   /** True when the given stage has a terminal state. */

@@ -79,7 +79,7 @@ describe('buildQueueRows: order and identity', () => {
     const rows = buildQueueRows(
       status({
         queue: [{ headerMessageId: '<dup@example.com>', accountId: 'a', folderPath: '/Inbox', subject: 'Único' }],
-        records: [record({ headerMessageId: '<dup@example.com>', state: 'failed' })],
+        records: [record({ headerMessageId: '<dup@example.com>', accountId: 'a', state: 'failed' })],
       }),
       NOW
     );
@@ -129,11 +129,30 @@ describe('buildQueueRows: stage, attempts and allowed actions', () => {
 
   it('names the stages still pending', () => {
     const [row] = buildQueueRows(
-      status({ queue: [{ headerMessageId: '<p@example.com>', accountId: 'a', folderPath: '/Inbox' }], records: [record({ headerMessageId: '<p@example.com>', state: 'analyzed', securityState: 'not_analyzed' })] }),
+      status({ queue: [{ headerMessageId: '<p@example.com>', accountId: 'a', folderPath: '/Inbox' }], records: [record({ headerMessageId: '<p@example.com>', accountId: 'a', state: 'analyzed', securityState: 'not_analyzed' })] }),
       NOW
     );
 
     expect(row.stageLabel).toBe('Segurança');
+  });
+
+  it('keeps two accounts sharing headerMessageId as distinct rows with accountId preserved', () => {
+    const rows = buildQueueRows(
+      status({
+        queue: [
+          { headerMessageId: '<shared@example.com>', accountId: 'account-a', folderPath: '/Inbox', subject: 'A subject', sender: 'a@example.com' },
+          { headerMessageId: '<shared@example.com>', accountId: 'account-b', folderPath: '/Archive', subject: 'B subject', sender: 'b@example.com' },
+        ],
+        records: [
+          record({ headerMessageId: '<shared@example.com>', accountId: 'account-a', folderPath: '/Inbox', state: 'in_progress' }),
+        ],
+      }),
+      NOW
+    );
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ accountId: 'account-a', headerMessageId: '<shared@example.com>', tone: 'in_progress', folderPath: '/Inbox' });
+    expect(rows[1]).toMatchObject({ accountId: 'account-b', headerMessageId: '<shared@example.com>', tone: 'pending', title: 'B subject', folderPath: '/Archive' });
   });
 });
 

@@ -216,9 +216,9 @@ type BackgroundMessage =
   | { type: 'queue:getStatus' }
   | { type: 'queue:pause' }
   | { type: 'queue:resume' }
-  | { type: 'queue:skip'; headerMessageId: string }
-  | { type: 'queue:retry'; headerMessageId: string }
-  | { type: 'queue:prioritize'; headerMessageId: string }
+  | { type: 'queue:skip'; headerMessageId: string; accountId: string }
+  | { type: 'queue:retry'; headerMessageId: string; accountId: string }
+  | { type: 'queue:prioritize'; headerMessageId: string; accountId: string }
   | { type: 'settings:get' }
   | { type: 'settings:save'; settings: AiSettings }
   | { type: 'automatic-actions:save'; settings: AutomaticActionsSettings }
@@ -459,7 +459,8 @@ function buildQueueItem(row: QueueRowView): HTMLLIElement {
   meta.appendChild(badge(row.statusLabel, statusClass));
   meta.appendChild(el('span', undefined, ' · ' + row.stageLabel + ' · ' + row.attemptsLabel));
   if (row.elapsedLabel) meta.appendChild(el('span', undefined, ' · ' + row.elapsedLabel));
-  meta.appendChild(el('span', undefined, ' · ' + row.folderPath));
+  const locationLabel = row.accountId ? `${row.accountId}:${row.folderPath}` : row.folderPath;
+  meta.appendChild(el('span', undefined, ' · ' + locationLabel));
   item.appendChild(meta);
 
   const actions = el('div', 'queue-item__actions');
@@ -474,6 +475,7 @@ function buildQueueItem(row: QueueRowView): HTMLLIElement {
     button.type = 'button';
     button.setAttribute('data-queue-action', action);
     button.setAttribute('data-queue-id', row.headerMessageId);
+    button.setAttribute('data-queue-account', row.accountId);
     button.setAttribute('aria-label', queueActionLabelFor(action, row));
     actions.appendChild(button);
   }
@@ -515,10 +517,15 @@ const QUEUE_ERROR_TEXT: Record<'invalid_id' | 'not_queued' | 'not_failed' | 'in_
   storage_failed: 'Não foi possível salvar a alteração da fila. Tente novamente.',
 };
 
-async function runQueueAction(action: 'prioritize' | 'skip' | 'retry', headerMessageId: string): Promise<void> {
+async function runQueueAction(
+  action: 'prioritize' | 'skip' | 'retry',
+  headerMessageId: string,
+  accountId: string
+): Promise<void> {
   const response = await sendToBackground({
     type: action === 'skip' ? 'queue:skip' : action === 'retry' ? 'queue:retry' : 'queue:prioritize',
     headerMessageId,
+    accountId,
   });
   if (!response.ok) {
     showQueueLive('Não foi possível atualizar a fila: ' + response.error);
@@ -1219,8 +1226,9 @@ queueItemListEl.addEventListener('click', (event) => {
   if (!target) return;
   const action = target.getAttribute('data-queue-action') as 'prioritize' | 'skip' | 'retry';
   const headerMessageId = target.getAttribute('data-queue-id');
-  if (!headerMessageId) return;
-  void runQueueAction(action, headerMessageId);
+  const accountId = target.getAttribute('data-queue-account');
+  if (!headerMessageId || !accountId) return;
+  void runQueueAction(action, headerMessageId, accountId);
 });
 
 // ── Settings ────────────────────────────────────────────────

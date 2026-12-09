@@ -414,6 +414,36 @@ describe('message identity', () => {
     expect(resolveMessageId).toHaveBeenCalledWith(ID, WHERE.accountId, WHERE.folderPath);
     expect(calls).toEqual([]);
   });
+
+  it('defers preexisting queued legacy work when history is unreadable without consuming retry budget or writing analyzed, and resumes on recovery', async () => {
+    await stub.storage.local.set({
+      [STATE_KEY]: { [ID]: { state: 'analyzed', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
+      security_verdict_history: 'corrupt-history',
+    });
+
+    await run();
+
+    expect(calls).toEqual([]);
+    expect(await autoAnalysisQueueRepo.contains(ID, WHERE.accountId)).toBe(true);
+    const storedAfterDefer = (await stub.storage.local.get(STATE_KEY))[STATE_KEY] as Record<string, Record<string, unknown>>;
+    expect(storedAfterDefer[ID]?.security).toBeUndefined();
+
+    // Recover history and run again: security runs cleanly without rerunning organizational.
+    await stub.storage.local.remove('security_verdict_history');
+    await run();
+    expect(calls).toEqual(['security']);
+    expect((await stage('security'))?.state).toBe('analyzed');
+    expect((await stage('organizational'))?.state).toBe('analyzed');
+  });
+
+  it('updating organizational stage on a legacy record does not materialize security not_analyzed before reconciliation', async () => {
+    await stub.storage.local.set({
+      [STATE_KEY]: { [ID]: { state: 'not_analyzed', ...WHERE, attempts: 0, updatedAt: '2026-01-01T00:00:00.000Z' } },
+    });
+    await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
+    const stored = (await stub.storage.local.get(STATE_KEY))[STATE_KEY] as Record<string, Record<string, unknown>>;
+    expect(stored[stateKeyFor(WHERE.accountId, ID)].security).toBeUndefined();
+  });
 });
 
 describe('privacy of the persisted stage state', () => {

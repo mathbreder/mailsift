@@ -129,12 +129,12 @@ describe('migration of records written before stage tracking', () => {
     expect(stored[ID].security).toBeUndefined();
   });
 
-  it('materializes the migrated security stage on the next write so it cannot drift', async () => {
+  it('preserves unknown legacy security stage without materializing not_analyzed when updating organizational', async () => {
     await seed({ [ID]: legacy('failed', 3) });
     await autoAnalysisStateRepo.setState(ID, { state: 'analyzed', ...WHERE });
     const stored = (await stub.storage.local.get(KEY))[KEY] as Record<string, EmailAnalysisRecord>;
     const key = stateKeyFor(WHERE.accountId, ID);
-    expect(stored[key].security?.state).toBe('not_analyzed');
+    expect(stored[key].security).toBeUndefined();
     expect(stored[key].state).toBe('analyzed');
     expect(stored[ID]).toBeUndefined();
   });

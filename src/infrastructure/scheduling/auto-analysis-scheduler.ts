@@ -19,7 +19,7 @@ import { settingsRepo } from '../settings/settings.js';
 import { resolveAiPolicy } from '../../domain/privacy-mode.js';
 import { autoAnalysisSettingsRepo } from '../settings/auto-analysis-settings.js';
 import { autoAnalysisQueueRepo, type QueuedEmail } from './auto-analysis-queue.js';
-import { autoAnalysisStateRepo, type AnalysisStage } from './auto-analysis-state.js';
+import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES, type AnalysisStage } from './auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from './auto-analysis-session.js';
 import { autoAnalysisControlRepo } from './auto-analysis-control.js';
 import { isWithinWindow } from '../../domain/auto-analysis-schedule.js';
@@ -284,12 +284,22 @@ export async function processQueuedEmail(
       'organizational',
       item.accountId
     ));
-  const securityPending = !(await autoAnalysisStateRepo.isStageTerminal(
+  const securityStatus = await autoAnalysisStateRepo.getStageStatus(
     item.headerMessageId,
     'security',
     item.accountId
-  ));
+  );
+  const securityDeferred = securityStatus?.evidenceUnavailable === true;
+  const securityPending =
+    !securityDeferred &&
+    !(
+      securityStatus !== undefined &&
+      TERMINAL_ANALYSIS_STATES.includes(securityStatus.stage.state)
+    );
   if (!organizationalPending && !securityPending) {
+    if (securityDeferred) {
+      await autoAnalysisQueueRepo.requeueBack(item);
+    }
     return;
   }
 
@@ -307,9 +317,9 @@ export async function processQueuedEmail(
   }
 
   let organizationalResult: 'done' | 'retry_front' | 'retry_back' = 'done';
-  let securityRetry = false;
+  let securityRetry = securityDeferred;
 
-  if (aiAllowed) {
+  if (aiAllowed && organizationalPending) {
     await keepalive.begin();
   }
   try {
@@ -320,7 +330,7 @@ export async function processQueuedEmail(
       securityRetry = await runSecurityStage(securityUseCase, numericId, item);
     }
   } finally {
-    if (aiAllowed) {
+    if (aiAllowed && organizationalPending) {
       await keepalive.end();
     }
   }

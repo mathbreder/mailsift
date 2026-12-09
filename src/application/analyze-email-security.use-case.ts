@@ -261,7 +261,6 @@ export class AnalyzeEmailSecurityUseCase {
     email: Pick<EmailMessage, 'headerMessageId' | 'accountId'>,
     trigger: 'manual' | 'auto'
   ): Promise<{ trigger: 'manual' | 'auto'; reanalysisOf?: string }> {
-    if (trigger !== 'manual') return { trigger };
     const previous = await securityVerdictHistoryRepo.findLatestForMessageIdentityResult({
       headerMessageId: email.headerMessageId,
       accountId: email.accountId,
@@ -269,6 +268,7 @@ export class AnalyzeEmailSecurityUseCase {
     if (!previous.success) {
       throw new Error('Não foi possível consultar o histórico para preservar a relação entre vereditos.');
     }
+    if (trigger !== 'manual') return { trigger };
     return previous.value ? { trigger, reanalysisOf: previous.value.id } : { trigger };
   }
 

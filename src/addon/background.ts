@@ -446,16 +446,16 @@ async function handleMessage(
         if (!isHeaderMessageId(msg.headerMessageId)) {
           return { ok: false, error: 'Identificador de e-mail inválido.' };
         }
+        if (typeof msg.accountId !== 'string' || msg.accountId.trim().length === 0) {
+          return { ok: false, error: 'Identificador de conta inválido.' };
+        }
         const action =
           msg.type === 'queue:skip'
             ? skipQueuedEmail
             : msg.type === 'queue:retry'
               ? retryFailedStages
               : prioritizeQueuedEmail;
-        const queueActionResult = await action(
-          msg.headerMessageId,
-          typeof msg.accountId === 'string' && msg.accountId.length > 0 ? msg.accountId : undefined
-        );
+        const queueActionResult = await action(msg.headerMessageId, msg.accountId.trim());
         return { ok: true, queueActionResult, queueStatus: await getQueueStatus() };
       }
 

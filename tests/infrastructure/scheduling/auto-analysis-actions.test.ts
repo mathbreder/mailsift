@@ -401,6 +401,44 @@ describe('title and stage writes do not overwrite each other', () => {
     });
     expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBeUndefined();
   });
+
+  it('resolveMessageId exhausts paginated continueList results and fails closed on later duplicates, errors, or cap', async () => {
+    const { resolveMessageId } = await import('../../../src/infrastructure/scheduling/email-identity-resolver');
+    const messagesApi = stub as unknown as {
+      messages: {
+        query: (q: { headerMessageId: string }) => Promise<{ id: string | null; messages: Array<{ id: number; folder?: { accountId: string; path: string } }> }>;
+        continueList: (listId: string) => Promise<{ id: string | null; messages: Array<{ id: number; folder?: { accountId: string; path: string } }> }>;
+      };
+    };
+
+    // Multi-page positive: target only appears on page 2.
+    messagesApi.messages = {
+      query: async () => ({ id: 'page-2', messages: [{ id: 10, folder: { accountId: 'account-b', path: '/Inbox' } }] }),
+      continueList: async () => ({ id: null, messages: [{ id: 20, folder: { accountId: 'account-a', path: '/Inbox' } }] }),
+    };
+    expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBe(20);
+
+    // Later duplicate on page 2 -> rejected as ambiguous.
+    messagesApi.messages = {
+      query: async () => ({ id: 'page-2', messages: [{ id: 10, folder: { accountId: 'account-a', path: '/Inbox' } }] }),
+      continueList: async () => ({ id: null, messages: [{ id: 20, folder: { accountId: 'account-a', path: '/Inbox' } }] }),
+    };
+    expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBeUndefined();
+
+    // Continuation failure -> fail closed.
+    messagesApi.messages = {
+      query: async () => ({ id: 'page-2', messages: [{ id: 10, folder: { accountId: 'account-a', path: '/Inbox' } }] }),
+      continueList: async () => { throw new Error('continuation failed'); },
+    };
+    expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBeUndefined();
+
+    // Cap exhaustion -> fail closed.
+    messagesApi.messages = {
+      query: async () => ({ id: 'always-more', messages: [{ id: 10, folder: { accountId: 'account-a', path: '/Inbox' } }] }),
+      continueList: async () => ({ id: 'always-more', messages: [] }),
+    };
+    expect(await resolveMessageId(A, 'account-a', '/Inbox')).toBeUndefined();
+  });
 });
 
 describe('pause', () => {
