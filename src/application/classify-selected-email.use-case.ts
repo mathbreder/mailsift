@@ -90,16 +90,23 @@ export class ClassifySelectedEmailUseCase {
     trigger: 'manual' | 'auto' = 'manual',
     options: { notifySuccess?: boolean; shouldRun?: () => Promise<boolean> } = {}
   ): Promise<ExecuteOutcome> {
-    const guarded = async (): Promise<ExecuteOutcome> => {
+    const resolvedIdResult = await this.emailReader.resolveTargetMessageId(messageId);
+    if (!resolvedIdResult.success) {
+      await this.notificationService.showError(resolvedIdResult.error, { silent: trigger === 'auto' });
+      return {
+        outcome: 'error',
+        errorKind: this.classifyErrorKind(resolvedIdResult.error),
+        error: resolvedIdResult.error,
+      };
+    }
+
+    const targetMessageId = resolvedIdResult.value;
+    return runExclusive(`organizational:${targetMessageId}`, async () => {
       if (options.shouldRun && !(await options.shouldRun())) {
         return { outcome: 'skipped' };
       }
-      return this.run(messageId, trigger, options);
-    };
-    if (messageId === undefined) {
-      return guarded();
-    }
-    return runExclusive(`organizational:${messageId}`, guarded);
+      return this.run(targetMessageId, trigger, options);
+    });
   }
 
   private async run(

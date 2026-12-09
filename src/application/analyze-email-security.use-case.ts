@@ -255,16 +255,19 @@ export class AnalyzeEmailSecurityUseCase {
     trigger: 'manual' | 'auto' = 'manual',
     options: SecurityExecuteOptions = {}
   ): Promise<SecurityOutcome> {
-    const guarded = async (): Promise<SecurityOutcome> => {
+    const resolvedIdResult = await this.emailReader.resolveTargetMessageId(messageId);
+    if (!resolvedIdResult.success) {
+      await this.notificationService.showError(resolvedIdResult.error, { silent: trigger === 'auto' });
+      return { outcome: 'error', errorKind: 'content', error: resolvedIdResult.error };
+    }
+
+    const targetMessageId = resolvedIdResult.value;
+    return runExclusive(`security:${targetMessageId}`, async () => {
       if (options.shouldRun && !(await options.shouldRun())) {
         return { outcome: 'skipped' };
       }
-      return this.run(messageId, trigger, options);
-    };
-    if (messageId === undefined) {
-      return guarded();
-    }
-    return runExclusive(`security:${messageId}`, guarded);
+      return this.run(targetMessageId, trigger, options);
+    });
   }
 
   /**

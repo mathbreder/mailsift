@@ -357,4 +357,99 @@ describe('privacy invariants', () => {
     expect(freshManual.outcome).toBe('success');
     expect(chatMock).toHaveBeenCalledTimes(2);
   });
+
+  it('serializes undefined-ID manual selection and explicit-ID automatic ClassifySelectedEmailUseCase runs on the same message', async () => {
+    const { ClassifySelectedEmailUseCase } = await import('../../src/application/classify-selected-email.use-case');
+    await install(LOCAL);
+    (browser as unknown as { mailTabs: unknown }).mailTabs = {
+      query: vi.fn(async () => [{ id: 1 }]),
+      getSelectedMessages: vi.fn(async () => ({ messages: [{ ...HEADER }] })),
+    };
+
+    let releaseChat!: () => void;
+    const chatGate = new Promise<void>((resolve) => { releaseChat = resolve; });
+    let markEnteredChat!: () => void;
+    const enteredChat = new Promise<void>((resolve) => { markEnteredChat = resolve; });
+    let activeChats = 0;
+    let maxActiveChats = 0;
+    const chatMock = vi.fn(async () => {
+      activeChats++;
+      maxActiveChats = Math.max(maxActiveChats, activeChats);
+      markEnteredChat();
+      await chatGate;
+      activeChats--;
+      return {
+        ok: true as const,
+        content: JSON.stringify({
+          categories: ['work'],
+          priority: 'medium',
+          summary: 'Resumo sintético.',
+          suggested_action: 'review',
+          risk: 'normal',
+        }),
+      };
+    });
+    (browser as unknown as { ollamaBridge: { chat: typeof chatMock } }).ollamaBridge = { chat: chatMock };
+
+    const classify = new ClassifySelectedEmailUseCase();
+    const manual = classify.execute(undefined, 'manual');
+    await enteredChat;
+    const auto = classify.execute(MESSAGE_ID, 'auto', {
+      shouldRun: async () => !(await autoAnalysisStateRepo.isStageTerminal(HEADER_ID, 'organizational', HEADER.folder.accountId)),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    releaseChat();
+    const [manualOutcome, autoOutcome] = await Promise.all([manual, auto]);
+
+    expect(manualOutcome.outcome).toBe('success');
+    expect(autoOutcome).toEqual({ outcome: 'skipped' });
+    expect(maxActiveChats).toBe(1);
+    expect(chatMock).toHaveBeenCalledTimes(1);
+
+    const freshManual = await classify.execute(undefined, 'manual');
+    expect(freshManual.outcome).toBe('success');
+    expect(chatMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('serializes undefined-ID manual selection and explicit-ID automatic AnalyzeEmailSecurityUseCase runs on the same message', async () => {
+    await install(OFFLINE);
+    (browser as unknown as { mailTabs: unknown }).mailTabs = {
+      query: vi.fn(async () => [{ id: 1 }]),
+      getSelectedMessages: vi.fn(async () => ({ messages: [{ ...HEADER }] })),
+    };
+
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    let markEnteredRead!: () => void;
+    const enteredRead = new Promise<void>((resolve) => { markEnteredRead = resolve; });
+    let activeReads = 0;
+    let maxActiveReads = 0;
+    getFull.mockImplementation(async () => {
+      activeReads++;
+      maxActiveReads = Math.max(maxActiveReads, activeReads);
+      markEnteredRead();
+      await readGate;
+      activeReads--;
+      return { contentType: 'text/plain', body: `corpo sintético ${BODY_MARKER}` };
+    });
+
+    const security = new AnalyzeEmailSecurityUseCase();
+    const manual = security.execute(undefined, 'manual');
+    await enteredRead;
+    const auto = security.execute(MESSAGE_ID, 'auto', {
+      shouldRun: async () => !(await autoAnalysisStateRepo.isStageTerminal(HEADER_ID, 'security', HEADER.folder.accountId)),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    releaseRead();
+    const [manualOutcome, autoOutcome] = await Promise.all([manual, auto]);
+
+    expect(manualOutcome).toEqual({ outcome: 'success', messageId: MESSAGE_ID });
+    expect(autoOutcome).toEqual({ outcome: 'skipped' });
+    expect(maxActiveReads).toBe(1);
+    expect(getFull).toHaveBeenCalledTimes(1);
+
+    const freshManual = await security.execute(undefined, 'manual');
+    expect(freshManual).toEqual({ outcome: 'success', messageId: MESSAGE_ID });
+    expect(getFull).toHaveBeenCalledTimes(2);
+  });
 });

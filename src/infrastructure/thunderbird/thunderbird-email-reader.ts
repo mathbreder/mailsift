@@ -167,6 +167,34 @@ export class ThunderbirdEmailReader {
   }
 
   /**
+   * Resolves the concrete Thunderbird message ID once: returns `messageId`
+   * directly when provided, or reads the active mail tab's selected message
+   * when omitted. Callers use this before acquiring per-message locks so
+   * toolbar/selection-fallback runs share the same guard as explicit-ID runs.
+   */
+  async resolveTargetMessageId(messageId?: number): Promise<Result<number>> {
+    if (messageId !== undefined) {
+      return ok(messageId);
+    }
+
+    try {
+      const headerResult = await this.resolveHeader(undefined);
+      if (!headerResult.success) {
+        return headerResult;
+      }
+      if (typeof headerResult.value.id !== 'number') {
+        return fail(new NoMessageSelectedError());
+      }
+      return ok(headerResult.value.id);
+    } catch (error) {
+      if (error instanceof Error) {
+        return fail(error);
+      }
+      return fail(new Error('Unknown error while reading the email.'));
+    }
+  }
+
+  /**
    * Resolves the target message header: either the message explicitly
    * identified by `messageId`, or, when omitted, whatever is currently
    * selected in the active mail tab. Shared by `getSelectedEmail` and
