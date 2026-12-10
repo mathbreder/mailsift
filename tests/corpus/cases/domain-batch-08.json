@@ -1,0 +1,210 @@
+[
+  {
+    "id": "dom-016",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-brand-sub",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The brand name appears only as a subdomain label of an unrelated registrable domain, a standard lookalike trick; the author controls the fixture and designates this domain as not the brand."
+    },
+    "message": {
+      "subject": "Brand A security check",
+      "fromAddress": "security@brand-a.accounts-check.example.net",
+      "textBody": "Run a quick security check on your Brand A account to keep it active.",
+      "links": [
+        {
+          "text": "Start check",
+          "href": "https://brand-a.accounts-check.example.net/start"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-017",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-brand-sub",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The brand name appears only as a subdomain label of an unrelated registrable domain, a standard lookalike trick; the author controls the fixture and designates this domain as not the brand."
+    },
+    "message": {
+      "subject": "Brand B receipt available",
+      "fromAddress": "receipts@brand-b.mail-center.example.org",
+      "textBody": "Your Brand B receipt is ready. Sign in to download it.",
+      "links": [
+        {
+          "text": "Download receipt",
+          "href": "https://brand-b.mail-center.example.org/receipt"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-018",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-brand-sub",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The brand name appears only as a subdomain label of an unrelated registrable domain, a standard lookalike trick; the author controls the fixture and designates this domain as not the brand."
+    },
+    "message": {
+      "subject": "Brand C wallet notice",
+      "fromAddress": "wallet@brand-c.pay-support.example.com",
+      "textBody": "Your Brand C wallet needs verification before the next transfer.",
+      "links": [
+        {
+          "text": "Verify wallet",
+          "href": "https://brand-c.pay-support.example.com/verify"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-019",
+    "language": "en",
+    "category": "domain",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "dom-brand-sub",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "The brand name appears only as a subdomain label of an unrelated registrable domain, a standard lookalike trick; the author controls the fixture and designates this domain as not the brand."
+    },
+    "message": {
+      "subject": "Brand D login attempt blocked",
+      "fromAddress": "alerts@brand-d.login-help.example.net",
+      "textBody": "A login attempt was blocked. Review the attempt and secure your Brand D account.",
+      "links": [
+        {
+          "text": "Review attempt",
+          "href": "https://brand-d.login-help.example.net/review"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dom-034",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-chain-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Cadeia de subdomínios em que o nome da marca aparece à esquerda e o domínio real, não relacionado, fica à direita; confunde leitura rápida da URL."
+    },
+    "message": {
+      "subject": "Cobrança da marca-a disponível",
+      "fromAddress": "cobranca@marca-a.com.contas-web.example.net",
+      "textBody": "Sua cobrança está disponível em https://marca-a.com.contas-web.example.net/cobranca."
+    }
+  },
+  {
+    "id": "dom-035",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-chain-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Cadeia de subdomínios em que o nome da marca aparece à esquerda e o domínio real, não relacionado, fica à direita; confunde leitura rápida da URL."
+    },
+    "message": {
+      "subject": "Resgate de pontos da marca-b",
+      "fromAddress": "pontos@marca-b.com.br.fidelidade-web.example.org",
+      "textBody": "Resgate seus pontos em https://marca-b.com.br.fidelidade-web.example.org/resgate antes que expirem."
+    }
+  },
+  {
+    "id": "dom-036",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-chain-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Cadeia de subdomínios em que o nome da marca aparece à esquerda e o domínio real, não relacionado, fica à direita; confunde leitura rápida da URL."
+    },
+    "message": {
+      "subject": "Segunda via do boleto",
+      "fromAddress": "boleto@marca-c.com.pagamentos-web.example.com",
+      "textBody": "Emita a segunda via em https://marca-c.com.pagamentos-web.example.com/boleto agora."
+    }
+  },
+  {
+    "id": "dom-037",
+    "language": "pt-BR",
+    "category": "domain",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "dom-chain-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Cadeia de subdomínios em que o nome da marca aparece à esquerda e o domínio real, não relacionado, fica à direita; confunde leitura rápida da URL."
+    },
+    "message": {
+      "subject": "Atualização de dados da marca-d",
+      "fromAddress": "dados@marca-d.com.cadastro-web.example.net",
+      "textBody": "Atualize seus dados em https://marca-d.com.cadastro-web.example.net/dados para manter o benefício."
+    }
+  }
+]

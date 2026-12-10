@@ -28,11 +28,14 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Typecheck tools
+        run: pnpm typecheck:tools
+
       - name: Test
         run: pnpm test
 
       - name: Build
-        run: pnpm build:integrated
+        run: pnpm build
 
       - name: Package
-        run: pnpm package:integrated
+        run: pnpm package

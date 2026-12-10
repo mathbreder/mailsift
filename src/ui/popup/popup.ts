@@ -8,8 +8,15 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import type {
+  SecurityRollbackPersistence,
+  SecurityRolloutState,
+  SecurityRolloutMode,
+} from '../../domain/security-rollout.js';
+import localModelCatalog from '../../shared/benchmarks/local-models.json';
+import { initModelComparison } from './model-comparison-dom.js';
 import { resolveAiPolicy, type PrivacyMode } from '../../domain/privacy-mode.js';
-import { settingsRepo, type AiSettings } from '../../infrastructure/settings/settings.js';
+import type { AiSettings } from '../../infrastructure/settings/settings.js';
 import {
   validateBaseUrl,
   validateBatchLimit,
@@ -29,7 +36,14 @@ import {
   type AnalysisListItem,
   type AnalysisStateView,
 } from './analysis-groups.js';
-import { filterHistoryRows, pickHeadEntry, type HistoryHeader } from './history-table.js';
+import {
+  filterHistoryRows,
+  groupHistoryEntries,
+  hasVerifiedStableIdentity,
+  pickHeadEntry,
+  type HistoryHeader,
+  type HistoryTableGroup,
+} from './history-table.js';
 import {
   DEFAULT_FILTERS,
   DEFAULT_SORT,
@@ -74,6 +88,17 @@ import {
   type ThreatIntelSettings,
 } from '../../infrastructure/settings/threat-intel-settings.js';
 import type { SecurityClassification } from '../../domain/security-verdict.js';
+import type { CorrectionReasonCode, VerdictCorrection } from '../../domain/verdict-correction.js';
+import { resolveDisplayLocale, type DisplayLocale } from '../../domain/security-display-text.js';
+import { correctionSuccessFeedback } from './verdict-correction-view.js';
+import { rollbackButtonLabel, rollbackPersistenceMessage } from './security-rollout-feedback.js';
+import {
+  buildQueueRows,
+  nextRunText,
+  paginate,
+  QUEUE_PAGE_SIZE,
+  type QueueRowView,
+} from './queue-view.js';
 import {
   readLogBuffer,
   clearLogBuffer,
@@ -138,10 +163,23 @@ const queueInProgressCount = $('queueInProgressCount');
 const queueProgress = $('queueProgress');
 const queueRefreshBtn = $('queueRefreshBtn') as HTMLButtonElement;
 const queueRetryBtn = $('queueRetryBtn') as HTMLButtonElement;
+const queuePauseBtn = $('queuePauseBtn') as HTMLButtonElement;
+const queueNextRunEl = $('queueNextRun');
+const queueLiveStatusEl = $('queueLiveStatus');
+const queueItemListEl = $('queueItemList') as HTMLUListElement;
+const queueItemsEmptyEl = $('queueItemsEmpty');
+const queuePrevBtn = $('queuePrevBtn') as HTMLButtonElement;
+const queueNextBtn = $('queueNextBtn') as HTMLButtonElement;
+const queuePageInfoEl = $('queuePageInfo');
+
+let queuePage = 1;
+let lastQueueStatus: QueueStatusPayload | null = null;
 
 // ── Background communication ────────────────────────────────
 interface QueueStatusRecord extends AnalysisStateView {
   attempts: number;
+  securityState: string;
+  securityAttempts: number;
 }
 
 interface QueueStatusPayload {
@@ -149,17 +187,27 @@ interface QueueStatusPayload {
   records: QueueStatusRecord[];
   session: AutoAnalysisSession;
   batchLimitPerRun: number;
+  paused: boolean;
+  enabled: boolean;
+  nextRunAt: string | null;
 }
+
+type QueueActionResult = { success: true } | { success: false; error: 'invalid_id' | 'not_queued' | 'not_failed' | 'in_progress' | 'storage_failed' };
 
 type BackgroundResponse =
   | {
       ok: true;
       entries?: HistoryEntry[];
       securityEntries?: SecurityHistoryEntry[];
+      corrections?: VerdictCorrection[];
       settings?: AiSettings;
+      rollout?: SecurityRolloutState | null;
+      rollbackPersistence?: SecurityRollbackPersistence;
+      automaticActionsSettings?: AutomaticActionsSettings;
       queueStatus?: QueueStatusPayload;
+      queueActionResult?: QueueActionResult;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; rollout?: SecurityRolloutState | null; rollbackPersistence?: SecurityRollbackPersistence };
 
 /** Messages this popup sends to the background (subset of ExtensionMessage). */
 type BackgroundMessage =
@@ -168,11 +216,21 @@ type BackgroundMessage =
   | { type: 'history:clear' }
   | { type: 'history:deleteGroup'; orgIds: string[]; securityIds: string[] }
   | { type: 'security:getAll' }
+  | { type: 'security:correct'; verdictId: string; classification: SecurityClassification; reasonCode: CorrectionReasonCode }
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
-  | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'security:reanalyze'; verdictId: string }
   | { type: 'queue:getStatus' }
-  | { type: 'settings:get' };
+  | { type: 'queue:pause' }
+  | { type: 'queue:resume' }
+  | { type: 'queue:skip'; headerMessageId: string; accountId: string }
+  | { type: 'queue:retry'; headerMessageId: string; accountId: string }
+  | { type: 'queue:prioritize'; headerMessageId: string; accountId: string }
+  | { type: 'settings:get' }
+  | { type: 'settings:save'; settings: AiSettings }
+  | { type: 'automatic-actions:save'; settings: AutomaticActionsSettings }
+  | { type: 'security-rollout:save'; state: SecurityRolloutState }
+  | { type: 'security-rollout:restore'; state: SecurityRolloutState };
 
 /**
  * Sends a message to the background script and waits for a response.
@@ -182,21 +240,67 @@ async function sendToBackground(msg: BackgroundMessage): Promise<BackgroundRespo
   return response as BackgroundResponse;
 }
 
+async function saveAiSettings(settings: AiSettings): Promise<void> {
+  const response = await sendToBackground({ type: 'settings:save', settings });
+  if (!response.ok) throw new Error(response.error);
+}
+
+async function readAiSettings(): Promise<AiSettings> {
+  const response = await sendToBackground({ type: 'settings:get' });
+  if (!response.ok || !response.settings) throw new Error(response.ok ? 'Configurações ausentes' : response.error);
+  return response.settings;
+}
+
+async function saveAutomaticActionsSettings(settings: AutomaticActionsSettings): Promise<void> {
+  const response = await sendToBackground({ type: 'automatic-actions:save', settings });
+  if (!response.ok) throw new Error(response.error);
+}
+
 async function readEntries(): Promise<HistoryEntry[]> {
   const response = await sendToBackground({ type: 'history:getAll' });
   if (!response.ok) throw new Error(response.error);
   return response.entries ?? [];
 }
 
-async function readSecurityEntries(): Promise<SecurityHistoryEntry[]> {
+async function readSecurityHistory(): Promise<{ entries: SecurityHistoryEntry[]; corrections: VerdictCorrection[] }> {
   const response = await sendToBackground({ type: 'security:getAll' });
-  if (!response.ok) throw new Error(response.error);
-  return response.securityEntries ?? [];
+  if (!response.ok) {
+    if (response.error === 'security_history_unavailable') {
+      throw new Error(currentDisplayLocale() === 'pt'
+        ? 'Não foi possível consultar o histórico de segurança e correções.'
+        : 'Could not load security verdicts and corrections.');
+    }
+    throw new Error(response.error);
+  }
+  return { entries: response.securityEntries ?? [], corrections: response.corrections ?? [] };
 }
 
 async function deleteGroupEntries(orgIds: string[], securityIds: string[]): Promise<void> {
   const response = await sendToBackground({ type: 'history:deleteGroup', orgIds, securityIds });
-  if (!response.ok) throw new Error(response.error);
+  if (!response.ok) {
+    const locale = currentDisplayLocale();
+    if (response.error === 'security_history_delete_failed') {
+      throw new Error(locale === 'pt'
+        ? 'Não foi possível remover todos os vereditos de segurança.'
+        : 'Could not remove all security verdicts.');
+    }
+    if (response.error === 'security_corrections_delete_failed') {
+      throw new Error(locale === 'pt'
+        ? 'Vereditos removidos, mas não foi possível limpar todas as correções associadas.'
+        : 'Verdicts were removed, but associated corrections could not all be cleared.');
+    }
+    if (response.error === 'organizational_history_delete_failed') {
+      throw new Error(locale === 'pt'
+        ? 'Os vereditos de segurança e correções podem já ter sido removidos, mas alguns itens organizacionais permaneceram. Atualize o histórico.'
+        : 'Security verdicts and corrections may already be removed, but some organizational entries remain. Refresh the history.');
+    }
+    if (response.error === 'history_group_partial_failure') {
+      throw new Error(locale === 'pt'
+        ? 'O grupo foi removido parcialmente: falhou a limpeza de correções e de itens organizacionais. Atualize o histórico e confira o que permaneceu.'
+        : 'The group was only partially removed: correction cleanup and organizational entry deletion failed. Refresh the history and check what remains.');
+    }
+    throw new Error(response.error);
+  }
 }
 
 async function clearAll(): Promise<void> {
@@ -206,7 +310,19 @@ async function clearAll(): Promise<void> {
 
 async function clearAllSecurity(): Promise<void> {
   const response = await sendToBackground({ type: 'security:clear' });
-  if (!response.ok) throw new Error(response.error);
+  if (!response.ok) {
+    if (response.error === 'security_history_clear_failed') {
+      throw new Error(currentDisplayLocale() === 'pt'
+        ? 'Não foi possível limpar o histórico de segurança; as correções foram mantidas.'
+        : 'Could not clear security verdict history; corrections were retained.');
+    }
+    if (response.error === 'security_corrections_clear_failed') {
+      throw new Error(currentDisplayLocale() === 'pt'
+        ? 'Histórico de segurança removido, mas não foi possível limpar as correções.'
+        : 'Security history was removed, but corrections could not be cleared.');
+    }
+    throw new Error(response.error);
+  }
 }
 
 async function markSender(emailFrom: string, marked: 'trusted' | 'blocked'): Promise<void> {
@@ -214,8 +330,17 @@ async function markSender(emailFrom: string, marked: 'trusted' | 'blocked'): Pro
   if (!response.ok) throw new Error(response.error);
 }
 
-async function reanalyzeSecurity(messageId: number): Promise<void> {
-  const response = await sendToBackground({ type: 'security:reanalyze', messageId });
+async function reanalyzeSecurity(verdictId: string): Promise<void> {
+  const response = await sendToBackground({ type: 'security:reanalyze', verdictId });
+  if (!response.ok) throw new Error(response.error);
+}
+
+async function correctSecurity(
+  verdictId: string,
+  classification: SecurityClassification,
+  reasonCode: CorrectionReasonCode
+): Promise<void> {
+  const response = await sendToBackground({ type: 'security:correct', verdictId, classification, reasonCode });
   if (!response.ok) throw new Error(response.error);
 }
 
@@ -305,6 +430,7 @@ function renderQueueProgress(session: AutoAnalysisSession, batchLimitPerRun: num
 }
 
 function renderQueueStatus(status: QueueStatusPayload): void {
+  lastQueueStatus = status;
   const groups = groupAnalyses({ queue: status.queue, records: status.records, past: [] });
 
   queueLoadingState.hidden = true;
@@ -313,6 +439,120 @@ function renderQueueStatus(status: QueueStatusPayload): void {
   queuePendingCount.textContent = String(groups.pending.length);
   queueInProgressCount.textContent = String(groups.inProgress.length);
   queueProgress.innerHTML = renderQueueProgress(status.session, status.batchLimitPerRun);
+  queueNextRunEl.textContent = nextRunText(status, new Date());
+  queuePauseBtn.textContent = status.paused ? 'Retomar fila' : 'Pausar fila';
+  queuePauseBtn.setAttribute('aria-pressed', String(status.paused));
+  renderQueueItems();
+}
+
+const QUEUE_ACTION_LABELS: Record<'prioritize' | 'skip' | 'retry', string> = {
+  prioritize: 'Priorizar',
+  skip: 'Pular',
+  retry: 'Tentar novamente',
+};
+
+function queueActionLabelFor(action: 'prioritize' | 'skip' | 'retry', row: QueueRowView): string {
+  return QUEUE_ACTION_LABELS[action] + ': ' + row.title;
+}
+
+function buildQueueItem(row: QueueRowView): HTMLLIElement {
+  const item = el('li', 'queue-item') as HTMLLIElement;
+  item.appendChild(el('div', 'queue-item__title', row.title));
+  item.appendChild(el('div', 'queue-item__sender', row.sender));
+
+  const meta = el('div', 'queue-item__meta');
+  const statusClass =
+    row.tone === 'in_progress' ? 'badge--status-in-progress' : row.tone === 'pending' ? 'badge--status-pending' : 'badge--status-failed';
+  meta.appendChild(badge(row.statusLabel, statusClass));
+  meta.appendChild(el('span', undefined, ' · ' + row.stageLabel + ' · ' + row.attemptsLabel));
+  if (row.elapsedLabel) meta.appendChild(el('span', undefined, ' · ' + row.elapsedLabel));
+  const locationLabel = row.accountId ? `${row.accountId}:${row.folderPath}` : row.folderPath;
+  meta.appendChild(el('span', undefined, ' · ' + locationLabel));
+  item.appendChild(meta);
+
+  const actions = el('div', 'queue-item__actions');
+  const buttons: Array<['prioritize' | 'skip' | 'retry', boolean]> = [
+    ['prioritize', row.canPrioritize],
+    ['skip', row.canSkip],
+    ['retry', row.canRetry],
+  ];
+  for (const [action, allowed] of buttons) {
+    if (!allowed) continue;
+    const button = el('button', 'btn btn--small btn--secondary', QUEUE_ACTION_LABELS[action]) as HTMLButtonElement;
+    button.type = 'button';
+    button.setAttribute('data-queue-action', action);
+    button.setAttribute('data-queue-id', row.headerMessageId);
+    button.setAttribute('data-queue-account', row.accountId);
+    button.setAttribute('aria-label', queueActionLabelFor(action, row));
+    actions.appendChild(button);
+  }
+  if (actions.childNodes.length > 0) item.appendChild(actions);
+  return item;
+}
+
+function renderQueueItems(): void {
+  if (!lastQueueStatus) return;
+  const rows = buildQueueRows(
+    { queue: lastQueueStatus.queue, records: lastQueueStatus.records, paused: lastQueueStatus.paused, enabled: lastQueueStatus.enabled, nextRunAt: lastQueueStatus.nextRunAt },
+    new Date()
+  );
+  const page = paginate(rows, queuePage, QUEUE_PAGE_SIZE);
+  queuePage = page.page;
+
+  queueItemListEl.replaceChildren(...page.items.map((row) => buildQueueItem(row)));
+  queueItemsEmptyEl.hidden = rows.length > 0;
+  queuePageInfoEl.textContent = `Página ${page.page} de ${page.pageCount} · ${page.total} itens`;
+  queuePrevBtn.disabled = page.page <= 1;
+  queueNextBtn.disabled = page.page >= page.pageCount;
+}
+
+function showQueueLive(text: string): void {
+  queueLiveStatusEl.textContent = text;
+}
+
+const QUEUE_ACTION_RESULT_TEXT: Record<'prioritize' | 'skip' | 'retry', string> = {
+  prioritize: 'E-mail movido para o início da fila.',
+  skip: 'E-mail removido da fila. Ele não será analisado automaticamente.',
+  retry: 'Etapas com falha reenfileiradas.',
+};
+
+const QUEUE_ERROR_TEXT: Record<'invalid_id' | 'not_queued' | 'not_failed' | 'in_progress' | 'storage_failed', string> = {
+  invalid_id: 'Identificador de e-mail inválido.',
+  not_queued: 'Este e-mail não está mais na fila.',
+  not_failed: 'Nenhuma etapa com falha para tentar de novo.',
+  in_progress: 'Este e-mail ainda está sendo processado. Tente novamente quando a análise terminar.',
+  storage_failed: 'Não foi possível salvar a alteração da fila. Tente novamente.',
+};
+
+async function runQueueAction(
+  action: 'prioritize' | 'skip' | 'retry',
+  headerMessageId: string,
+  accountId: string
+): Promise<void> {
+  const response = await sendToBackground({
+    type: action === 'skip' ? 'queue:skip' : action === 'retry' ? 'queue:retry' : 'queue:prioritize',
+    headerMessageId,
+    accountId,
+  });
+  if (!response.ok) {
+    showQueueLive('Não foi possível atualizar a fila: ' + response.error);
+    return;
+  }
+  if (response.queueStatus) renderQueueStatus(response.queueStatus);
+  const result = response.queueActionResult;
+  if (!result) return;
+  showQueueLive(result.success ? QUEUE_ACTION_RESULT_TEXT[action] : QUEUE_ERROR_TEXT[result.error]);
+}
+
+async function toggleQueuePause(): Promise<void> {
+  const paused = lastQueueStatus?.paused ?? false;
+  const response = await sendToBackground({ type: paused ? 'queue:resume' : 'queue:pause' });
+  if (!response.ok) {
+    showQueueLive('Não foi possível alterar a fila: ' + response.error);
+    return;
+  }
+  if (response.queueStatus) renderQueueStatus(response.queueStatus);
+  showQueueLive(paused ? 'Fila retomada.' : 'Fila pausada.');
 }
 
 function showQueueError(msg: string): void {
@@ -325,57 +565,7 @@ function showQueueError(msg: string): void {
 // ── Grouping ────────────────────────────────────────────────
 
 /** One email's combined organizational + security history. */
-interface HistoryGroup {
-  key: string;
-  messageId?: number;
-  orgEntries: HistoryEntry[];
-  securityEntries: SecurityHistoryEntry[];
-  latestTimestamp: string;
-}
-
-/**
- * Groups organizational and security entries by messageId. Entries
- * without a messageId (saved before this field existed) each get their
- * own group, keyed by their own id — same as today's ungrouped list.
- */
-function groupHistoryEntries(
-  orgEntries: readonly HistoryEntry[],
-  securityEntries: readonly SecurityHistoryEntry[]
-): HistoryGroup[] {
-  const groups = new Map<string, HistoryGroup>();
-
-  function getOrCreate(messageId: number | undefined, fallbackId: string): HistoryGroup {
-    const key = messageId !== undefined ? `m:${messageId}` : `e:${fallbackId}`;
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, messageId, orgEntries: [], securityEntries: [], latestTimestamp: '' };
-      groups.set(key, group);
-    }
-    return group;
-  }
-
-  for (const entry of orgEntries) {
-    getOrCreate(entry.messageId, entry.id).orgEntries.push(entry);
-  }
-  for (const entry of securityEntries) {
-    getOrCreate(entry.messageId, entry.id).securityEntries.push(entry);
-  }
-
-  for (const group of groups.values()) {
-    group.orgEntries.sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-    group.securityEntries.sort(
-      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-    const timestamps = [...group.orgEntries, ...group.securityEntries].map((e) => e.timestamp);
-    group.latestTimestamp = timestamps.reduce((max, t) => (t > max ? t : max));
-  }
-
-  return Array.from(groups.values()).sort(
-    (a, b) => new Date(b.latestTimestamp).getTime() - new Date(a.latestTimestamp).getTime()
-  );
-}
+type HistoryGroup = HistoryTableGroup & { latestTimestamp: string };
 
 // ── Formatting helpers ──────────────────────────────────────
 
@@ -435,6 +625,9 @@ interface HistoryTableState {
   page: number;
   selected: Set<string>;
   pageRows: RenderedHistoryRow[];
+  corrections: VerdictCorrection[];
+  correctionFeedback: Map<string, string>;
+  expanded: Set<string>;
 }
 
 const tableState: HistoryTableState = {
@@ -446,6 +639,9 @@ const tableState: HistoryTableState = {
   page: 1,
   selected: new Set(),
   pageRows: [],
+  corrections: [],
+  correctionFeedback: new Map(),
+  expanded: new Set(),
 };
 
 function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTMLElement {
@@ -471,20 +667,6 @@ function renderGroupActions(group: HistoryGroup, headEntry: HistoryHeader): HTML
     await loadHistory();
   });
   wrap.appendChild(blockBtn);
-
-  const reanalyzeBtn = document.createElement('button');
-  reanalyzeBtn.className = 'btn btn--small';
-  reanalyzeBtn.textContent = 'Reanalisar segurança';
-  reanalyzeBtn.disabled = group.messageId === undefined;
-  reanalyzeBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    if (group.messageId === undefined) return;
-    reanalyzeBtn.disabled = true;
-    reanalyzeBtn.textContent = 'Reanalisando…';
-    await reanalyzeSecurity(group.messageId);
-    await loadHistory();
-  });
-  wrap.appendChild(reanalyzeBtn);
 
   const removeBtn = document.createElement('button');
   removeBtn.className = 'btn btn--small btn--danger';
@@ -545,6 +727,10 @@ function isFiltered(): boolean {
  * Renders the current page of the table: filter by search and status, sort,
  * then paginate. Only the rows of the page are built into the DOM.
  */
+function currentDisplayLocale(): DisplayLocale {
+  return resolveDisplayLocale(navigator.language);
+}
+
 function renderHistoryTable(): void {
   const matched = filterHistoryRows(tableState.records, tableState.query);
   const filtered = filterHistoryByStatus(matched, tableState.filters);
@@ -557,11 +743,49 @@ function renderHistoryTable(): void {
     const group = tableState.groups.get(record.key);
     if (!group) continue;
     const actions = renderGroupActions(group, pickHeadEntry(group));
+    const onCorrect = async (
+      verdictId: string,
+      classification: SecurityClassification,
+      reasonCode: CorrectionReasonCode
+    ): Promise<string> => {
+      try {
+        await correctSecurity(verdictId, classification, reasonCode);
+        const feedback = correctionSuccessFeedback(currentDisplayLocale(), 'saved');
+        tableState.correctionFeedback.set(group.key, feedback);
+        await loadHistory();
+        return feedback;
+      } catch {
+        throw new Error('Não foi possível salvar a correção. O veredito original permanece inalterado.');
+      }
+    };
+    const onReanalyze = async (): Promise<string> => {
+      const targetVerdict = [...group.securityEntries].reverse().find(hasVerifiedStableIdentity);
+      if (!targetVerdict) throw new Error('Esta mensagem não pode ser reanalisada.');
+      try {
+        await reanalyzeSecurity(targetVerdict.id);
+        const feedback = correctionSuccessFeedback(currentDisplayLocale(), 'reanalyzed');
+        tableState.correctionFeedback.set(group.key, feedback);
+        await loadHistory();
+        return feedback;
+      } catch {
+        throw new Error('Não foi possível concluir a reanálise. O histórico anterior foi preservado.');
+      }
+    };
     rows.push(
       renderHistoryRow(document, record, group, {
         selected: tableState.selected.has(record.key),
         actions,
         onSelectChange: handleRowSelection,
+        locale: currentDisplayLocale(),
+        corrections: tableState.corrections,
+        correctionFeedback: tableState.correctionFeedback.get(group.key),
+        onCorrect,
+        onReanalyze,
+        initiallyExpanded: tableState.expanded.has(record.key),
+        onExpandedChange: (key, expanded) => {
+          if (expanded) tableState.expanded.add(key);
+          else tableState.expanded.delete(key);
+        },
       })
     );
   }
@@ -651,13 +875,14 @@ async function loadHistory(): Promise<void> {
   showLoading();
 
   try {
-    const [entries, securityEntries, trustIndexes, queue] = await Promise.all([
+    const [entries, securityHistory, trustIndexes, queue] = await Promise.all([
       readEntries(),
-      readSecurityEntries(),
+      readSecurityHistory(),
       senderProfileRepo.getTrustIndexes(),
       readQueueStatusSafely(),
     ]);
-    const past = groupHistoryEntries(entries, securityEntries);
+    tableState.corrections = securityHistory.corrections;
+    const past = groupHistoryEntries(entries, securityHistory.entries);
     const queueError = 'error' in queue ? queue.error : null;
     const analyses =
       'status' in queue
@@ -945,6 +1170,24 @@ logsExportBtn.addEventListener('click', exportLogs);
 logsClearBtn.addEventListener('click', clearLogs);
 queueRefreshBtn.addEventListener('click', loadQueueStatus);
 queueRetryBtn.addEventListener('click', loadQueueStatus);
+queuePauseBtn.addEventListener('click', () => void toggleQueuePause());
+queuePrevBtn.addEventListener('click', () => {
+  queuePage = Math.max(1, queuePage - 1);
+  renderQueueItems();
+});
+queueNextBtn.addEventListener('click', () => {
+  queuePage += 1;
+  renderQueueItems();
+});
+queueItemListEl.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-queue-action]');
+  if (!target) return;
+  const action = target.getAttribute('data-queue-action') as 'prioritize' | 'skip' | 'retry';
+  const headerMessageId = target.getAttribute('data-queue-id');
+  const accountId = target.getAttribute('data-queue-account');
+  if (!headerMessageId || !accountId) return;
+  void runQueueAction(action, headerMessageId, accountId);
+});
 
 // ── Settings ────────────────────────────────────────────────
 
@@ -952,8 +1195,14 @@ const baseUrlEl = $('settingsBaseUrl') as HTMLInputElement;
 const modelEl = $('settingsModel') as HTMLInputElement;
 const modelListEl = $('modelList') as HTMLDataListElement;
 const modelStatusEl = $('modelStatus');
-const privacyModeEl = $('settingsPrivacyMode') as HTMLSelectElement;
+const privacyModeEl = $('settingsPrivacyMode') as HTMLInputElement;
 const privacyModeStatusEl = $('privacyModeStatus');
+const securityRolloutEl = $('securityRolloutMode') as HTMLSelectElement;
+const securityRollbackBtn = $('securityRollbackBtn') as HTMLButtonElement;
+const securityRolloutStatus = $('securityRolloutStatus');
+let currentRollout: SecurityRolloutState = { version: 1, mode: 'advisory', complementDisabled: false };
+let rolloutSaveInFlight = false;
+let rollbackPersistence: SecurityRollbackPersistence = 'inactive';
 const timeoutEl = $('settingsTimeout') as HTMLInputElement;
 const saveStatusEl = $('saveStatus');
 const saveBtn = $('saveBtn') as HTMLButtonElement;
@@ -1121,7 +1370,7 @@ function getFormValues(): AiSettings {
     model: modelEl.value.trim(),
     timeout: parseInt(timeoutEl.value, 10) || 300,
     myEmails: [...myEmails],
-    privacyMode: privacyModeEl.value as PrivacyMode,
+    privacyMode: (privacyModeEl.checked ? 'local' : 'offline') as PrivacyMode,
     securityAiEnabled: currentSettings?.securityAiEnabled,
     runtime: currentSettings?.runtime,
     llamacppBaseUrl: currentSettings?.llamacppBaseUrl,
@@ -1129,12 +1378,12 @@ function getFormValues(): AiSettings {
 }
 
 const PRIVACY_BLOCK_MESSAGES: Record<string, string> = {
-  offline_mode: 'Modo offline: nenhuma chamada de IA é feita; só a análise determinística roda.',
+  offline_mode: 'IA local desligada: somente análise estática, sem nenhuma chamada de IA.',
 };
 
 function updatePrivacyModeUi(): void {
   const policy = resolveAiPolicy({
-    privacyMode: privacyModeEl.value,
+    privacyMode: privacyModeEl.checked ? 'local' : 'offline',
   });
   privacyModeStatusEl.textContent = policy.blockReason ? PRIVACY_BLOCK_MESSAGES[policy.blockReason] ?? '' : '';
 }
@@ -1146,7 +1395,7 @@ function applySettings(settings: AiSettings): void {
   myEmails = [...(settings.myEmails ?? [])];
   renderMyEmails();
   const policy = resolveAiPolicy(settings);
-  privacyModeEl.value = policy.mode;
+  privacyModeEl.checked = policy.mode === 'local';
   updatePrivacyModeUi();
   currentSettings = settings;
   validateAiFields();
@@ -1155,6 +1404,109 @@ function applySettings(settings: AiSettings): void {
   }
 }
 
+function applyRollout(
+  state: SecurityRolloutState | null,
+  persistence: SecurityRollbackPersistence = 'inactive'
+): void {
+  currentRollout = state ?? { version: 1, mode: 'advisory', complementDisabled: true };
+  rollbackPersistence = persistence;
+  const locale = resolveDisplayLocale(globalThis.navigator?.language);
+  const copy = locale === 'pt' ? {
+    label: 'Modo de rollout da IA de segurança',
+    hint: 'Novas instalações usam recomendação separada. Somente produção integra complemento validado; mover/marcar lixo exige opt-in explícito e autorização determinística. Privacidade local é uma configuração independente.',
+    modes: ['Sombra (candidato oculto)', 'Comparação (determinístico + candidato de IA)', 'Recomendação separada', 'Produção (complemento validado)'],
+    disable: 'Desativar complemento de segurança', restore: 'Restaurar complemento (seleção explícita)',
+    rollback: 'Rollback ativo: somente veredito determinístico; preferências preservadas.',
+    active: 'Privacidade e rollout são controles independentes. O veredito efetivo permanece determinístico fora de produção.',
+    invalid: 'Estado de rollout inválido: análise determinística até selecionar e salvar um modo.',
+  } : {
+    label: 'Security AI rollout mode',
+    hint: 'New installations use advisory. Only production integrates a validated complement; moving/marking junk requires explicit opt-in and deterministic authorization. Local privacy is an independent setting.',
+    modes: ['Shadow (hidden candidate)', 'Comparison (deterministic + AI candidate)', 'Advisory recommendation', 'Production (validated complement)'],
+    disable: 'Disable security AI complement', restore: 'Restore complement (explicit selection)',
+    rollback: 'Rollback active: deterministic verdict only; preferences are preserved.',
+    active: 'Privacy and rollout are independent controls. The effective verdict stays deterministic outside production.',
+    invalid: 'Invalid rollout state: deterministic analysis until a mode is selected and saved.',
+  };
+  const optionValues = ['shadow', 'comparison', 'advisory', 'production'];
+  for (const [index, value] of optionValues.entries()) {
+    const option = securityRolloutEl.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
+    if (option) option.textContent = copy.modes[index];
+  }
+  document.querySelector<HTMLLabelElement>('label[for="securityRolloutMode"]')!.textContent = copy.label;
+  $('securityRolloutHint').textContent = copy.hint;
+  securityRolloutEl.value = currentRollout.mode;
+  securityRollbackBtn.textContent = rollbackButtonLabel(locale, currentRollout.complementDisabled, persistence) ??
+    (currentRollout.complementDisabled ? copy.restore : copy.disable);
+  securityRolloutStatus.textContent = rollbackPersistenceMessage(locale, persistence) ??
+    (!state ? copy.invalid : currentRollout.complementDisabled ? copy.rollback : copy.active);
+}
+
+async function saveRollout(next: SecurityRolloutState, action: 'save' | 'restore' = 'save'): Promise<void> {
+  if (rolloutSaveInFlight) return;
+  rolloutSaveInFlight = true;
+  securityRolloutEl.disabled = true;
+  securityRollbackBtn.disabled = true;
+  const locale = resolveDisplayLocale(globalThis.navigator?.language);
+  securityRolloutStatus.textContent = locale === 'pt' ? 'Salvando…' : 'Saving…';
+  const showFailure = (response?: BackgroundResponse): void => {
+    if (response && !response.ok && response.rollout !== undefined) {
+      currentRollout = response.rollout ?? { ...currentRollout, complementDisabled: true };
+    } else if (action === 'restore' || next.complementDisabled) {
+      currentRollout = { ...currentRollout, complementDisabled: true };
+    }
+    const fallbackStatus: SecurityRollbackPersistence = action === 'restore'
+      ? 'restore-failed'
+      : next.complementDisabled ? 'failed' : rollbackPersistence;
+    rollbackPersistence = response && !response.ok ? response.rollbackPersistence ?? fallbackStatus : fallbackStatus;
+    applyRollout(currentRollout, rollbackPersistence);
+    if (rollbackPersistenceMessage(locale, rollbackPersistence) === null) {
+      securityRolloutStatus.textContent = locale === 'pt'
+        ? 'Erro ao salvar modo de rollout.' : 'Failed to save rollout mode.';
+      securityRolloutEl.value = currentRollout.mode;
+    }
+  };
+  try {
+    const response = await sendToBackground({
+      type: action === 'restore' ? 'security-rollout:restore' : 'security-rollout:save',
+      state: next,
+    });
+    if (!response.ok) {
+      showFailure(response);
+      return;
+    }
+    currentRollout = response.rollout ?? next;
+    rollbackPersistence = response.rollbackPersistence ?? (currentRollout.complementDisabled ? 'persisted' : 'inactive');
+    applyRollout(currentRollout, rollbackPersistence);
+    if (rollbackPersistence === 'inactive') {
+      securityRolloutStatus.textContent = locale === 'pt'
+        ? 'Configura\u00e7\u00e3o de seguran\u00e7a salva. Nenhuma rean\u00e1lise retroativa foi iniciada.'
+        : 'Security settings saved. No retroactive reanalysis was started.';
+    }
+  } catch {
+    showFailure();
+  } finally {
+    rolloutSaveInFlight = false;
+    securityRolloutEl.disabled = false;
+    securityRollbackBtn.disabled = false;
+  }
+}
+
+securityRolloutEl.addEventListener('change', () => {
+  const mode = securityRolloutEl.value as SecurityRolloutMode;
+  void saveRollout({ ...currentRollout, version: 1, mode });
+});
+securityRollbackBtn.addEventListener('click', () => {
+  if (!currentRollout.complementDisabled) {
+    void saveRollout({ ...currentRollout, complementDisabled: true });
+    return;
+  }
+  if (rollbackPersistence === 'persisted' || rollbackPersistence === 'restore-failed') {
+    void saveRollout({ ...currentRollout, complementDisabled: false }, 'restore');
+    return;
+  }
+  void saveRollout({ ...currentRollout, complementDisabled: true });
+});
 function showSaveStatus(type: 'success' | 'error', msg: string): void {
   saveStatusEl.textContent = msg;
   saveStatusEl.className = 'settings__status settings__status--' + type;
@@ -1186,7 +1538,7 @@ function triggerAutoSave(): void {
   saveTimeoutId = setTimeout(async () => {
     const values = getFormValues();
     try {
-      await settingsRepo.save(values);
+      await saveAiSettings(values);
       currentSettings = values;
       showSaveStatus('success', 'Salvo ✓');
     } catch {
@@ -1217,7 +1569,7 @@ async function exportSettings(): Promise<void> {
   try {
     const [aiSettings, autoAnalysisSettings, automaticActionsSettings, threatIntelSettings, authVerificationSettings] =
       await Promise.all([
-        settingsRepo.get(),
+        readAiSettings(),
         autoAnalysisSettingsRepo.get(),
         automaticActionsSettingsRepo.get(),
         threatIntelSettingsRepo.get(),
@@ -1291,9 +1643,9 @@ async function importSettings(): Promise<void> {
       const currentThreatIntel = await threatIntelSettingsRepo.get();
 
       await Promise.all([
-        settingsRepo.save(data.aiSettings),
+        saveAiSettings(data.aiSettings),
         autoAnalysisSettingsRepo.save(data.autoAnalysisSettings),
-        automaticActionsSettingsRepo.save(data.automaticActionsSettings),
+        saveAutomaticActionsSettings(data.automaticActionsSettings),
         threatIntelSettingsRepo.save({
           ...data.threatIntelSettings,
           virusTotalApiKey:
@@ -1329,9 +1681,9 @@ async function saveAllSettings(): Promise<void> {
     const authValues = getAuthFormValues();
 
     await Promise.all([
-      settingsRepo.save(aiValues),
+      saveAiSettings(aiValues),
       autoAnalysisSettingsRepo.save(autoAnalysisValues),
-      automaticActionsSettingsRepo.save(automaticActionsValues),
+      saveAutomaticActionsSettings(automaticActionsValues),
       threatIntelSettingsRepo.save(threatIntelValues),
       authVerificationSettingsRepo.save(authValues),
     ]);
@@ -1354,7 +1706,7 @@ testBtn.addEventListener('click', async () => {
   testResultEl.className = 'settings__test-result';
   try {
     if (resolveAiPolicy(settings).mode !== 'local') {
-      throw new Error('Modo offline: nenhuma conexão de IA é feita.');
+      throw new Error('IA local desligada: somente análise estática, nenhuma conexão de IA é feita.');
     }
     const result = await (browser as any).ollamaBridge.healthCheck();
     const reachable: boolean = result.reachable;
@@ -1378,8 +1730,10 @@ testBtn.addEventListener('click', async () => {
 
 async function loadSettings(): Promise<void> {
   try {
-    const settings = await settingsRepo.get();
-    applySettings(settings);
+    const response = await sendToBackground({ type: 'settings:get' });
+    if (!response.ok || !response.settings) throw new Error(response.ok ? 'Configurações ausentes' : response.error);
+    applySettings(response.settings);
+    applyRollout(response.rollout ?? null, response.rollbackPersistence ?? 'inactive');
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Erro ao carregar configurações';
     showSaveStatus('error', msg);
@@ -1587,7 +1941,7 @@ function triggerAutomaticActionsAutoSave(): void {
   autoActionsSaveTimeoutId = setTimeout(async () => {
     const values = getAutomaticActionsFormValues();
     try {
-      await automaticActionsSettingsRepo.save(values);
+      await saveAutomaticActionsSettings(values);
       showSaveStatus('success', 'Salvo ✓');
     } catch {
       showSaveStatus('error', 'Erro ao salvar ✗');
@@ -1710,6 +2064,7 @@ threatIntelApiKeyEl.addEventListener('input', () => {
 document.addEventListener('DOMContentLoaded', () => {
   loadHistory();
   loadSettings();
+  initModelComparison(localModelCatalog, currentDisplayLocale());
   loadAutoAnalysisSettings();
   loadAutomaticActionsSettings();
   loadThreatIntelSettings();

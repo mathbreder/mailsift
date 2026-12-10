@@ -15,7 +15,7 @@ The runtime is an explicit setting. `AiSettings.runtime` (`ollama` or `llamacpp`
 | `llamacpp-provider.ts` | `LocalAiProvider` implementation (domain contract from `src/domain/local-ai/`) |
 | `llamacpp-client.ts` | `OllamaClient`-shaped wrapper for the existing classification and security flows; maps outcomes to fixed `AiTransportError` codes |
 
-The `organizational-v1` and `security-v1` contracts are reused unchanged; the envelope is mapped in the adapter, never in the domain.
+The `organizational-v1` and `security-v2` contracts are reused unchanged; the envelope is mapped in the adapter, never in the domain. `security-v1` is retained for compatibility, while its free-text fields are discarded.
 
 ## Supported
 

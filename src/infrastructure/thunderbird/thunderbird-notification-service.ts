@@ -1,6 +1,7 @@
 import type { EmailClassification } from '../../domain/email-classification.js';
 import type { InjectionSuspicion } from '../../domain/prompt-injection-detector.js';
 import type { SecurityVerdict } from '../../domain/security-verdict.js';
+import { DISPLAY_TEXTS, localizeStoredText, resolveDisplayLocale } from '../../domain/security-display-text.js';
 import { logger } from '../../shared/logger.js';
 
 const log = logger.scoped('thunderbird');
@@ -64,26 +65,55 @@ export class ThunderbirdNotificationService {
   }
 
   /**
+   * Shows a notification when an analysis starts, so the user sees that work
+   * is running before the result arrives. `scope: 'full'` is the combined
+   * classification + security run; `'security'` is security alone.
+   */
+  async showAnalysisStarted(options?: { silent?: boolean; scope?: 'full' | 'security' }): Promise<void> {
+    if (options?.silent) {
+      return;
+    }
+
+    const isFull = options?.scope === 'full';
+    await browser.notifications.create(undefined, {
+      type: 'basic',
+      title: isFull ? '⏳ Análise iniciada' : '⏳ Análise de segurança iniciada',
+      message: 'Analisando o e-mail selecionado. Você será avisado quando a análise terminar.',
+      iconUrl: 'icons/icon-32.svg',
+    });
+  }
+
+  /**
    * Shows a notification with the security analysis verdict.
    *
    * @param verdict - Security verdict result.
    */
   async showSecurityVerdict(
     verdict: SecurityVerdict,
-    options?: { silent?: boolean }
+    options?: { silent?: boolean; isAuthorized?: () => boolean }
   ): Promise<void> {
+    const locale = resolveDisplayLocale(globalThis.navigator?.language);
+    const texts = DISPLAY_TEXTS[locale];
     const emoji = this.riskScoreToEmoji(verdict.riskScore);
-    const reasonsList = verdict.reasons.map((r) => `  • ${r}`).join('\n');
-
+    const reasonsList = verdict.reasons.map((reason) => `  • ${localizeStoredText(reason, locale)}`).join('\n');
     const messageParts: string[] = [
-      `Classificação: ${verdict.classification}`,
-      `Score de risco: ${verdict.riskScore}/100 ${emoji}`,
-      `Confiança: ${verdict.confidence}`,
+      `${texts.rows.verdictClassification}: ${texts.classification[verdict.classification]}`,
+      `${texts.rows.riskScore}: ${verdict.riskScore}/100 ${emoji}`,
+      `${texts.analysisConfidenceLabel}: ${texts.analysisConfidence[verdict.confidence]}`,
       '',
-      `📝 ${verdict.summary}`,
+      `🛡️ ${localizeStoredText(verdict.summary, locale)}`,
     ];
+    if (verdict.aiRecommendation && verdict.rolloutMode && verdict.rolloutMode !== 'shadow') {
+      const sourceLabel = locale === 'pt'
+        ? verdict.rolloutMode === 'comparison' ? 'Comparação — candidato validado da IA' : 'Recomendação separada da IA'
+        : verdict.rolloutMode === 'comparison' ? 'Comparison — validated AI candidate' : 'Separate AI recommendation';
+      messageParts.splice(1, 0, `${sourceLabel}: ${texts.classification[verdict.aiRecommendation]}`);
+    }
+    if (verdict.modelConfidence !== undefined) {
+      messageParts.splice(3, 0, `${texts.modelConfidenceLabel}: ${texts.analysisConfidence[verdict.modelConfidence]}`);
+    }
     if (reasonsList) {
-      messageParts.push('', 'Motivos:', reasonsList);
+      messageParts.push('', `${texts.reasons}:`, reasonsList);
     }
 
     log.info(
@@ -94,9 +124,15 @@ export class ThunderbirdNotificationService {
       return;
     }
 
+    // Keep the check adjacent to the external notification call; an async
+    // stage immediately before this method may have been invalidated by rollback.
+    if (options?.isAuthorized && !options.isAuthorized()) return;
+
     await browser.notifications.create(undefined, {
       type: 'basic',
-      title: verdict.riskScore >= 61 ? '🚨 Possível risco de segurança' : '🛡️ Análise de segurança concluída',
+      title: verdict.riskScore >= 61
+        ? locale === 'pt' ? '⚠️ Possível risco de segurança' : '⚠️ Possible security risk'
+        : locale === 'pt' ? '✅ Análise de segurança concluída' : '✅ Security analysis complete',
       message: messageParts.join('\n'),
       iconUrl: 'icons/icon-32.svg',
     });
@@ -190,7 +226,7 @@ export class ThunderbirdNotificationService {
     }
     await browser.notifications.create(undefined, {
       type: 'basic',
-      title: '❌ Classification error',
+      title: '❌ Erro na classificação',
       message: error.message,
       iconUrl: 'icons/icon-32.svg',
     });

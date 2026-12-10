@@ -21,6 +21,7 @@ const UNKNOWN: AnalysisCoverage = buildAnalysisCoverage({
   linkAnalyzed: 0,
   attachmentTotal: 0,
   attachmentInspected: 0,
+  content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
 });
 
 const VERIFIED: AnalysisCoverage = buildAnalysisCoverage({
@@ -29,6 +30,16 @@ const VERIFIED: AnalysisCoverage = buildAnalysisCoverage({
   linkAnalyzed: 1,
   attachmentTotal: 0,
   attachmentInspected: 0,
+  content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
+});
+
+const ABSENT_PRIMARY_CONTENT: AnalysisCoverage = buildAnalysisCoverage({
+  authenticationVerified: true,
+  linkTotal: 0,
+  linkAnalyzed: 0,
+  attachmentTotal: 0,
+  attachmentInspected: 0,
+  content: { text: 'absent', html: 'absent', mime: 'analyzed' },
 });
 
 function signal(overrides: Partial<DetectedSignal> & { code: string }): DetectedSignal {
@@ -58,6 +69,7 @@ describe('deterministicClassificationOf (no AI input)', () => {
   it.each([
     ['clean message with verified authentication', evidence(), 'probably_safe'],
     ['clean message without authentication', evidence({ coverage: UNKNOWN }), 'needs_manual_review'],
+    ['authenticated message with no primary content', evidence({ coverage: ABSENT_PRIMARY_CONTENT }), 'needs_manual_review'],
     [
       'user trust mark and verified coverage',
       evidence({ signals: [TRUST], coverage: VERIFIED }),
@@ -84,6 +96,13 @@ describe('deterministicClassificationOf (no AI input)', () => {
   it('a critical signal is never reported as safe, even with a trust mark', () => {
     const result = deterministicClassificationOf(evidence({ riskScore: 5, signals: [TRUST, CRITICAL] }));
     expect(['suspicious', 'possible_phishing']).toContain(result);
+  });
+
+  it('does not turn missing content into a safety claim even with a user trust mark', () => {
+    expect(deterministicClassificationOf(evidence({
+      signals: [TRUST],
+      coverage: ABSENT_PRIMARY_CONTENT,
+    }))).toBe('needs_manual_review');
   });
 
   it.each([
@@ -182,6 +201,12 @@ describe('deterministic text output', () => {
     expect(reasons.filter((reason) => reason === CRITICAL.label)).toHaveLength(1);
     expect(JSON.stringify(reasons)).not.toContain(MARKER);
     expect(reasons).toContain('Autenticação do remetente não verificável.');
+  });
+
+  it('reports absent primary content with a fixed explanation', () => {
+    expect(deterministicReasons(evidence({ coverage: ABSENT_PRIMARY_CONTENT }))).toContain(
+      'Conteúdo principal ausente ou incompleto; revise a mensagem manualmente.'
+    );
   });
 
   it('has a summary for every classification and no email text', () => {

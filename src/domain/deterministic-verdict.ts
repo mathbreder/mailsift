@@ -17,7 +17,7 @@
  * and no prompt or raw AI response is read or written here.
  */
 
-import { readCoverageLevel, type AnalysisCoverage } from './analysis-coverage.js';
+import { hasAnalyzablePrimaryContent, readCoverageLevel, type AnalysisCoverage } from './analysis-coverage.js';
 import { constrainClassification, ESCALATION_SCORE_FLOOR } from './security-signal-detector.js';
 import {
   ALLOWED_SECURITY_CLASSIFICATIONS,
@@ -63,6 +63,8 @@ const AI_STATUS_NOTES = {
   ai_unavailable: 'IA indisponível: veredito apenas determinístico.',
   ai_timeout: 'IA não respondeu no prazo: veredito apenas determinístico.',
   ai_contract_error: 'Resposta da IA fora do contrato: veredito apenas determinístico.',
+  ai_unsupported_explanation:
+    'Explicação da IA não sustentada pelas evidências foi descartada: veredito apenas determinístico.',
 } as const;
 
 /** Fixed note added to the reasons when the injection gate warned (score 1 to 29). */
@@ -105,7 +107,11 @@ export function deterministicClassificationOf(evidence: DeterministicEvidence): 
     return 'suspicious';
   }
   if (signals.some((signal) => signal.code === 'known_trusted_sender')) {
+    if (!hasAnalyzablePrimaryContent(coverage)) return 'needs_manual_review';
     return 'trusted';
+  }
+  if (!hasAnalyzablePrimaryContent(coverage)) {
+    return 'needs_manual_review';
   }
   if (readCoverageLevel(coverage) === 'unknown') {
     return 'needs_manual_review';
@@ -161,6 +167,9 @@ export function deterministicReasons(evidence: DeterministicEvidence): string[] 
   if (readCoverageLevel(evidence.coverage) === 'unknown') {
     reasons.push('Autenticação do remetente não verificável.');
   }
+  if (!hasAnalyzablePrimaryContent(evidence.coverage)) {
+    reasons.push('Conteúdo principal ausente ou incompleto; revise a mensagem manualmente.');
+  }
   return reasons;
 }
 
@@ -168,7 +177,9 @@ export function deterministicReasons(evidence: DeterministicEvidence): string[] 
 export function aiStatusNote(status: AiComplementStatus): string | undefined {
   if (status.state === 'applied') return undefined;
   if (status.state === 'skipped') {
-    return AI_STATUS_NOTES.disabled;
+    return status.reason === 'primary_content_unavailable'
+      ? 'IA não consultada: conteúdo principal ausente ou incompleto.'
+      : AI_STATUS_NOTES.disabled;
   }
   return AI_STATUS_NOTES[status.reason];
 }

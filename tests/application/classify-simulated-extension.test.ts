@@ -89,6 +89,7 @@ const SYNTHETIC_SETTINGS = {
   model: 'synthetic-model',
   timeout: 30,
   myEmails: ['owner@example.net'],
+  privacyMode: 'local',
 };
 
 type FakeOllamaFetch = (input: string | URL | Request, init?: RequestInit) => Promise<unknown>;
@@ -328,7 +329,7 @@ describe('classification flow with a simulated Ollama and Thunderbird', () => {
     expect(messages.update).not.toHaveBeenCalled();
     expect(messages.tags.create).not.toHaveBeenCalled();
     expect(notifications.create).toHaveBeenCalledTimes(1);
-    expect(mailbox.notifications[0].title).toBe('❌ Classification error');
+    expect(mailbox.notifications[0].title).toBe('❌ Erro na classificação');
 
     const history = await persistedHistory();
     expect(history.some((entry) => entry.success === true)).toBe(false);

@@ -14,6 +14,7 @@
 
 import { ClassifySelectedEmailUseCase } from '../application/classify-selected-email.use-case.js';
 import { AnalyzeEmailSecurityUseCase } from '../application/analyze-email-security.use-case.js';
+import { FullAnalysisUseCase } from '../application/full-analysis.use-case.js';
 import { CheckThreatIntelUseCase } from '../application/check-threat-intel.use-case.js';
 import {
   runAddressTrustAction,
@@ -24,6 +25,8 @@ import { runAutoAnalysisTick } from '../infrastructure/scheduling/auto-analysis-
 import { ThunderbirdEmailReader } from '../infrastructure/thunderbird/thunderbird-email-reader.js';
 import { ThunderbirdNotificationService } from '../infrastructure/thunderbird/thunderbird-notification-service.js';
 import { senderProfileRepo } from '../infrastructure/memory/sender-profile-repository.js';
+import { verdictCorrectionRepo } from '../infrastructure/ollama/verdict-correction-repo.js';
+import type { VerdictCorrection } from '../domain/verdict-correction.js';
 import { domainOf } from '../domain/email-address.js';
 import { logger, readLogBuffer } from '../shared/logger.js';
 import { historyRepo } from '../infrastructure/ollama/ollama-history.js';
@@ -31,14 +34,27 @@ import type { HistoryEntry } from '../infrastructure/ollama/ollama-history.js';
 import { securityVerdictHistoryRepo } from '../infrastructure/ollama/security-verdict-history.js';
 import type { SecurityHistoryEntry } from '../infrastructure/ollama/security-verdict-history.js';
 import { settingsRepo } from '../infrastructure/settings/settings.js';
+import { securityRolloutSettingsRepo } from '../infrastructure/settings/security-rollout-settings.js';
+import type { SecurityRollbackPersistence, SecurityRolloutState } from '../domain/security-rollout.js';
 import type { AiSettings } from '../infrastructure/settings/settings.js';
 import { autoAnalysisQueueRepo } from '../infrastructure/scheduling/auto-analysis-queue.js';
 import type { QueuedEmail } from '../infrastructure/scheduling/auto-analysis-queue.js';
-import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { autoAnalysisStateRepo, headerMessageIdOfKey, TERMINAL_ANALYSIS_STATES, openStateOf, securityStageOf } from '../infrastructure/scheduling/auto-analysis-state.js';
+import { resolveMessageId } from '../infrastructure/scheduling/email-identity-resolver.js';
 import type { EmailAnalysisRecord } from '../infrastructure/scheduling/auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from '../infrastructure/scheduling/auto-analysis-session.js';
+import { autoAnalysisControlRepo } from '../infrastructure/scheduling/auto-analysis-control.js';
+import {
+  prioritizeQueuedEmail,
+  retryFailedStages,
+  skipQueuedEmail,
+  type QueueActionResult,
+} from '../infrastructure/scheduling/auto-analysis-actions.js';
+import { nextWindowOpening } from '../domain/auto-analysis-schedule.js';
 import type { AutoAnalysisSession } from '../infrastructure/scheduling/auto-analysis-session.js';
 import { autoAnalysisSettingsRepo } from '../infrastructure/settings/auto-analysis-settings.js';
+import { automaticActionsSettingsRepo } from '../infrastructure/settings/automatic-actions-settings.js';
+import type { AutomaticActionsSettings } from '../domain/automatic-actions.js';
 
 const log = logger.scoped('background');
 
@@ -53,15 +69,31 @@ type ExtensionMessage =
   | { type: 'security:getAll' }
   | { type: 'security:clear' }
   | { type: 'security:markSender'; emailFrom: string; marked: 'trusted' | 'blocked' }
-  | { type: 'security:reanalyze'; messageId: number }
+  | { type: 'security:reanalyze'; verdictId: string }
+  | {
+      type: 'security:correct';
+      verdictId: string;
+      classification: string;
+      reasonCode?: string;
+    }
   | { type: 'queue:getStatus' }
+  | { type: 'queue:pause' }
+  | { type: 'queue:resume' }
+  | { type: 'queue:skip'; headerMessageId: string; accountId?: string }
+  | { type: 'queue:retry'; headerMessageId: string; accountId?: string }
+  | { type: 'queue:prioritize'; headerMessageId: string; accountId?: string }
   | { type: 'settings:get' }
-  | { type: 'settings:save'; settings: AiSettings };
+  | { type: 'security-rollout:save'; state: SecurityRolloutState }
+  | { type: 'security-rollout:restore'; state: SecurityRolloutState }
+  | { type: 'settings:save'; settings: AiSettings }
+  | { type: 'automatic-actions:save'; settings: AutomaticActionsSettings };
 
 interface QueueStatusRecord extends QueuedEmail {
   state: EmailAnalysisRecord['state'];
   attempts: number;
   updatedAt: string;
+  securityState: string;
+  securityAttempts: number;
 }
 
 interface QueueStatusPayload {
@@ -69,6 +101,10 @@ interface QueueStatusPayload {
   records: QueueStatusRecord[];
   session: AutoAnalysisSession;
   batchLimitPerRun: number;
+  paused: boolean;
+  enabled: boolean;
+  /** ISO time of the next window opening, or null when none is scheduled. */
+  nextRunAt: string | null;
 }
 
 /** Response sent back to the popup. */
@@ -78,14 +114,22 @@ type ExtensionResponse =
       entries?: HistoryEntry[];
       securityEntries?: SecurityHistoryEntry[];
       settings?: AiSettings;
+      rollout?: SecurityRolloutState | null;
+      rollbackPersistence?: SecurityRollbackPersistence;
       queueStatus?: QueueStatusPayload;
+      queueActionResult?: QueueActionResult;
+      changed?: boolean;
+      correctionId?: string;
+      correction?: VerdictCorrection;
+      corrections?: VerdictCorrection[];
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; rollout?: SecurityRolloutState | null; rollbackPersistence?: SecurityRollbackPersistence };
 
 // ── Init ────────────────────────────────────────────────────────
 
 let useCase: ClassifySelectedEmailUseCase;
 let securityUseCase: AnalyzeEmailSecurityUseCase;
+let fullUseCase: FullAnalysisUseCase;
 let threatIntelUseCase: CheckThreatIntelUseCase;
 let emailReader: ThunderbirdEmailReader;
 let notificationService: ThunderbirdNotificationService;
@@ -186,6 +230,7 @@ async function handleAlarm(alarm: BrowserNS.Alarm): Promise<void> {
 async function initialize(): Promise<void> {
   useCase = new ClassifySelectedEmailUseCase();
   securityUseCase = new AnalyzeEmailSecurityUseCase();
+  fullUseCase = new FullAnalysisUseCase({ classify: useCase, security: securityUseCase });
   threatIntelUseCase = new CheckThreatIntelUseCase();
   emailReader = new ThunderbirdEmailReader();
   notificationService = new ThunderbirdNotificationService();
@@ -224,35 +269,55 @@ async function runStartupPrivacyMigration(): Promise<void> {
   }
 }
 
+function hasFailedStage(record: EmailAnalysisRecord): boolean {
+  return record.state === 'failed' || securityStageOf(record).state === 'failed';
+}
+
 function openRecords(
   stateRecords: Record<string, EmailAnalysisRecord>
 ): QueueStatusRecord[] {
   return Object.entries(stateRecords)
-    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(record.state))
-    .map(([headerMessageId, record]) => ({
-      headerMessageId,
-      accountId: record.accountId,
-      folderPath: record.folderPath,
-      state: record.state,
-      attempts: record.attempts,
-      updatedAt: record.updatedAt,
-    }));
+    .filter(([, record]) => !TERMINAL_ANALYSIS_STATES.includes(openStateOf(record)) || hasFailedStage(record))
+    .map(([key, record]) => {
+      const security = securityStageOf(record);
+      return {
+        headerMessageId: headerMessageIdOfKey(key, record),
+        accountId: record.accountId,
+        folderPath: record.folderPath,
+        state: openStateOf(record),
+        attempts: record.attempts,
+        updatedAt: record.updatedAt,
+        securityState: security.state,
+        securityAttempts: security.attempts,
+        subject: record.subject,
+        sender: record.sender,
+      };
+    });
 }
 
 async function getQueueStatus(): Promise<QueueStatusPayload> {
-  const [queue, stateRecords, session, settings] = await Promise.all([
+  const [queue, stateRecords, session, settings, paused] = await Promise.all([
     autoAnalysisQueueRepo.getAll(),
     autoAnalysisStateRepo.getAll(),
     autoAnalysisSessionRepo.getCurrent(),
     autoAnalysisSettingsRepo.get(),
+    autoAnalysisControlRepo.isPaused(),
   ]);
+  const opening = settings.enabled && !paused ? nextWindowOpening(settings, new Date()) : null;
 
   return {
     queue,
     records: openRecords(stateRecords),
     session,
     batchLimitPerRun: settings.batchLimitPerRun,
+    paused,
+    enabled: settings.enabled,
+    nextRunAt: opening ? opening.toISOString() : null,
   };
+}
+
+function isHeaderMessageId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 512;
 }
 
 // ── Message handler ─────────────────────────────────────────────
@@ -284,22 +349,38 @@ async function handleMessage(
       }
 
       case 'history:deleteGroup': {
+        const securityIds = msg.securityIds ?? [];
+        const deletedSecurity = await securityVerdictHistoryRepo.deleteManyResult(securityIds);
+        if (!deletedSecurity.success) return { ok: false, error: 'security_history_delete_failed' };
+        const corrections = await verdictCorrectionRepo.deleteForVerdicts(securityIds);
+        let organizationalHistoryDeleteFailed = false;
         for (const id of msg.orgIds ?? []) {
-          await historyRepo.delete(id);
+          const deleted = await historyRepo.deleteResult(id);
+          if (!deleted.success) organizationalHistoryDeleteFailed = true;
         }
-        for (const id of msg.securityIds ?? []) {
-          await securityVerdictHistoryRepo.delete(id);
+        if (!corrections.success && organizationalHistoryDeleteFailed) {
+          return { ok: false, error: 'history_group_partial_failure' };
         }
+        if (organizationalHistoryDeleteFailed) {
+          return { ok: false, error: 'organizational_history_delete_failed' };
+        }
+        if (!corrections.success) return { ok: false, error: 'security_corrections_delete_failed' };
         return { ok: true };
       }
 
       case 'security:getAll': {
-        const securityEntries = await securityVerdictHistoryRepo.getAll();
-        return { ok: true, securityEntries };
+        const history = await securityVerdictHistoryRepo.getAllResult();
+        if (!history.success) return { ok: false, error: 'security_history_unavailable' };
+        const corrections = await verdictCorrectionRepo.listResult();
+        if (!corrections.success) return { ok: false, error: 'security_history_unavailable' };
+        return { ok: true, securityEntries: history.value, corrections: corrections.value };
       }
 
       case 'security:clear': {
-        await securityVerdictHistoryRepo.clear();
+        const clearedHistory = await securityVerdictHistoryRepo.clear();
+        if (!clearedHistory.success) return { ok: false, error: 'security_history_clear_failed' };
+        const clearedCorrections = await verdictCorrectionRepo.clearAll();
+        if (!clearedCorrections.success) return { ok: false, error: 'security_corrections_clear_failed' };
         return { ok: true };
       }
 
@@ -317,11 +398,49 @@ async function handleMessage(
         return { ok: true };
       }
 
+      case 'security:correct': {
+        const correction = await verdictCorrectionRepo.record({
+          verdictId: msg.verdictId,
+          classification: msg.classification,
+          reasonCode: msg.reasonCode,
+        });
+        if (!correction.success) return { ok: false, error: correction.error };
+        return {
+          ok: true,
+          changed: correction.value.changed,
+          correctionId: correction.value.correction.id,
+          correction: correction.value.correction,
+        };
+      }
+
       case 'security:reanalyze': {
+        if (typeof msg.verdictId !== 'string' || msg.verdictId.trim().length === 0) {
+          return { ok: false, error: 'Identificador de veredito inválido.' };
+        }
+        const historyResult = await securityVerdictHistoryRepo.getAllResult();
+        if (!historyResult.success) {
+          return { ok: false, error: 'Histórico de segurança indisponível.' };
+        }
+        const entry = historyResult.value.find((item) => item.id === msg.verdictId);
+        const headerMessageId = entry?.headerMessageId?.trim();
+        const accountId = entry?.accountId?.trim();
+        if (!entry || !headerMessageId || !accountId) {
+          return { ok: false, error: 'Este veredito não possui identidade verificada para reanálise.' };
+        }
+        const currentNumericId = await resolveMessageId(headerMessageId, accountId);
+        if (currentNumericId === undefined) {
+          return { ok: false, error: 'A mensagem não foi encontrada ou é ambígua para reanálise.' };
+        }
+
         activeClassifications++;
         await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
         try {
-          await securityUseCase.execute(msg.messageId, 'manual');
+          const outcome = await securityUseCase.execute(currentNumericId, 'manual', {
+            expectedIdentity: { headerMessageId, accountId },
+          });
+          if (outcome.outcome !== 'success') {
+            return { ok: false, error: 'A reanálise não foi concluída. Consulte o histórico para ver o resultado.' };
+          }
         } finally {
           activeClassifications--;
           if (activeClassifications === 0) {
@@ -336,13 +455,107 @@ async function handleMessage(
         return { ok: true, queueStatus };
       }
 
+      case 'queue:pause':
+      case 'queue:resume': {
+        await autoAnalysisControlRepo.setPaused(msg.type === 'queue:pause');
+        return { ok: true, queueStatus: await getQueueStatus() };
+      }
+
+      case 'queue:skip':
+      case 'queue:retry':
+      case 'queue:prioritize': {
+        if (!isHeaderMessageId(msg.headerMessageId)) {
+          return { ok: false, error: 'Identificador de e-mail inválido.' };
+        }
+        if (typeof msg.accountId !== 'string' || msg.accountId.trim().length === 0) {
+          return { ok: false, error: 'Identificador de conta inválido.' };
+        }
+        const action =
+          msg.type === 'queue:skip'
+            ? skipQueuedEmail
+            : msg.type === 'queue:retry'
+              ? retryFailedStages
+              : prioritizeQueuedEmail;
+        const queueActionResult = await action(msg.headerMessageId, msg.accountId.trim());
+        return { ok: true, queueActionResult, queueStatus: await getQueueStatus() };
+      }
+
       case 'settings:get': {
         const settings = await settingsRepo.get();
-        return { ok: true, settings };
+        const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+        return {
+          ok: true,
+          settings,
+          rollout: rolloutSnapshot.state,
+          rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+        };
+      }
+
+      case 'security-rollout:save': {
+        try {
+          await securityRolloutSettingsRepo.save(msg.state);
+        } catch (error) {
+          const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+          const errorCode = error instanceof Error ? error.message : 'security_rollout_persistence_failed';
+          return {
+            ok: false,
+            error: errorCode,
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+        if (rolloutSnapshot.rollbackPersistence === 'unavailable' || rolloutSnapshot.rollbackPersistence === 'failed') {
+          return {
+            ok: false,
+            error: 'security_rollout_persistence_failed',
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        return {
+          ok: true,
+          rollout: rolloutSnapshot.state,
+          rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+        };
+      }
+
+      case 'security-rollout:restore': {
+        try {
+          await securityRolloutSettingsRepo.restore(msg.state);
+        } catch (error) {
+          const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+          const errorCode = error instanceof Error ? error.message : 'security_rollback_restore_failed';
+          return {
+            ok: false,
+            error: errorCode,
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        const rolloutSnapshot = await securityRolloutSettingsRepo.getSnapshot();
+        if (rolloutSnapshot.rollbackPersistence !== 'inactive') {
+          return {
+            ok: false,
+            error: 'security_rollback_restore_failed',
+            rollout: rolloutSnapshot.state,
+            rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+          };
+        }
+        return {
+          ok: true,
+          rollout: rolloutSnapshot.state,
+          rollbackPersistence: rolloutSnapshot.rollbackPersistence,
+        };
       }
 
       case 'settings:save': {
         await settingsRepo.save(msg.settings);
+        return { ok: true };
+      }
+
+      case 'automatic-actions:save': {
+        await automaticActionsSettingsRepo.save(msg.settings);
         return { ok: true };
       }
 
@@ -382,8 +595,7 @@ async function handleMessageDisplayClick(tab?: BrowserNS.MailTab): Promise<void>
   activeClassifications++;
   await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
   try {
-    await useCase.execute(messageId);
-    await securityUseCase.execute(messageId);
+    await fullUseCase.execute(messageId);
   } finally {
     activeClassifications--;
     if (activeClassifications === 0) {
@@ -406,8 +618,7 @@ async function handleMenuClick(
       activeClassifications++;
       await browser.alarms.create(KEEPALIVE_ALARM, { delayInMinutes: KEEPALIVE_INTERVAL });
       try {
-        await useCase.execute(messageId);
-        await securityUseCase.execute(messageId);
+        await fullUseCase.execute(messageId);
       } finally {
         activeClassifications--;
         if (activeClassifications === 0) {

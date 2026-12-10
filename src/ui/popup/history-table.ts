@@ -22,11 +22,91 @@ export const ADDRESS_TRUST_LABELS = {
   blocked: 'Endereço: bloqueado',
 } as const;
 
-/** One email's history as the popup groups it (see popup.ts groupHistoryEntries). */
+/** One email's history as the popup groups it. */
 export interface HistoryTableGroup {
   key: string;
+  messageId?: number;
   orgEntries: readonly HistoryEntry[];
   securityEntries: readonly SecurityHistoryEntry[];
+  latestTimestamp?: string;
+}
+
+export function hasVerifiedStableIdentity(
+  entry: Pick<SecurityHistoryEntry, 'headerMessageId' | 'accountId'>
+): boolean {
+  return (
+    typeof entry.headerMessageId === 'string' &&
+    entry.headerMessageId.trim().length > 0 &&
+    typeof entry.accountId === 'string' &&
+    entry.accountId.trim().length > 0
+  );
+}
+
+/**
+ * Groups organizational and security history entries for the popup table.
+ * Security entries with a verified `(accountId, headerMessageId)` identity are
+ * grouped by that cross-session key (so reindexed/restarted entries stay
+ * linked); legacy security entries lacking verified identity are kept separate
+ * without speculative organizational or numeric-ID merging.
+ */
+export function groupHistoryEntries(
+  orgEntries: readonly HistoryEntry[],
+  securityEntries: readonly SecurityHistoryEntry[]
+): Array<HistoryTableGroup & { latestTimestamp: string }> {
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      messageId?: number;
+      orgEntries: HistoryEntry[];
+      securityEntries: SecurityHistoryEntry[];
+      latestTimestamp: string;
+    }
+  >();
+
+  function getOrCreate(
+    key: string,
+    messageId: number | undefined
+  ): {
+    key: string;
+    messageId?: number;
+    orgEntries: HistoryEntry[];
+    securityEntries: SecurityHistoryEntry[];
+    latestTimestamp: string;
+  } {
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, messageId, orgEntries: [], securityEntries: [], latestTimestamp: '' };
+      groups.set(key, group);
+    }
+    return group;
+  }
+
+  for (const entry of orgEntries) {
+    const key = entry.messageId !== undefined ? `m:${entry.messageId}` : `e:${entry.id}`;
+    getOrCreate(key, entry.messageId).orgEntries.push(entry);
+  }
+  for (const entry of securityEntries) {
+    const key = hasVerifiedStableIdentity(entry)
+      ? `s:${JSON.stringify([entry.accountId!.trim(), entry.headerMessageId!.trim()])}`
+      : `legacy-sec:${entry.id}`;
+    getOrCreate(key, entry.messageId).securityEntries.push(entry);
+  }
+
+  for (const group of groups.values()) {
+    group.orgEntries.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    group.securityEntries.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    const timestamps = [...group.orgEntries, ...group.securityEntries].map((e) => e.timestamp);
+    group.latestTimestamp = timestamps.reduce((max, t) => (t > max ? t : max), '');
+  }
+
+  return Array.from(groups.values()).sort((a, b) =>
+    b.latestTimestamp.localeCompare(a.latestTimestamp)
+  );
 }
 
 /** One line of the history table. */

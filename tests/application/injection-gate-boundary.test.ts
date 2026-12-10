@@ -45,6 +45,7 @@ const SETTINGS = {
   model: 'synthetic-model',
   timeout: 30,
   myEmails: ['owner@example.org'],
+  privacyMode: 'local',
 };
 
 let base: BrowserStub;

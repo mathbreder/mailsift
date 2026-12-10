@@ -6,6 +6,7 @@
   <title>Histórico — Mailsift</title>
   <link rel="stylesheet" href="./design-system.css" />
   <link rel="stylesheet" href="./popup.css" />
+  <link rel="stylesheet" href="./model-comparison.css" />
 </head>
 <body>
   <div id="app">
@@ -160,6 +161,22 @@
         </article>
       </div>
 
+      <div class="queue-controls">
+        <p id="queueNextRun" class="queue-controls__next" aria-live="off"></p>
+        <button id="queuePauseBtn" type="button" class="btn btn--secondary">Pausar fila</button>
+      </div>
+      <p id="queueLiveStatus" class="queue-live" role="status" aria-live="polite"></p>
+
+      <section id="queueItems" class="queue-items" aria-label="Itens da análise automática">
+        <ul id="queueItemList" class="queue-items__list"></ul>
+        <p id="queueItemsEmpty" class="history-group__empty" hidden>Nenhum e-mail na fila.</p>
+        <nav class="queue-pager" aria-label="Páginas da fila">
+          <button id="queuePrevBtn" type="button" class="btn btn--secondary">Anterior</button>
+          <span id="queuePageInfo" class="queue-pager__info"></span>
+          <button id="queueNextBtn" type="button" class="btn btn--secondary">Próxima</button>
+        </nav>
+      </section>
+
       <div class="queue-options">
         <div class="field">
           <label class="field__label">
@@ -246,12 +263,25 @@
       <fieldset class="settings__section">
         <legend class="settings__legend">Segurança e privacidade</legend>
         <div class="field">
-          <label class="field__label" for="settingsPrivacyMode">Modo de segurança e privacidade</label>
-          <select id="settingsPrivacyMode" class="field__select" aria-describedby="privacyModeStatus">
-            <option value="offline">Offline (sem IA)</option>
-            <option value="local">IA local (Ollama ou llama.cpp)</option>
-          </select>
+          <label class="field__label">
+            <input type="checkbox" id="settingsPrivacyMode" role="switch" aria-describedby="privacyModeStatus privacyModeHint" />
+            IA local ativa (Ollama ou llama.cpp)
+          </label>
+          <p id="privacyModeHint" class="field__hint">Desligada, o Mailsift faz só análise estática, sem nenhuma chamada de IA.</p>
           <div id="privacyModeStatus" class="settings__model-status" role="status"></div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="securityRolloutMode">Modo de rollout da IA de segurança</label>
+          <select id="securityRolloutMode" class="field__input" aria-describedby="securityRolloutHint securityRolloutStatus">
+            <option value="shadow">Sombra (candidato oculto)</option>
+            <option value="comparison">Comparação (determinístico + candidato de IA)</option>
+            <option value="advisory">Recomendação separada</option>
+            <option value="production">Produção (complemento validado)</option>
+          </select>
+          <p id="securityRolloutHint" class="field__hint">Novas instalações usam recomendação separada. Somente produção integra complemento validado; mover/marcar lixo exige opt-in explícito e autorização determinística. Privacidade local é uma configuração independente.</p>
+          <button id="securityRollbackBtn" type="button" class="btn btn--secondary">Desativar complemento de segurança</button>
+          <div id="securityRolloutStatus" class="settings__model-status" role="status" aria-live="polite"></div>
         </div>
 
         <div class="field">
@@ -307,6 +337,67 @@
           <button type="button" id="testConnectionBtn" class="btn btn--primary settings__test-btn">Testar conexão</button>
           <div id="testResult" class="settings__test-result" role="status"></div>
         </div>
+
+        <details class="settings__compare" id="modelCompare">
+          <summary data-i18n="compare.summary">Qual modelo usar?</summary>
+          <p class="field__hint" data-i18n="compare.intro">Compara os modelos medidos em testes sintéticos. Informe seu hardware para ver leituras condicionais. Nenhuma recomendação é garantia de funcionamento, e nada é baixado ou trocado automaticamente.</p>
+
+          <fieldset class="compare__group">
+            <legend class="compare__legend" data-i18n="compare.hardwareLegend">Seu hardware</legend>
+            <label class="field__label" for="compareRamInput" data-i18n="compare.ramLabel">RAM disponível (MiB)</label>
+            <input type="text" inputmode="numeric" id="compareRamInput" class="field__input field__input--short" data-i18n-placeholder="compare.ramPlaceholder" placeholder="ex.: 16384" aria-describedby="compareHardwareHint" />
+            <label class="field__label" for="compareVramInput" data-i18n="compare.vramLabel">VRAM dedicada (MiB)</label>
+            <input type="text" inputmode="numeric" id="compareVramInput" class="field__input field__input--short" data-i18n-placeholder="compare.vramPlaceholder" placeholder="vazio = desconhecida; 0 = sem GPU dedicada" aria-describedby="compareHardwareHint" />
+            <div class="field">
+              <input type="checkbox" id="compareSharedInput" />
+              <label for="compareSharedInput" data-i18n="compare.sharedLabel">Memória compartilhada ou unificada</label>
+            </div>
+            <p id="compareHardwareHint" class="field__hint" data-i18n="compare.hardwareHint">Use MiB. A comparação usa só o tamanho estimado dos pesos do modelo; não estima desempenho.</p>
+            <p id="compareHardwareError" class="field__error" role="alert"></p>
+          </fieldset>
+
+          <fieldset class="compare__group">
+            <legend class="compare__legend" data-i18n="compare.filtersLegend">Filtros</legend>
+            <label class="field__label" for="compareRuntimeFilter" data-i18n="compare.runtimeLabel">Runtime</label>
+            <select id="compareRuntimeFilter" class="field__input field__input--short">
+              <option value="all" data-i18n="compare.runtimeAll">Todos</option>
+              <option value="ollama">Ollama</option>
+              <option value="llamacpp">llama.cpp</option>
+            </select>
+            <div class="field">
+              <input type="checkbox" id="compareMeasuredOnly" />
+              <label for="compareMeasuredOnly" data-i18n="compare.measuredOnlyLabel">Somente com medição no ranking</label>
+            </div>
+            <div class="field">
+              <input type="checkbox" id="compareFitsVramOnly" aria-describedby="compareFitsVramHint" />
+              <label for="compareFitsVramOnly" data-i18n="compare.fitsVramLabel">Somente tamanho estimado dos pesos até a VRAM informada</label>
+              <p id="compareFitsVramHint" class="field__hint" data-i18n="compare.fitsVramHint">Compara apenas o tamanho estimado dos pesos do modelo com a VRAM. Não mede nem estima o consumo total do runtime. Compatibilidade não é garantida.</p>
+            </div>
+          </fieldset>
+
+          <p id="compareSummary" class="settings__model-status" role="status"></p>
+
+          <div class="compare-table-wrap">
+            <table class="compare-table">
+              <caption data-i18n="compare.tableCaption">Modelos e runtimes medidos ou testados</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="compare.colModel">Modelo</th>
+                  <th scope="col" data-i18n="compare.colRuntime">Runtime</th>
+                  <th scope="col" data-i18n="compare.colData">Dados</th>
+                  <th scope="col" data-i18n="compare.colWeights">Pesos (estimado)</th>
+                  <th scope="col" data-i18n="compare.colSchema">Schema válido</th>
+                  <th scope="col" data-i18n="compare.colAccuracy">Acurácia sintética</th>
+                  <th scope="col" data-i18n="compare.colAccuracyAllRequests">Acurácia (todas as requisições)</th>
+                  <th scope="col" data-i18n="compare.colLatency">p50 quente</th>
+                  <th scope="col" data-i18n="compare.colReading">Leitura condicional</th>
+                </tr>
+              </thead>
+              <tbody id="compareTableBody"></tbody>
+            </table>
+          </div>
+          <p class="field__hint" data-i18n="compare.tableNote">Acurácia com conteúdo = acertos ÷ respostas com conteúdo; em todas as requisições = acertos ÷ requisições, incluindo falhas como erros. Schema válido usa respostas com conteúdo; falhas usam todas as requisições. 12 fixtures sintéticas, 60 requisições por combinação. Resultados versionados em src/shared/benchmarks/local-models.json.</p>
+        </details>
       </fieldset>
 
       <fieldset class="settings__section">

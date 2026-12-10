@@ -97,7 +97,8 @@ export class ThunderbirdEmailReader {
       );
 
       const extraction = this.extractText(full);
-      const mimeMalformed = !rootIsObject || walkMimeTree(full, () => undefined).malformed;
+      const mimeSummary = walkMimeTree(full, () => undefined);
+      const mimeMalformed = !rootIsObject || mimeSummary.malformed;
       const textStatus: EmailTextStatus = resolveTextStatus({
         text: extraction.text,
         htmlInputTruncated: extraction.htmlInputTruncated,
@@ -120,8 +121,10 @@ export class ThunderbirdEmailReader {
         .slice(0, MAX_ATTACHMENT_NAMES);
 
       const html = this.findBodyByType(full, 'text/html');
-      const links = html ? extractAnchors(html).anchors : [];
-      const formActions = html ? extractFormActions(html).actions : [];
+      const anchors = html ? extractAnchors(html) : { anchors: [], truncated: false };
+      const formActionResult = html ? extractFormActions(html) : { actions: [], truncated: false };
+      const links = anchors.anchors;
+      const formActions = formActionResult.actions;
       const passwordFields = html
         ? detectPasswordFields(html)
         : { hasPasswordField: false, count: 0, truncated: false };
@@ -141,6 +144,11 @@ export class ThunderbirdEmailReader {
         textBody: truncatedBody,
         securityBodyText,
         textStatus,
+        contentCoverage: {
+          text: textStatus === 'available' ? 'analyzed' : textStatus,
+          html: !html ? 'absent' : anchors.truncated || formActionResult.truncated || passwordFields.truncated || extraction.htmlInputTruncated ? 'truncated' : 'analyzed',
+          mime: mimeMalformed ? 'malformed' : mimeSummary.truncated ? 'truncated' : 'analyzed',
+        },
         attachmentNames,
         links,
         formActions,
@@ -150,6 +158,34 @@ export class ThunderbirdEmailReader {
         authenticationResults: full.headers?.['authentication-results'] ?? [],
         replyTo,
       });
+    } catch (error) {
+      if (error instanceof Error) {
+        return fail(error);
+      }
+      return fail(new Error('Unknown error while reading the email.'));
+    }
+  }
+
+  /**
+   * Resolves the concrete Thunderbird message ID once: returns `messageId`
+   * directly when provided, or reads the active mail tab's selected message
+   * when omitted. Callers use this before acquiring per-message locks so
+   * toolbar/selection-fallback runs share the same guard as explicit-ID runs.
+   */
+  async resolveTargetMessageId(messageId?: number): Promise<Result<number>> {
+    if (messageId !== undefined) {
+      return ok(messageId);
+    }
+
+    try {
+      const headerResult = await this.resolveHeader(undefined);
+      if (!headerResult.success) {
+        return headerResult;
+      }
+      if (typeof headerResult.value.id !== 'number') {
+        return fail(new NoMessageSelectedError());
+      }
+      return ok(headerResult.value.id);
     } catch (error) {
       if (error instanceof Error) {
         return fail(error);

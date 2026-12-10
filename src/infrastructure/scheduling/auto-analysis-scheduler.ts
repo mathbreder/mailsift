@@ -11,13 +11,18 @@ import type {
   ClassifySelectedEmailUseCase,
   ExecuteOutcome,
 } from '../../application/classify-selected-email.use-case.js';
-import type { AnalyzeEmailSecurityUseCase } from '../../application/analyze-email-security.use-case.js';
+import type {
+  AnalyzeEmailSecurityUseCase,
+  SecurityOutcome,
+} from '../../application/analyze-email-security.use-case.js';
 import { settingsRepo } from '../settings/settings.js';
 import { resolveAiPolicy } from '../../domain/privacy-mode.js';
-import { autoAnalysisSettingsRepo, type AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
+import { autoAnalysisSettingsRepo } from '../settings/auto-analysis-settings.js';
 import { autoAnalysisQueueRepo, type QueuedEmail } from './auto-analysis-queue.js';
-import { autoAnalysisStateRepo } from './auto-analysis-state.js';
+import { autoAnalysisStateRepo, TERMINAL_ANALYSIS_STATES, type AnalysisStage } from './auto-analysis-state.js';
 import { autoAnalysisSessionRepo } from './auto-analysis-session.js';
+import { autoAnalysisControlRepo } from './auto-analysis-control.js';
+import { isWithinWindow } from '../../domain/auto-analysis-schedule.js';
 import { discoverPendingEmails } from './auto-analysis-discovery.js';
 import { resolveMessageId } from './email-identity-resolver.js';
 import { logger } from '../../shared/logger.js';
@@ -28,66 +33,7 @@ const log = logger.scoped('auto-analysis');
 const QUEUE_REFILL_THRESHOLD = 20;
 
 /** Content errors are retried up to this many times before becoming terminal. */
-const MAX_CONTENT_ATTEMPTS = 3;
-
-/**
- * Checks whether a message has already reached a terminal state
- * (analyzed, failed, or ignored) by a manual action or an earlier
- * auto run while it was still sitting in the queue. When true, the
- * message is silently skipped — terminal emails are never reprocessed.
- */
-async function isAlreadyTerminal(headerMessageId: string): Promise<boolean> {
-  return autoAnalysisStateRepo.isTerminal(headerMessageId);
-}
-
-/**
- * Handles a connection-level failure from the AI provider. The item is
- * requeued at the front so it is retried immediately on the next tick,
- * rather than burning the attempt budget on a systemic outage. This
- * tick stops here rather than trying more emails that would also fail.
- */
-async function handleConnectionError(
-  item: QueuedEmail,
-  errorMessage: string
-): Promise<void> {
-  await autoAnalysisQueueRepo.requeueFront(item);
-  log.warn(`Auto-analysis: connection error, pausing until next tick. ${errorMessage}`);
-}
-
-function isWithinWindow(
-  settings: Pick<AutoAnalysisSettings, 'startTime' | 'endTime' | 'activeDays'>,
-  now: Date
-): boolean {
-  if (!settings.activeDays.includes(now.getDay())) {
-    return false;
-  }
-  const [startH, startM] = settings.startTime.split(':').map(Number);
-  const [endH, endM] = settings.endTime.split(':').map(Number);
-  const startMinutes = startH * 60 + startM;
-  const endMinutes = endH * 60 + endM;
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-
-  if (startMinutes <= endMinutes) {
-    return nowMinutes >= startMinutes && nowMinutes < endMinutes;
-  }
-
-  return isWithinOvernightWindow(startMinutes, endMinutes, nowMinutes);
-}
-
-/**
- * Checks whether `nowMinutes` falls within an overnight window that
- * crosses midnight (e.g. 22:00–06:00). The `activeDays` check in
- * the caller already verified today's weekday — the post-midnight
- * portion of the window is bound to today's date, not the previous
- * night's configured day.
- */
-function isWithinOvernightWindow(
-  startMinutes: number,
-  endMinutes: number,
-  nowMinutes: number
-): boolean {
-  return nowMinutes >= startMinutes || nowMinutes < endMinutes;
-}
+const MAX_STAGE_ATTEMPTS = 3;
 
 /**
  * Runs one scheduling tick. Safe to call repeatedly (e.g. every alarm
@@ -103,6 +49,10 @@ export async function runAutoAnalysisTick(
   const settings = await autoAnalysisSettingsRepo.get();
 
   if (!settings.enabled) {
+    return;
+  }
+
+  if (await autoAnalysisControlRepo.isPaused()) {
     return;
   }
 
@@ -128,48 +78,239 @@ export async function runAutoAnalysisTick(
     await discoverPendingEmails(settings);
   }
 
-  const item = await autoAnalysisQueueRepo.dequeue();
+  const item = await autoAnalysisQueueRepo.claimNext();
   if (!item) {
     return;
   }
 
-  await processQueuedEmail(useCase, securityUseCase, item, keepalive);
+  try {
+    await processQueuedEmail(useCase, securityUseCase, item, keepalive);
+  } finally {
+    await autoAnalysisQueueRepo.releaseClaim(item.headerMessageId, item.accountId);
+  }
+}
+
+interface StageWhere {
+  headerMessageId: string;
+  accountId: string;
+  folderPath: string;
+}
+
+function whereOf(item: QueuedEmail): StageWhere {
+  return {
+    headerMessageId: item.headerMessageId,
+    accountId: item.accountId,
+    folderPath: item.folderPath,
+  };
 }
 
 /**
- * Offline mode: no AI classification is attempted. Only the deterministic
- * security analysis runs and the email is marked analyzed.
+ * Records a content-error attempt for one stage: back to `not_analyzed`
+ * while the budget lasts, `failed` once it is spent. Returns true when the
+ * stage should be retried later. A stage that became terminal meanwhile
+ * (a manual run finished it) is left alone.
  */
-async function processDeterministicOnly(
-  securityUseCase: AnalyzeEmailSecurityUseCase,
+async function recordContentFailure(item: QueuedEmail, stage: AnalysisStage): Promise<boolean> {
+  const result = await autoAnalysisStateRepo.recordStageFailure(item.headerMessageId, stage, {
+    accountId: item.accountId,
+    folderPath: item.folderPath,
+    maxAttempts: MAX_STAGE_ATTEMPTS,
+  });
+  return result === 'retry';
+}
+
+/**
+ * Organizational stage. Returns whether to retry it via the front of the
+ * queue (runtime connection failure, attempt burned) or the back (content
+ * failure, attempt burned).
+ */
+async function runOrganizationalStage(
+  useCase: ClassifySelectedEmailUseCase,
   numericId: number,
   item: QueuedEmail
-): Promise<void> {
-  try {
-    await securityUseCase.execute(numericId, 'auto');
-  } catch (error) {
-    log.error('Auto-analysis: deterministic security analysis failed (not retried):', error);
-  }
-  await autoAnalysisStateRepo.setState(item.headerMessageId, {
-    state: 'analyzed',
+): Promise<'done' | 'retry_front' | 'retry_back'> {
+  const started = await autoAnalysisStateRepo.beginStage(item.headerMessageId, 'organizational', {
     accountId: item.accountId,
     folderPath: item.folderPath,
   });
-  await autoAnalysisSessionRepo.recordProcessed();
+  if (!started) return 'done';
+
+  let outcome: ExecuteOutcome;
+  try {
+    outcome = await useCase.execute(numericId, 'auto', {
+      shouldRun: async () =>
+        !(await autoAnalysisStateRepo.isStageTerminal(
+          item.headerMessageId,
+          'organizational',
+          item.accountId
+        )),
+    });
+  } catch (error) {
+    log.error('Auto-analysis: organizational stage threw unexpectedly:', error);
+    outcome = {
+      outcome: 'error',
+      errorKind: 'content',
+      error: error instanceof Error ? error : new Error('Unexpected organizational failure.'),
+    };
+  }
+
+  if (outcome.outcome === 'skipped') {
+    return 'done';
+  }
+
+  if (outcome.outcome === 'success') {
+    await autoAnalysisStateRepo.setStageState(item.headerMessageId, 'organizational', {
+      state: 'analyzed',
+      accountId: item.accountId,
+      folderPath: item.folderPath,
+    });
+    return 'done';
+  }
+
+  if (outcome.errorKind === 'connection') {
+    const retry = await recordContentFailure(item, 'organizational');
+    log.warn(`Auto-analysis: organizational runtime unavailable; ${retry ? 'retrying' : 'retry budget exhausted'}. ${outcome.error.message}`);
+    return retry ? 'retry_front' : 'done';
+  }
+
+  return (await recordContentFailure(item, 'organizational')) ? 'retry_back' : 'done';
 }
 
-/** Processes a single queued email, applying the retry policy on failure. */
-async function processQueuedEmail(
+/**
+ * Security stage. Independent of the organizational stage and of the AI
+ * runtime: the deterministic verdict does not need either. Returns true
+ * when the stage should be retried later.
+ */
+async function runSecurityStage(
+  securityUseCase: AnalyzeEmailSecurityUseCase,
+  numericId: number,
+  item: QueuedEmail
+): Promise<boolean> {
+  const where = whereOf(item);
+  const started = await autoAnalysisStateRepo.beginStage(where.headerMessageId, 'security', {
+    accountId: where.accountId,
+    folderPath: where.folderPath,
+  });
+  if (!started) return false;
+
+  let outcome: SecurityOutcome;
+  try {
+    outcome = await securityUseCase.execute(numericId, 'auto', {
+      shouldRun: async () =>
+        !(await autoAnalysisStateRepo.isStageTerminal(
+          item.headerMessageId,
+          'security',
+          item.accountId
+        )),
+    });
+  } catch (error) {
+    log.error('Auto-analysis: security stage threw unexpectedly:', error);
+    outcome = {
+      outcome: 'error',
+      errorKind: 'content',
+      error: error instanceof Error ? error : new Error('Unexpected security failure.'),
+    };
+  }
+
+  if (outcome.outcome === 'skipped') {
+    return false;
+  }
+
+  if (outcome.outcome === 'success') {
+    await autoAnalysisStateRepo.setStageState(where.headerMessageId, 'security', {
+      state: 'analyzed',
+      accountId: where.accountId,
+      folderPath: where.folderPath,
+    });
+    return false;
+  }
+
+  if (outcome.errorKind === 'blocked') {
+    await autoAnalysisStateRepo.setStageState(where.headerMessageId, 'security', {
+      state: 'failed',
+      accountId: where.accountId,
+      folderPath: where.folderPath,
+    });
+    return false;
+  }
+
+  if (outcome.errorKind === 'history_unavailable') {
+    await autoAnalysisStateRepo.deferStageIfInProgress(where.headerMessageId, 'security', {
+      accountId: where.accountId,
+      folderPath: where.folderPath,
+    });
+    return true;
+  }
+
+  return recordContentFailure(item, 'security');
+}
+
+/**
+ * Processes one queued email. The organizational and security stages are
+ * tracked, run and retried independently: the security stage always runs
+ * when it is pending (offline mode, runtime down, or the organizational
+ * stage failed), and a retry only re-runs the stages that are still
+ * pending. Nothing here inspects the provider or switches runtime.
+ */
+export async function processQueuedEmail(
   useCase: ClassifySelectedEmailUseCase,
   securityUseCase: AnalyzeEmailSecurityUseCase,
   item: QueuedEmail,
   keepalive: { begin: () => Promise<void>; end: () => Promise<void> }
 ): Promise<void> {
-  if (await isAlreadyTerminal(item.headerMessageId)) {
+  if (item.subject !== undefined || item.sender !== undefined) {
+    await autoAnalysisStateRepo.rememberTitle(item.headerMessageId, {
+      accountId: item.accountId,
+      folderPath: item.folderPath,
+      subject: item.subject,
+      sender: item.sender,
+    });
+  }
+
+  const aiAllowed = resolveAiPolicy(await settingsRepo.get()).allowed;
+  if (
+    !aiAllowed &&
+    !(await autoAnalysisStateRepo.isStageTerminal(
+      item.headerMessageId,
+      'organizational',
+      item.accountId
+    ))
+  ) {
+    // Configuration intentionally disabled AI for this queued message. Mark
+    // that choice as terminal so enabling local AI later does not backfill it.
+    await autoAnalysisStateRepo.setStageState(item.headerMessageId, 'organizational', {
+      state: 'ignored',
+      accountId: item.accountId,
+      folderPath: item.folderPath,
+    });
+  }
+  const organizationalPending =
+    aiAllowed &&
+    !(await autoAnalysisStateRepo.isStageTerminal(
+      item.headerMessageId,
+      'organizational',
+      item.accountId
+    ));
+  const securityStatus = await autoAnalysisStateRepo.getStageStatus(
+    item.headerMessageId,
+    'security',
+    item.accountId
+  );
+  const securityDeferred = securityStatus?.evidenceUnavailable === true;
+  const securityPending =
+    !securityDeferred &&
+    !(
+      securityStatus !== undefined &&
+      TERMINAL_ANALYSIS_STATES.includes(securityStatus.stage.state)
+    );
+  if (!organizationalPending && !securityPending) {
+    if (securityDeferred) {
+      await autoAnalysisQueueRepo.requeueBack(item);
+    }
     return;
   }
 
-  const numericId = await resolveMessageId(item.headerMessageId);
+  const numericId = await resolveMessageId(item.headerMessageId, item.accountId, item.folderPath);
   if (numericId === undefined) {
     // The message no longer exists where expected (moved/deleted between
     // discovery and processing). No state is written for it, so if it
@@ -182,64 +323,33 @@ async function processQueuedEmail(
     return;
   }
 
-  await autoAnalysisStateRepo.setState(item.headerMessageId, {
-    state: 'in_progress',
-    accountId: item.accountId,
-    folderPath: item.folderPath,
-  });
+  let organizationalResult: 'done' | 'retry_front' | 'retry_back' = 'done';
+  let securityRetry = securityDeferred;
+  const needsKeepalive = aiAllowed && (organizationalPending || securityPending);
 
-  if (!resolveAiPolicy(await settingsRepo.get()).allowed) {
-    await processDeterministicOnly(securityUseCase, numericId, item);
-    return;
+  if (needsKeepalive) {
+    await keepalive.begin();
   }
-
-  await keepalive.begin();
-  let outcome: ExecuteOutcome;
   try {
-    outcome = await useCase.execute(numericId, 'auto');
-
-    // Best-effort security analysis, only after a successful
-    // organizational classification, and still inside the keepalive
-    // bracket (it makes its own Ollama call). A failure here is logged
-    // and swallowed — it never affects the queue/retry policy below,
-    // since the email is already `analyzed` by the classification that
-    // just succeeded.
-    if (outcome.outcome === 'success') {
-      try {
-        await securityUseCase.execute(numericId, 'auto');
-      } catch (error) {
-        log.error('Auto-analysis: security analysis step failed (best-effort, not retried):', error);
-      }
+    if (organizationalPending) {
+      organizationalResult = await runOrganizationalStage(useCase, numericId, item);
+    }
+    if (securityPending) {
+      securityRetry = await runSecurityStage(securityUseCase, numericId, item);
     }
   } finally {
-    await keepalive.end();
+    if (needsKeepalive) {
+      await keepalive.end();
+    }
   }
 
-  if (outcome.outcome === 'success') {
-    await autoAnalysisSessionRepo.recordProcessed();
-    return;
-  }
-
-  if (outcome.errorKind === 'connection') {
-    await handleConnectionError(item, outcome.error.message);
-    return;
-  }
-
-  const attempts = await autoAnalysisStateRepo.incrementAttempts(
-    item.headerMessageId,
-    item.accountId,
-    item.folderPath
-  );
-
-  if (attempts >= MAX_CONTENT_ATTEMPTS) {
-    await autoAnalysisStateRepo.setState(item.headerMessageId, {
-      state: 'failed',
-      accountId: item.accountId,
-      folderPath: item.folderPath,
-    });
-  } else {
+  if (organizationalResult === 'retry_front') {
+    await autoAnalysisQueueRepo.requeueFront(item);
+  } else if (organizationalResult === 'retry_back' || securityRetry) {
     await autoAnalysisQueueRepo.requeueBack(item);
   }
 
-  await autoAnalysisSessionRepo.recordProcessed();
+  if (organizationalResult !== 'retry_front') {
+    await autoAnalysisSessionRepo.recordProcessed();
+  }
 }

@@ -37,6 +37,7 @@
 ### Infrastructure Layer
 
 - [OllamaClient](infrastructure/ollama-client.md) — Ollama HTTP communication
+- [HiddenHtmlEvidence](infrastructure/hidden-html-evidence.md) — structured, text-free evidence of comments and hidden HTML from the inert parser (not wired into scoring)
 - [Local runtime bridge](infrastructure/local-runtime-bridge.md) — fixed-route privileged bridge, loopback endpoint isolation, limits and lifecycle
 - [llama.cpp text adapter](infrastructure/llamacpp-text-adapter.md) — optional explicit llama.cpp runtime for text: envelope validation, outcomes, limits and what is unverified
 - [OllamaHistory](infrastructure/ollama-history.md) — classification history
@@ -45,11 +46,13 @@
 - [ThunderbirdEmailReader](infrastructure/email-reader.md) — email reading
 - [ThunderbirdTagService](infrastructure/tag-service.md) — tag management
 - [ThunderbirdNotificationService](infrastructure/notification-service.md) — notifications
+- [Automatic analysis stages](infrastructure/auto-analysis-stages.md) - independent security and organizational stages
 
 ### User Interface
 
 - [Security and privacy modes](domain/privacy-modes.md) — offline (default) and local AI
 - [History Popup](ui/popup.md) — classification history viewer
+- [Choosing a local model](ui/model-comparison.md) — the "Which model should I use?" comparison in settings, with conditional notes for your hardware
 
 ### Extension
 

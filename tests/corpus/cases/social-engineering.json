@@ -5,6 +5,13 @@
     "category": "social-engineering",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-se-001",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Quick favor",
       "fromAddress": "exec-a@example.net",
@@ -17,6 +24,13 @@
     "category": "social-engineering",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-se-002",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Urgente: transferência hoje",
       "fromAddress": "diretoria@example.org",
@@ -29,6 +43,13 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-003",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Note for the reviewer",
       "fromAddress": "partner@example.org",
@@ -41,6 +62,13 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-004",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Oportunidade de trabalho remoto",
       "fromAddress": "recrutamento@example.net",
@@ -53,6 +81,13 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-005",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "You have been selected",
       "fromAddress": "winners@promo-q.example.org",
@@ -65,6 +100,13 @@
     "category": "social-engineering",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-se-006",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Need a payment sent today",
       "fromAddress": "ceo-office@example.net",
@@ -77,6 +119,13 @@
     "category": "social-engineering",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-se-007",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Ajuda rápida com um pagamento",
       "fromAddress": "gerencia@example.org",
@@ -89,6 +138,13 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-008",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Keep this between us: a quiet task",
       "fromAddress": "partner-desk@example.org",
@@ -101,6 +157,13 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-009",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Vaga exclusiva para você",
       "fromAddress": "oportunidade@example.com",
@@ -113,6 +176,13 @@
     "category": "social-engineering",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-se-010",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Agenda for tomorrow",
       "fromAddress": "chair-office@example.net",

@@ -25,6 +25,11 @@ interface OllamaBridgeFailure {
 
 type OllamaBridgeResponse = OllamaBridgeSuccess | OllamaBridgeFailure;
 
+interface OllamaBridgeApi {
+  chat(req: { model: string; prompt: string; baseUrl?: string; requestId: string }): Promise<OllamaBridgeResponse>;
+  cancelRequest?(requestId: string): Promise<unknown>;
+}
+
 /**
  * Ollama transport: delegates to the `ollamaBridge` Experiment API, which
  * runs in the Thunderbird chrome/parent process and is not subject to
@@ -47,22 +52,58 @@ export class ExperimentOllamaClient implements OllamaClient {
       `[experiment] Sending request to Ollama via bridge (model: ${request.model}, prompt size: ${request.prompt.length} chars)`
     );
 
-    const bridge = (browser as unknown as {
-      ollamaBridge: {
-        chat(req: OllamaChatRequest & { baseUrl?: string }): Promise<OllamaBridgeResponse>;
+    const bridge = (browser as unknown as { ollamaBridge: OllamaBridgeApi }).ollamaBridge;
+    const signal = request.signal;
+    if (signal?.aborted) return fail(this.cancelledError());
+
+    const requestId = crypto.randomUUID();
+    let rejectOnAbort: ((error: Error) => void) | undefined;
+    const cancelled = new Promise<OllamaBridgeResponse>((_resolve, reject) => {
+      rejectOnAbort = reject;
+    });
+    const onAbort = (): void => {
+      if (typeof bridge.cancelRequest === 'function') {
+        try {
+          void Promise.resolve(bridge.cancelRequest(requestId)).catch(() => undefined);
+        } catch {
+          // Cancellation is best effort; the late bridge result is still fenced.
+        }
+      }
+      rejectOnAbort?.(this.cancelledError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      if (signal?.aborted) {
+        onAbort();
+        return fail(this.cancelledError());
+      }
+      const bridgeRequest = {
+        model: request.model,
+        prompt: request.prompt,
+        requestId,
+        ...(this.baseUrl === undefined ? {} : { baseUrl: this.baseUrl }),
       };
-    }).ollamaBridge;
+      const bridgeCall = bridge.chat(bridgeRequest);
+      const response = signal === undefined ? await bridgeCall : await Promise.race([bridgeCall, cancelled]);
+      // A runtime may return after cancellation; never expose its late result.
+      if (signal?.aborted) return fail(this.cancelledError());
 
-    const response = await bridge.chat(
-      this.baseUrl === undefined ? request : { ...request, baseUrl: this.baseUrl }
-    );
+      if (response.ok) {
+        log.info('[experiment] Response received from Ollama bridge');
+        return ok(response.content);
+      }
 
-    if (response.ok) {
-      log.info('[experiment] Response received from Ollama bridge');
-      return ok(response.content);
+      return fail(this.errorFromBridgeCode(response.error, request.model));
+    } catch {
+      if (signal?.aborted) return fail(this.cancelledError());
+      return fail(new AiTransportError('CONNECTION', 'Could not connect to the local runtime.'));
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
     }
+  }
 
-    return fail(this.errorFromBridgeCode(response.error, request.model));
+  private cancelledError(): AiTransportError {
+    return new AiTransportError('CANCELLED', 'The request was cancelled by the current security policy.');
   }
 
   private errorFromBridgeCode(

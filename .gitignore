@@ -8,6 +8,7 @@ temp/
 
 # Local AI tooling and planning files
 .ai/worktrees/
+.ai/human-review-packets/
 .claude/
 .claude-plugin/
 .codex-driven-development/

@@ -493,3 +493,154 @@ function displayUrlFor(scheme: ImageReferenceScheme, url: string): string {
       return boundText(redactText(url), MAX_DISPLAY_URL_LENGTH);
   }
 }
+
+/** Maximum number of hidden elements and of comments counted per call. Past it, counting stops and coverage is partial. */
+export const MAX_HIDDEN_HTML_ITEMS = 500;
+
+export type HiddenHtmlReason =
+  | 'display-none'
+  | 'visibility-hidden'
+  | 'hidden-attribute'
+  | 'aria-hidden'
+  | 'same-color'
+  | 'zero-size';
+
+/**
+ * Structured evidence that an HTML body holds text a reader does not see.
+ * Carries counts and lengths only, never email text. `coverage` is `partial`
+ * when the input was truncated or a count hit its cap, so a zero is then not a
+ * claim that nothing is hidden. Only inline `style` and attributes are read;
+ * `<style>` rules and classes are not evaluated.
+ */
+export interface HiddenHtmlEvidence {
+  readonly source: 'hidden-html';
+  readonly commentCount: number;
+  /** Outermost hidden elements; hidden descendants are not counted again. */
+  readonly hiddenElementCount: number;
+  /** Characters of whitespace-collapsed text inside outermost hidden elements. */
+  readonly hiddenTextLength: number;
+  /** Per reason, the number of outermost hidden elements that show it. */
+  readonly reasons: Partial<Record<HiddenHtmlReason, number>>;
+  readonly coverage: 'complete' | 'partial';
+}
+
+const ZERO_LENGTH_PATTERN = /^[+-]?0*\.?0+(px|pt|em|rem|%|ex|ch|vw|vh)?$/;
+
+function parseInlineStyle(style: string): Map<string, string> {
+  const declarations = new Map<string, string>();
+  for (const part of style.split(';')) {
+    const separator = part.indexOf(':');
+    if (separator < 0) continue;
+    const name = part.slice(0, separator).trim().toLowerCase();
+    const value = part
+      .slice(separator + 1)
+      .replace(/!\s*important/i, '')
+      .trim()
+      .toLowerCase();
+    if (name !== '' && value !== '') declarations.set(name, value);
+  }
+  return declarations;
+}
+
+function normalizeColor(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const color = value.replace(/\s+/g, '');
+  if (color === '' || ['inherit', 'initial', 'unset', 'currentcolor', 'transparent'].includes(color)) {
+    return undefined;
+  }
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(color);
+  return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : color;
+}
+
+function hiddenReasons(element: Element): HiddenHtmlReason[] {
+  const reasons: HiddenHtmlReason[] = [];
+
+  if (attributeValue(element, 'hidden') !== undefined) reasons.push('hidden-attribute');
+  if (attributeValue(element, 'aria-hidden')?.trim().toLowerCase() === 'true') {
+    reasons.push('aria-hidden');
+  }
+
+  const style = attributeValue(element, 'style');
+  if (style === undefined) return reasons;
+
+  const css = parseInlineStyle(style);
+  if (css.get('display') === 'none') reasons.push('display-none');
+  if (css.get('visibility') === 'hidden' || css.get('visibility') === 'collapse') {
+    reasons.push('visibility-hidden');
+  }
+
+  const color = normalizeColor(css.get('color'));
+  const background = normalizeColor(css.get('background-color') ?? css.get('background'));
+  if (color !== undefined && color === background) reasons.push('same-color');
+
+  const fontSize = css.get('font-size');
+  const width = css.get('width');
+  const height = css.get('height');
+  const zeroFont = fontSize !== undefined && ZERO_LENGTH_PATTERN.test(fontSize);
+  const zeroBox =
+    width !== undefined &&
+    height !== undefined &&
+    ZERO_LENGTH_PATTERN.test(width) &&
+    ZERO_LENGTH_PATTERN.test(height);
+  if (zeroFont || zeroBox) reasons.push('zero-size');
+
+  return reasons;
+}
+
+/**
+ * Inspects the inert parse tree for comments and for elements hidden through
+ * inline style or attributes. Only counts and lengths leave this function.
+ * It does not alter the visible text produced by `htmlToVisibleText`.
+ */
+export function extractHiddenHtmlEvidence(html: string): HiddenHtmlEvidence {
+  const { document, truncated } = parseBounded(html);
+  const reasons: Partial<Record<HiddenHtmlReason, number>> = {};
+  let commentCount = 0;
+  let hiddenElementCount = 0;
+  let hiddenTextLength = 0;
+  let capped = false;
+  let hiddenDepth = 0;
+  const hiddenFrames: boolean[] = [];
+
+  walk(document, (node, phase) => {
+    if (phase === 'close') {
+      if (isElement(node) && hiddenFrames.pop() === true) hiddenDepth -= 1;
+      return;
+    }
+
+    if (node.nodeName === '#comment') {
+      if (commentCount >= MAX_HIDDEN_HTML_ITEMS) capped = true;
+      else commentCount += 1;
+      return;
+    }
+
+    if (isText(node)) {
+      if (hiddenDepth > 0) hiddenTextLength += node.value.replace(/\s+/g, ' ').trim().length;
+      return;
+    }
+
+    if (!isElement(node)) return;
+
+    const found = hiddenDepth === 0 ? hiddenReasons(node) : [];
+    const outermost = found.length > 0;
+    if (outermost) {
+      if (hiddenElementCount >= MAX_HIDDEN_HTML_ITEMS) {
+        capped = true;
+      } else {
+        hiddenElementCount += 1;
+        for (const reason of found) reasons[reason] = (reasons[reason] ?? 0) + 1;
+      }
+      hiddenDepth += 1;
+    }
+    hiddenFrames.push(outermost);
+  });
+
+  return {
+    source: 'hidden-html',
+    commentCount,
+    hiddenElementCount,
+    hiddenTextLength,
+    reasons,
+    coverage: truncated || capped ? 'partial' : 'complete',
+  };
+}

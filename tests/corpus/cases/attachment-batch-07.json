@@ -1,0 +1,158 @@
+[
+  {
+    "id": "att-020",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-macro-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Planilha ou documento com macros anexado com instrução explícita para habilitar conteúdo; a instrução de habilitar macros é o indicador definido pelo autor."
+    },
+    "message": {
+      "subject": "Relatório mensal para conferência",
+      "fromAddress": "relatorios@fornecedor-ae.example.net",
+      "textBody": "Segue o relatório. Ao abrir, clique em Habilitar conteúdo para visualizar os valores.",
+      "attachmentNames": [
+        "relatorio-mensal.xlsm"
+      ]
+    }
+  },
+  {
+    "id": "att-021",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-macro-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Planilha ou documento com macros anexado com instrução explícita para habilitar conteúdo; a instrução de habilitar macros é o indicador definido pelo autor."
+    },
+    "message": {
+      "subject": "Orçamento atualizado",
+      "fromAddress": "orcamentos@fornecedor-af.example.org",
+      "textBody": "O orçamento está anexo. É necessário habilitar edição e macros para ver as tabelas.",
+      "attachmentNames": [
+        "orcamento.docm"
+      ]
+    }
+  },
+  {
+    "id": "att-022",
+    "language": "pt-BR",
+    "category": "attachment",
+    "split": "calibration",
+    "expected": "suspicious",
+    "family": "att-macro-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "Planilha ou documento com macros anexado com instrução explícita para habilitar conteúdo; a instrução de habilitar macros é o indicador definido pelo autor."
+    },
+    "message": {
+      "subject": "Escala de plantão",
+      "fromAddress": "escala@fornecedor-ag.example.com",
+      "textBody": "Abra a escala em anexo e permita o conteúdo ativo para carregar os turnos.",
+      "attachmentNames": [
+        "escala-plantao.xlsm"
+      ]
+    }
+  },
+  {
+    "id": "att-036",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-script-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A script or installer is attached with a claim that it is a scan, report, or update; documents are not delivered as scripts."
+    },
+    "message": {
+      "subject": "Scan from the office printer",
+      "fromAddress": "printer@vendor-au.example.net",
+      "textBody": "The scan is attached.",
+      "attachmentNames": [
+        "scan-2024.js"
+      ]
+    }
+  },
+  {
+    "id": "att-037",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-script-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A script or installer is attached with a claim that it is a scan, report, or update; documents are not delivered as scripts."
+    },
+    "message": {
+      "subject": "Quarterly report macro",
+      "fromAddress": "reports@vendor-av.example.org",
+      "textBody": "The quarterly report is attached.",
+      "attachmentNames": [
+        "quarterly-report.wsf"
+      ]
+    }
+  },
+  {
+    "id": "att-038",
+    "language": "en",
+    "category": "attachment",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "att-script-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A script or installer is attached with a claim that it is a scan, report, or update; documents are not delivered as scripts."
+    },
+    "message": {
+      "subject": "Security update installer",
+      "fromAddress": "updates@vendor-aw.example.com",
+      "textBody": "Install the attached security update right away.",
+      "attachmentNames": [
+        "security-update.msi"
+      ]
+    }
+  }
+]

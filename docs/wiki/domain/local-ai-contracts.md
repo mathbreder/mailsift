@@ -20,4 +20,4 @@ Provider-neutral contracts for local AI runtimes in `src/domain/local-ai/` (MV-1
 
 ## Notes for adapters (#75)
 
-Adapters implement `LocalAiProvider`, map transport failures to `unavailable`/`cancelled`, map unparsable or oversize output to `invalid`, and keep endpoint rules and serialization on their side of the boundary. Schema validation reuses the existing `ai-contracts` (`organizational-v1`, `security-v1`).
+Adapters implement `LocalAiProvider`, map transport failures to `unavailable`/`cancelled`, map unparsable or oversize output to `invalid`, and keep endpoint rules and serialization on their side of the boundary. Schema validation reuses `organizational-v1` for organizational classification and `security-v2` for security analysis. `security-v1` is compatibility-only and its free-text fields are not presented or persisted.

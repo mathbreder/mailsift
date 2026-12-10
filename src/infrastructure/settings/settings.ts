@@ -12,7 +12,9 @@
 
 import { logger } from '../../shared/logger.js';
 import { sanitizeStoredBaseUrl } from '../../shared/redaction.js';
-import { isLocalAiRuntime, type LocalAiRuntime } from '../../domain/local-ai/index.js';
+import { isLocalAiRuntime, isLoopbackEndpoint, type LocalAiRuntime } from '../../domain/local-ai/index.js';
+import { runExclusive } from '../scheduling/analysis-stage-lock.js';
+import { securityPolicyGeneration } from './security-policy-generation.js';
 import {
   DEFAULT_PRIVACY_MODE,
   isPrivacyMode,
@@ -68,7 +70,7 @@ const STORAGE_KEY = 'ai_settings';
 
 const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
-/** Default settings applied on first run or after reset: Offline mode. */
+/** Default settings applied on first run or after reset: offline mode. */
 export const DEFAULT_SETTINGS: AiSettings = {
   provider: 'ollama',
   baseUrl: DEFAULT_OLLAMA_BASE_URL,
@@ -92,29 +94,56 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Migration record (MS-20): the external providers that earlier versions
  * offered (OpenRouter, DeepSeek) and any unknown or malformed provider value
  * become `offline`, with the remote endpoint and model name reset to the local
- * defaults. A stored `ollama` configuration without a mode becomes `local`
- * with all its fields kept. A mode that is not `offline` or `local` becomes
- * `offline`. The API key, the external consent flag and the obsolete
+ * defaults. A valid existing Ollama configuration without a mode is migrated
+ * to `local` to preserve its prior opt-in; new installations without stored
+ * settings use `offline`. Invalid modes become `offline`. The API key, the external consent flag and the obsolete
  * `transportMode` are always removed. Unrelated fields (timeout, own
  * addresses, runtime, llama.cpp endpoint, security complement flag) are kept
  * when valid.
  */
 export function normalizeAiSettings(raw: unknown): AiSettings {
   if (!isRecord(raw)) {
-    return { ...DEFAULT_SETTINGS };
+    return raw === undefined ? { ...DEFAULT_SETTINGS } : { ...DEFAULT_SETTINGS, privacyMode: 'offline' };
   }
   const providerRetired = raw.provider !== undefined && raw.provider !== 'ollama';
-  const legacyLocal =
-    raw.provider === 'ollama' && (raw.privacyMode === undefined || raw.privacyMode === null);
-
-  let privacyMode: PrivacyMode = DEFAULT_PRIVACY_MODE;
+  const runtimeValid = raw.runtime === undefined || isLocalAiRuntime(raw.runtime);
+  const securityAiFlagValid = raw.securityAiEnabled === undefined || typeof raw.securityAiEnabled === 'boolean';
+  const runtime = isLocalAiRuntime(raw.runtime) ? raw.runtime : DEFAULT_SETTINGS.runtime;
+  const activeEndpoint = runtime === 'llamacpp' ? raw.llamacppBaseUrl : raw.baseUrl;
+  const activeEndpointValid = activeEndpoint === undefined ||
+    (typeof activeEndpoint === 'string' && isLoopbackEndpoint(activeEndpoint.trim()));
+  const timeoutValid = raw.timeout === undefined ||
+    (typeof raw.timeout === 'number' && Number.isFinite(raw.timeout) && raw.timeout > 0);
+  const modelValid = raw.model === undefined || typeof raw.model === 'string';
+  const emailsValid = raw.myEmails === undefined ||
+    (Array.isArray(raw.myEmails) && raw.myEmails.every((entry) => typeof entry === 'string'));
+  const executionSettingsValid = runtimeValid && securityAiFlagValid && activeEndpointValid &&
+    timeoutValid && modelValid && emailsValid;
+  // A legacy `provider: ollama` marker alone is not proof of a prior user
+  // opt-in. Preserve local mode only when the old execution configuration is
+  // complete enough to show that it was an intentional, usable setup.
+  const legacyLocalConfigurationValid = raw.provider === 'ollama' &&
+    typeof raw.baseUrl === 'string' && isLoopbackEndpoint(raw.baseUrl.trim()) &&
+    typeof raw.model === 'string' && raw.model.trim().length > 0 &&
+    typeof raw.timeout === 'number' && Number.isFinite(raw.timeout) && raw.timeout > 0 &&
+    Array.isArray(raw.myEmails) && raw.myEmails.every((entry) => typeof entry === 'string');
+  const explicitLocalConfigurationValid = raw.provider === 'ollama' &&
+    typeof raw.baseUrl === 'string' && isLoopbackEndpoint(raw.baseUrl.trim()) &&
+    typeof raw.model === 'string' &&
+    typeof raw.timeout === 'number' && Number.isFinite(raw.timeout) && raw.timeout > 0 &&
+    Array.isArray(raw.myEmails) && raw.myEmails.every((entry) => typeof entry === 'string') &&
+    (runtime !== 'llamacpp' ||
+      (typeof raw.llamacppBaseUrl === 'string' && isLoopbackEndpoint(raw.llamacppBaseUrl.trim())));
+  let privacyMode: PrivacyMode = 'offline';
   if (!providerRetired) {
     if (isPrivacyMode(raw.privacyMode)) {
       privacyMode = raw.privacyMode;
-    } else if (legacyLocal) {
-      privacyMode = 'local';
+    } else if (raw.privacyMode === undefined) {
+      privacyMode = legacyLocalConfigurationValid ? 'local' : DEFAULT_PRIVACY_MODE;
     }
   }
+  if (!executionSettingsValid) privacyMode = 'offline';
+  if (privacyMode === 'local' && !explicitLocalConfigurationValid) privacyMode = 'offline';
 
   const keepEndpoint = !providerRetired && typeof raw.baseUrl === 'string' && raw.baseUrl.length > 0;
 
@@ -132,14 +161,36 @@ export function normalizeAiSettings(raw: unknown): AiSettings {
     securityAiEnabled:
       typeof raw.securityAiEnabled === 'boolean'
         ? raw.securityAiEnabled
-        : DEFAULT_SETTINGS.securityAiEnabled,
-    runtime: isLocalAiRuntime(raw.runtime) ? raw.runtime : DEFAULT_SETTINGS.runtime,
+        : raw.securityAiEnabled === undefined ? DEFAULT_SETTINGS.securityAiEnabled : false,
+    runtime,
     llamacppBaseUrl:
       typeof raw.llamacppBaseUrl === 'string' && raw.llamacppBaseUrl.length > 0
         ? sanitizeStoredBaseUrl(raw.llamacppBaseUrl)
         : DEFAULT_SETTINGS.llamacppBaseUrl,
     privacyMode,
   };
+}
+
+async function readAndMigrateSettings(): Promise<AiSettings> {
+  try {
+    const result = await browser.storage.local.get(STORAGE_KEY);
+    const data = result[STORAGE_KEY];
+    if (data === undefined) return { ...DEFAULT_SETTINGS };
+
+    const normalized = normalizeAiSettings(data);
+    if (JSON.stringify(normalized) !== JSON.stringify(data)) {
+      // The caller holds the shared policy lock across this read/normalize/write
+      // sequence, so a concurrent explicit save cannot be overwritten by this
+      // migration's older snapshot.
+      securityPolicyGeneration.invalidate();
+      await browser.storage.local.set({ [STORAGE_KEY]: normalized });
+      log.info('AI settings normalized for storage.');
+    }
+    return normalized;
+  } catch (error) {
+    log.error('Failed to read or migrate AI settings:', error);
+    return { ...DEFAULT_SETTINGS };
+  }
 }
 
 /**
@@ -151,27 +202,21 @@ export const settingsRepo = {
   /**
    * Reads settings from storage.local, migrating and writing back once when
    * the stored shape is not the normalized one.
-   * Returns defaults (Offline) when no settings have been saved yet.
+   * Returns offline defaults when no settings have been saved yet; a stored
+   * value that is not a record falls back to offline.
    */
   async get(): Promise<AiSettings> {
+    return runExclusive('security-policy-effects', readAndMigrateSettings);
+  },
+
+  /** Read a normalized policy snapshot without migration writes. Use while
+   * holding the policy-effects lock so validation cannot mutate policy state. */
+  async getPolicySnapshot(): Promise<AiSettings> {
     try {
       const result = await browser.storage.local.get(STORAGE_KEY);
-      const data = result[STORAGE_KEY];
-      if (!isRecord(data)) {
-        return { ...DEFAULT_SETTINGS };
-      }
-      const normalized = normalizeAiSettings(data);
-      if (JSON.stringify(normalized) !== JSON.stringify(data)) {
-        try {
-          await browser.storage.local.set({ [STORAGE_KEY]: normalized });
-          log.info('AI settings normalized for storage.');
-        } catch (error) {
-          log.error('Failed to write back normalized AI settings:', error);
-        }
-      }
-      return normalized;
+      return normalizeAiSettings(result[STORAGE_KEY]);
     } catch (error) {
-      log.error('Failed to read AI settings:', error);
+      log.error('Failed to read AI policy snapshot:', error);
       return { ...DEFAULT_SETTINGS };
     }
   },
@@ -182,7 +227,10 @@ export const settingsRepo = {
    */
   async save(settings: AiSettings): Promise<void> {
     try {
-      await browser.storage.local.set({ [STORAGE_KEY]: normalizeAiSettings(settings) });
+      await runExclusive('security-policy-effects', async () => {
+        securityPolicyGeneration.invalidate();
+        await browser.storage.local.set({ [STORAGE_KEY]: normalizeAiSettings(settings) });
+      });
       log.info('AI settings saved.');
     } catch (error) {
       log.error('Failed to save AI settings:', error);
@@ -195,7 +243,10 @@ export const settingsRepo = {
    */
   async reset(): Promise<void> {
     try {
-      await browser.storage.local.remove(STORAGE_KEY);
+      await runExclusive('security-policy-effects', async () => {
+        securityPolicyGeneration.invalidate();
+        await browser.storage.local.remove(STORAGE_KEY);
+      });
       log.info('AI settings reset to defaults.');
     } catch (error) {
       log.error('Failed to reset AI settings:', error);

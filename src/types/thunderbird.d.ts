@@ -175,9 +175,9 @@ declare namespace BrowserNS {
 
   // ── Storage API ──────────────────────────────────────────
   interface StorageArea {
-    get(key: string): Promise<Record<string, unknown>>;
+    get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
     set(items: Record<string, unknown>): Promise<void>;
-    remove(key: string): Promise<void>;
+    remove(keys: string | string[]): Promise<void>;
   }
 
   interface Storage {

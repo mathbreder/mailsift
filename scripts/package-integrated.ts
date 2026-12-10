@@ -19,10 +19,10 @@ const outputPath = resolve(packagesDir, 'mailsift-integrated.xpi');
 
 async function run(): Promise<void> {
   if (!existsSync(resolve(distDir, 'manifest.json'))) {
-    throw new Error('dist/manifest.json not found — run `pnpm build:integrated` first.');
+    throw new Error('dist/manifest.json not found — run `pnpm build` first.');
   }
   if (!existsSync(resolve(distDir, 'experiment', 'implementation.js'))) {
-    throw new Error('dist/experiment/ not found — run `pnpm build:integrated` first.');
+    throw new Error('dist/experiment/ not found — run `pnpm build` first.');
   }
 
   mkdirSync(packagesDir, { recursive: true });

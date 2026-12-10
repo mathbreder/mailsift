@@ -15,18 +15,19 @@ The module is pure: no network, no `console`, no `browser.storage`, no `localSto
 
 The AI's own `confidence` field (`low`, `medium`, `high`) still exists and keeps its meaning. The policy does not read it.
 
-Coverage has three parts:
+Coverage records authentication, links, attachments and (when supplied by the reader) bounded content extraction:
 
 - `authentication`: `verified` when the trusted `Authentication-Results` header gave at least one evaluable SPF, DKIM or DMARC result, `unverified` otherwise.
 - `links`: `{ total, analyzed }`. A link is analyzed when its href is a parseable absolute URL.
 - `attachments`: `{ total, inspected }`. Attachments are inspected by name only. Bytes are never read, so "inspected" does not mean the content was analyzed.
+- `content`: text, HTML and MIME states (`analyzed`, `truncated`, `absent`, `malformed` or `unknown`). This records extraction only; it does not add risk signals or modify the score.
 
 `level` is derived:
 
 | Level | Rule | Confidence |
 |---|---|---|
 | `unknown` | authentication is `unverified` | `low` |
-| `partial` | authentication is `verified`, and some link or attachment was not analyzed or inspected | `medium` |
+| `partial` | authentication is `verified`, and some link/attachment was not covered or content extraction is absent, truncated, malformed or unknown | `medium` |
 | `complete` | authentication is `verified`, and every link and attachment was covered | `high` |
 
 ## Constraint order (`constrainClassification`)
@@ -38,9 +39,10 @@ The AI classification passes through these rules in order. The first rule that c
    - Any signal with `severity: 'critical'`: `needs_manual_review` (`critical_evidence_overrides_trust`).
    - No `known_trusted_sender`: `probably_safe` (`trust_requires_user_mark`).
 2. **Escalation floor.** `suspicious` or `possible_phishing` below `ESCALATION_SCORE_FLOOR` becomes `probably_safe` (`escalation_unsupported`).
-3. **Unknown coverage.** `trusted` or `probably_safe` becomes `needs_manual_review` (`coverage_unknown`) when coverage is `unknown` and there is no `known_trusted_sender`. The user's mark is explicit evidence, so it is not overridden by coverage.
+3. **Unknown authentication coverage.** `trusted` or `probably_safe` becomes `needs_manual_review` (`coverage_unknown`) when coverage is `unknown` and there is no `known_trusted_sender`. The user's mark is explicit evidence for sender trust, so it is not overridden by unknown authentication alone.
+4. **Incomplete primary content.** `trusted` or `probably_safe` becomes `needs_manual_review` (`primary_content_unavailable`) when the extracted text, HTML or MIME structure is absent, truncated, malformed or unknown. A user trust mark cannot establish that unseen message content is safe. This does not change the risk score or override a supported high-risk verdict.
 
-Other values pass through unchanged. A caller that omits `signals` gets the fail-closed result. A caller that omits `coverage` skips rule 3, which keeps older direct callers working. A `coverage` value that is `null` or malformed counts as `unknown`.
+Other values pass through unchanged. A caller that omits `signals` gets the fail-closed result. `coverage` remains optional for source compatibility, but omitting it cannot support a safety claim: the result becomes `needs_manual_review` because primary content was not proven analyzable. A `coverage` value that is `null` or malformed also fails closed.
 
 ## Trust and critical evidence
 
@@ -50,7 +52,7 @@ The `known_trusted_sender` signal (`-40`) is the only trust reduction. When any 
 
 ## Coverage and safety
 
-Unknown coverage never produces `trusted` or `probably_safe` on its own. This matters because the absence of signals is not evidence of safety when the sender could not be authenticated. The probable result is `needs_manual_review`, not `probably_safe`. Escalations supported by the score are not affected, so a `possible_phishing` verdict with a credential request still stays `possible_phishing` with unknown coverage.
+Unknown authentication coverage and incomplete primary content are separate gaps; neither is negative evidence. The absence of signals is not evidence of safety when the sender could not be authenticated or when the message body could not be fully analyzed. Such messages require `needs_manual_review`, including when authentication passed but the primary content is absent. Explicit user trust can address unknown sender authentication, but it cannot cover unseen content. Escalations supported by deterministic evidence are not affected.
 
 ## Suggested action reconciliation
 
@@ -173,16 +175,16 @@ So the AI cannot lower a verdict, cannot erase a critical signal, and cannot rai
 
 | Situation | Result | `aiStatus` | Stored |
 |---|---|---|---|
-| AI enabled, valid response | deterministic, raised by the merge when the AI is higher | `applied` | verdict with the AI summary and reasons |
+| AI enabled, valid response | deterministic, raised by the merge when the AI is higher | `applied` | verdict with application-rendered grounded explanations; raw model free text is discarded |
 | `securityAiEnabled: false` in settings | deterministic | `skipped`, `disabled` | verdict, no transport call |
 | Injection score of 30 or more, or malformed | blocked, no verdict | not applicable | failed history entry only (see the injection gate) |
 | Connection failure or HTTP error | deterministic | `unavailable`, `ai_unavailable` | verdict |
 | Timeout | deterministic | `unavailable`, `ai_timeout` | verdict |
-| Contract error after the retry (`security-v1`) | deterministic | `unavailable`, `ai_contract_error` | verdict |
+| Contract error after the retry (`security-v2`) | deterministic | `unavailable`, `ai_contract_error` | verdict with fixed, sanitized diagnostics |
 
 No AI failure stops the flow. The verdict is saved, tags are applied, the sender profile is updated, and the notification runs. A failure when applying tags is not an AI failure and keeps its previous behavior: no history success and an error notification. Automatic actions use the final classification and the same score floor as before, so an AI failure cannot start them.
 
-Each unavailable or skipped status adds one fixed Portuguese note to `reasons`. Signal explanations are never copied into `reasons`, because they can include text from the email. Only fixed signal labels are used.
+Each unavailable or skipped status adds a fixed, localized note to the presentation. Signal explanations are never copied from model text because that text can be unsupported or contain email content; only application-rendered grounded observations and fixed signal labels are presented.
 
 ### Settings
 
@@ -211,7 +213,7 @@ The new domain module has no network, console, `browser.storage` or `localStorag
 
 - `analysisConfidence` and `coverage` are optional on `SecurityVerdict` and `SecurityHistoryEntry`. Entries saved before MS-16 have neither field, and they remain valid. Nothing is rewritten on read.
 - `needs_manual_review` is an existing classification, so no whitelist or contract change is needed.
-- MS-17: `aiStatus` and `deterministicClassification` are optional on `SecurityHistoryEntry`. The `security-v1` contract and `AllowedCategories` are unchanged.
+- MS-17: `aiStatus` and `deterministicClassification` are optional on `SecurityHistoryEntry`. The active `security-v2` contract and `AllowedCategories` are used; `security-v1` is retained only as a compatibility shape whose free text is dropped.
 - MS-17: an injection attempt no longer stops the security analysis. It produces a deterministic verdict with the AI skipped. Previously it stored only an error entry.
 - MS-17: an AI failure that used to store `success: false` now stores `success: true` with `aiStatus.state: 'unavailable'`. Old `success: false` entries are not changed.
 - `riskScore` changes only for messages with a trust mark and a critical signal, or a trust mark and a block. Stored scores are not recomputed.

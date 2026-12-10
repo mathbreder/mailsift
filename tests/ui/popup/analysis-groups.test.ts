@@ -154,4 +154,33 @@ describe('groupAnalyses', () => {
     });
     expect(groups).toEqual({ inProgress: [], pending: [], past: [] });
   });
+
+  it('keeps distinct accounts sharing headerMessageId separate across inProgress, pending, and terminal records', () => {
+    const groups = groupAnalyses({
+      queue: [
+        { headerMessageId: '<shared@x>', accountId: 'account-a', folderPath: '/Inbox' },
+        { headerMessageId: '<shared@x>', accountId: 'account-b', folderPath: '/Archive' },
+      ],
+      records: [
+        { headerMessageId: '<shared@x>', accountId: 'account-a', folderPath: '/Inbox', state: 'in_progress', updatedAt: '2026-12-07T10:00:00Z' },
+      ],
+      past: [],
+    });
+    expect(groups.inProgress).toEqual([
+      { headerMessageId: '<shared@x>', accountId: 'account-a', folderPath: '/Inbox', status: 'in_progress', updatedAt: '2026-12-07T10:00:00Z' },
+    ]);
+    expect(groups.pending).toEqual([
+      { headerMessageId: '<shared@x>', accountId: 'account-b', folderPath: '/Archive', status: 'pending', updatedAt: null },
+    ]);
+
+    const terminalDoesNotHideOtherAccount = groupAnalyses({
+      queue: [{ headerMessageId: '<shared@x>', accountId: 'account-b', folderPath: '/Archive' }],
+      records: [
+        { headerMessageId: '<shared@x>', accountId: 'account-a', folderPath: '/Inbox', state: 'analyzed', updatedAt: '2026-12-07T10:00:00Z' },
+      ],
+      past: [],
+    });
+    expect(terminalDoesNotHideOtherAccount.pending).toHaveLength(1);
+    expect(terminalDoesNotHideOtherAccount.pending[0].accountId).toBe('account-b');
+  });
 });

@@ -12,7 +12,7 @@
  * stored without leaking email or model content.
  */
 
-export type AiSchemaId = 'organizational-v1' | 'security-v1';
+export type AiSchemaId = 'organizational-v1' | 'security-v1' | 'security-v2';
 
 export type SchemaFailureReason =
   | 'not_object'
@@ -47,14 +47,22 @@ export type ScalarRule =
     }
   | { readonly kind: 'text'; readonly maxLength: number };
 
-export type FieldRule =
-  | ScalarRule
-  | {
-      readonly kind: 'list';
-      readonly item: ScalarRule;
-      readonly maxItems: number;
-      readonly unique: boolean;
-    };
+export interface ListRule {
+  readonly kind: 'list';
+  readonly item: ScalarRule;
+  readonly maxItems: number;
+  readonly unique: boolean;
+}
+
+/** List of objects whose keys are exactly `shape`; each value is a scalar or a list of scalars. */
+export interface ObjectListRule {
+  readonly kind: 'object_list';
+  readonly shape: Readonly<Record<string, ScalarRule | ListRule>>;
+  readonly maxItems: number;
+}
+
+/** `optional` fields may be absent; when present they are validated like any other. */
+export type FieldRule = (ScalarRule | ListRule | ObjectListRule) & { readonly optional?: boolean };
 
 export interface AiContract<T> {
   readonly id: AiSchemaId;
@@ -98,10 +106,7 @@ function checkScalar(rule: ScalarRule, value: unknown): FieldCheck {
   return { ok: true, value };
 }
 
-function checkField(rule: FieldRule, value: unknown): FieldCheck {
-  if (rule.kind !== 'list') {
-    return checkScalar(rule, value);
-  }
+function checkList(rule: ListRule, value: unknown): FieldCheck {
   if (!Array.isArray(value)) {
     return { ok: false, reason: 'wrong_type' };
   }
@@ -122,6 +127,49 @@ function checkField(rule: FieldRule, value: unknown): FieldCheck {
   return { ok: true, value: items };
 }
 
+function checkObjectList(rule: ObjectListRule, value: unknown): FieldCheck {
+  if (!Array.isArray(value)) {
+    return { ok: false, reason: 'wrong_type' };
+  }
+  if (value.length > rule.maxItems) {
+    return { ok: false, reason: 'too_many_items' };
+  }
+  const items: Record<string, unknown>[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item)) {
+      return { ok: false, reason: 'wrong_type' };
+    }
+    const checkedItem: Record<string, unknown> = {};
+    for (const [name, fieldRule] of Object.entries(rule.shape)) {
+      if (!Object.prototype.hasOwnProperty.call(item, name)) {
+        return { ok: false, reason: 'missing' };
+      }
+      const checked = fieldRule.kind === 'list' ? checkList(fieldRule, item[name]) : checkScalar(fieldRule, item[name]);
+      if (!checked.ok) {
+        return checked;
+      }
+      checkedItem[name] = checked.value;
+    }
+    for (const key of Object.keys(item)) {
+      if (!Object.prototype.hasOwnProperty.call(rule.shape, key)) {
+        return { ok: false, reason: 'unknown_key' };
+      }
+    }
+    items.push(checkedItem);
+  }
+  return { ok: true, value: items };
+}
+
+function checkField(rule: FieldRule, value: unknown): FieldCheck {
+  if (rule.kind === 'list') {
+    return checkList(rule, value);
+  }
+  if (rule.kind === 'object_list') {
+    return checkObjectList(rule, value);
+  }
+  return checkScalar(rule, value);
+}
+
 function validateObject(
   contract: AiContract<unknown>,
   input: unknown
@@ -133,6 +181,9 @@ function validateObject(
   const fields: Record<string, unknown> = {};
   for (const [name, rule] of Object.entries(contract.fields)) {
     if (!Object.prototype.hasOwnProperty.call(input, name)) {
+      if (rule.optional) {
+        continue;
+      }
       return { ok: false, field: name, reason: 'missing' };
     }
     const checked = checkField(rule, input[name]);

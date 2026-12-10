@@ -8,7 +8,7 @@ Nenhum cenário foi executado. Todos os resultados estão pendentes e devem ser 
 
 ## Regras de execução
 
-- Usar o build Integrated: `pnpm build+package:integrated` e carregar `dist/manifest.json` por Debug Add-ons, ou instalar `dist/packages/mailsift-integrated.xpi`.
+- Usar o build Integrated: `pnpm package` e carregar `dist/manifest.json` por Debug Add-ons, ou instalar `dist/packages/mailsift-integrated.xpi`.
 - Usar apenas e-mails de teste sanitizados. Não colar assuntos, remetentes ou endereços reais neste documento nem em fixtures.
 - Registrar a versão do Thunderbird e o sistema operacional em cada resultado.
 - Marcar o resultado como Aprovado, Reprovado ou Bloqueado, com observações. Falhas viram issue, sem anexar dados pessoais.

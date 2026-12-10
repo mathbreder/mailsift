@@ -16,6 +16,8 @@ import {
   type FolderRef,
 } from './mail-folder-discovery.js';
 import type { AutoAnalysisSettings } from '../settings/auto-analysis-settings.js';
+import { settingsRepo } from '../settings/settings.js';
+import { resolveAiPolicy } from '../../domain/privacy-mode.js';
 import { logger } from '../../shared/logger.js';
 
 const log = logger.scoped('auto-analysis');
@@ -82,6 +84,7 @@ async function resolveMonitoredFolders(
  */
 export async function discoverPendingEmails(settings: AutoAnalysisSettings): Promise<void> {
   const folders = await resolveMonitoredFolders(settings);
+  const aiAvailable = resolveAiPolicy(await settingsRepo.get()).allowed;
   let added = 0;
 
   for (const { accountId, folderPath, folder } of folders) {
@@ -102,21 +105,35 @@ export async function discoverPendingEmails(settings: AutoAnalysisSettings): Pro
           stats.scanned++;
 
           const headerMessageId = message.headerMessageId;
-          const terminal = await autoAnalysisStateRepo.isTerminal(headerMessageId);
-          if (terminal) {
-            stats.terminal++;
-            continue;
+          const queuedItem = {
+            headerMessageId,
+            accountId,
+            folderPath,
+            subject: typeof message.subject === 'string' ? message.subject : undefined,
+            sender: typeof message.author === 'string' ? message.author : undefined,
+          };
+          const result = await autoAnalysisQueueRepo.withExclusiveMutation(async (queue, commit) => {
+            if (
+              queue.some(
+                (item) =>
+                  item.headerMessageId === headerMessageId && item.accountId === accountId
+              )
+            ) {
+              return 'queued' as const;
+            }
+            if (await autoAnalysisStateRepo.isTerminal(headerMessageId, aiAvailable, accountId)) {
+              return 'terminal' as const;
+            }
+            queue.push(queuedItem);
+            await commit();
+            return 'enqueued' as const;
+          });
+          if (result === 'terminal') stats.terminal++;
+          else if (result === 'queued') stats.queued++;
+          else {
+            stats.enqueued++;
+            added++;
           }
-
-          const alreadyQueued = await autoAnalysisQueueRepo.contains(headerMessageId);
-          if (alreadyQueued) {
-            stats.queued++;
-            continue;
-          }
-
-          await autoAnalysisQueueRepo.enqueue({ headerMessageId, accountId, folderPath });
-          stats.enqueued++;
-          added++;
         }
 
         if (added >= REFILL_CHUNK_SIZE || page.id === null) break;

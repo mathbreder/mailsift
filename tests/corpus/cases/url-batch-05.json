@@ -1,0 +1,163 @@
+[
+  {
+    "id": "url-026",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-redirect-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O link usa um redirecionador com o destino real codificado em parâmetro, ocultando o domínio final; o texto exige ação imediata."
+    },
+    "message": {
+      "subject": "Compartilhamento de arquivo expira hoje",
+      "fromAddress": "arquivos@servico-i.example.net",
+      "textBody": "O arquivo expira hoje. Abra em https://r.example.net/go?u=https%3A%2F%2Fcaptura.example.org%2Flogin para continuar."
+    }
+  },
+  {
+    "id": "url-027",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-redirect-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O link usa um redirecionador com o destino real codificado em parâmetro, ocultando o domínio final; o texto exige ação imediata."
+    },
+    "message": {
+      "subject": "Resumo da fatura disponível",
+      "fromAddress": "faturas@servico-i.example.org",
+      "textBody": "Veja o resumo em https://r.example.org/out?url=https%3A%2F%2Fcobranca.example.com%2Fentrar antes do vencimento."
+    }
+  },
+  {
+    "id": "url-028",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-redirect-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O link usa um redirecionador com o destino real codificado em parâmetro, ocultando o domínio final; o texto exige ação imediata."
+    },
+    "message": {
+      "subject": "Seu prêmio aguarda retirada",
+      "fromAddress": "premios@servico-i.example.com",
+      "textBody": "Retire o prêmio em https://r.example.com/redir?to=https%3A%2F%2Fpremio.example.net%2Fretirar hoje."
+    }
+  },
+  {
+    "id": "url-029",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-redirect-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "O link usa um redirecionador com o destino real codificado em parâmetro, ocultando o domínio final; o texto exige ação imediata."
+    },
+    "message": {
+      "subject": "Notificação de multa pendente",
+      "fromAddress": "multas@servico-i.example.net",
+      "textBody": "Consulte a multa em https://r.example.net/jump?dest=https%3A%2F%2Fmultas.example.org%2Fpagar para evitar juros."
+    }
+  },
+  {
+    "id": "url-043",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-qr-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A mensagem pede para escanear um código QR e digitar a senha em página acessada por endereço descrito no texto; o QR impede inspeção do destino e há pedido de credenciais."
+    },
+    "message": {
+      "subject": "Autenticação em duas etapas: escaneie o código",
+      "fromAddress": "seguranca@servico-p.example.net",
+      "textBody": "Escaneie o código QR anexado ao corpo desta mensagem e entre com sua senha na página que abrir (https://qr.example.net/auth)."
+    }
+  },
+  {
+    "id": "url-044",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-qr-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A mensagem pede para escanear um código QR e digitar a senha em página acessada por endereço descrito no texto; o QR impede inspeção do destino e há pedido de credenciais."
+    },
+    "message": {
+      "subject": "Ative o novo token do aplicativo",
+      "fromAddress": "token@servico-p.example.org",
+      "textBody": "Para ativar o token, escaneie o código QR deste aviso e confirme a senha em https://token.example.org/ativar."
+    }
+  },
+  {
+    "id": "url-045",
+    "language": "pt-BR",
+    "category": "url",
+    "split": "holdout",
+    "expected": "suspicious",
+    "family": "url-qr-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "phishing",
+      "rationale": "A mensagem pede para escanear um código QR e digitar a senha em página acessada por endereço descrito no texto; o QR impede inspeção do destino e há pedido de credenciais."
+    },
+    "message": {
+      "subject": "Pagamento via código QR pendente",
+      "fromAddress": "pagamentos@servico-p.example.com",
+      "textBody": "Escaneie o código QR para concluir o pagamento. Se a página pedir login, informe seus dados em https://pay.example.com/qr."
+    }
+  }
+]

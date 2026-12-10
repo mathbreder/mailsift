@@ -15,7 +15,8 @@
             "properties": {
               "model": { "type": "string" },
               "prompt": { "type": "string" },
-              "baseUrl": { "type": "string", "optional": true }
+              "baseUrl": { "type": "string", "optional": true },
+              "requestId": { "type": "string", "optional": true }
             },
             "required": ["model", "prompt"]
           }

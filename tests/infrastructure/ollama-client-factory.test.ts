@@ -18,11 +18,15 @@ function stubNetwork() {
 }
 
 describe('createOllamaClient', () => {
-  it('clean install defaults to offline: the client fails without any network call', async () => {
+  it('clean install defaults to offline: no local AI client is selected', () => {
+    expect(createOllamaClient({ ...DEFAULT_SETTINGS })).not.toBeInstanceOf(ExperimentOllamaClient);
+  });
+
+  it('with local AI switched off the client fails without any network call', async () => {
     const fetchSpy = stubNetwork();
-    const result = await createOllamaClient({ ...DEFAULT_SETTINGS }).chat(REQUEST);
+    const result = await createOllamaClient({ ...DEFAULT_SETTINGS, privacyMode: 'offline' }).chat(REQUEST);
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.message).toContain('Offline');
+    if (!result.success) expect(result.error.message).toContain('análise estática');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

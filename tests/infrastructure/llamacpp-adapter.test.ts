@@ -315,6 +315,27 @@ describe('LlamaCppClient maps outcomes to fixed transport errors', () => {
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.message).not.toContain(canary);
   });
+
+  it('propagates a security-policy abort to the active runtime request', async () => {
+    let providerSignal: AbortSignal | undefined;
+    let release!: (value: { status: 'cancelled' }) => void;
+    const fakeProvider = {
+      generateText: vi.fn((_request: unknown, signal: AbortSignal) => {
+        providerSignal = signal;
+        return new Promise<{ status: 'cancelled' }>((resolve) => { release = resolve; });
+      }),
+    } as unknown as LlamaCppProvider;
+    const controller = new AbortController();
+    const pending = new LlamaCppClient(fakeProvider).chat({ model: MODEL, prompt: 'synthetic', signal: controller.signal });
+
+    controller.abort();
+
+    expect(providerSignal?.aborted).toBe(true);
+    release({ status: 'cancelled' });
+    const result = await pending;
+    expect(result.success).toBe(false);
+    if (!result.success) expect((result.error as { code: string }).code).toBe('CANCELLED');
+  });
 });
 
 describe('llama.cpp through the real bridge', () => {

@@ -1,0 +1,845 @@
+{
+  "schemaVersion": 1,
+  "kind": "mailsift-local-model-catalog",
+  "generatedFrom": [
+    "out2",
+    "out3",
+    "out4",
+    "out5",
+    "out6",
+    "out8 (log)",
+    "out9 (vazia)",
+    "llama-e4b.err.log",
+    "llama-server.err.log",
+    "llama-26b.err.log",
+    "consulta direta de diagnóstico"
+  ],
+  "campaigns": [
+    "ms87-ollama-baseline-2026-12-07",
+    "ms87-llamacpp-baseline-2026-12-07",
+    "ms87-ollama-gemma4-2026-12-07",
+    "ms87-llamacpp-gemma4-26b-2026-12-07",
+    "ms87-ollama-gemma4-maxtok1024-2026-12-07"
+  ],
+  "hardware": {
+    "cpuModel": "12th Gen Intel(R) Core(TM) i5-12600KF",
+    "logicalCpus": 16,
+    "totalMemoryMiB": 32581,
+    "gpuModel": "NVIDIA GeForce RTX 4060",
+    "gpuDedicatedVramMiB": 8188,
+    "platform": "win32 10.0.26320",
+    "driverVersion": null
+  },
+  "budgetNote": "Todas as rodadas usaram orçamento ilimitado (UNRESTRICTED). Nenhum status é aprovação de perfil de RAM/VRAM.",
+  "peakNote": "peakRamMiB e peakVramMiB ficaram nulos em todas as rodadas. Os valores de buffers vêm dos logs do llama-server e são alocações de carga, não picos.",
+  "models": [
+    {
+      "id": "gemma4-e4b",
+      "displayName": "Gemma 4 E4B",
+      "family": "gemma4",
+      "parameters": 7996157674,
+      "quantization": "Q4_K_M",
+      "ollama": {
+        "tag": "gemma4:e4b",
+        "digest": "sha256:c6eb396dbd5992bbe3f5cdb947e8bbc0ee413d7c17e2beaae69f5d569cf982eb",
+        "sizeBytes": 9608350718
+      },
+      "llamacpp": {
+        "status": "incompatible",
+        "build": "b1-e365e65",
+        "fileSha256": "sha256:4c27e0f5b5adf02ac956c7322bd2ee7636fe3f45a8512c9aba5385242cb6e09a",
+        "fileBytes": 9608338848,
+        "observed": "wrong number of tensors; expected 2131, got 720"
+      },
+      "architecture": {
+        "blocks": 42,
+        "embedding": 2560,
+        "nativeContextTokens": 131072,
+        "kvHeads": 2,
+        "keyLength": 512,
+        "keyLengthSwa": 256,
+        "slidingWindow": 512,
+        "sharedKvLayers": 18,
+        "note": "Gemma 4 usa atenção deslizante e KV compartilhado; o KV exato não foi medido."
+      },
+      "measurements": {
+        "ollama": "out6/ollama-gemma4-e4b-baseline",
+        "llamacpp": null
+      },
+      "recommendation": {
+        "tier": "recommended",
+        "caveatKeys": [
+          "syntheticOnly",
+          "noRamVramRound",
+          "noLlamacppResult"
+        ]
+      }
+    },
+    {
+      "id": "gemma4-26b",
+      "displayName": "Gemma 4 26B (A4B)",
+      "family": "gemma4",
+      "parameters": 25233142046,
+      "quantization": "Q4_K_M",
+      "ollama": {
+        "tag": "gemma4:26b",
+        "digest": "sha256:08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+        "sizeBytes": 18604148513
+      },
+      "llamacpp": {
+        "status": "loads",
+        "build": "b1-e365e65",
+        "fileSha256": "sha256:dfd98d2734212d0c128e128e5d88edac764aaa4f4af2f4c196941f2354aab8da",
+        "fileBytes": 16947541728,
+        "observed": "carregou com --fit on; geração com saída truncada no limite de 256 tokens"
+      },
+      "architecture": {
+        "blocks": 30,
+        "embedding": 2816,
+        "nativeContextTokens": 262144,
+        "slidingWindow": 1024,
+        "keyLength": 512,
+        "keyLengthSwa": 256,
+        "note": "Modelo MoE (A4B) pelo nome; tamanho de pesos ativos não verificado aqui."
+      },
+      "measurements": {
+        "ollama": "out6/ollama-gemma4-26b-baseline",
+        "llamacpp": "out5/llamacpp-gemma4-26b-baseline"
+      },
+      "recommendation": {
+        "tier": "resource_intensive",
+        "caveatKeys": [
+          "noQualityGain",
+          "llamacppWeightsInRam"
+        ]
+      }
+    },
+    {
+      "id": "qwen3.5-4b",
+      "displayName": "Qwen3.5 4B",
+      "family": "qwen35",
+      "parameters": 4659865088,
+      "quantization": "Q4_K_M",
+      "ollama": {
+        "tag": "qwen3.5:4b",
+        "digest": "sha256:2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd",
+        "sizeBytes": 3389983735
+      },
+      "llamacpp": null,
+      "architecture": {
+        "blocks": 32,
+        "embedding": 2560,
+        "nativeContextTokens": 262144,
+        "attentionLayers": 8,
+        "kvHeads": 4,
+        "keyLength": 256,
+        "note": "Arquitetura híbrida: 8 de 32 camadas têm KV (head_count_kv 0 nas demais)."
+      },
+      "measurements": {
+        "ollama": "out2/ollama-qwen35-4b-baseline",
+        "llamacpp": null
+      },
+      "recommendation": {
+        "tier": "low_priority",
+        "caveatKeys": [
+          "latencyCauseUnknown",
+          "noOutputLimit"
+        ]
+      }
+    },
+    {
+      "id": "qwen3-4b",
+      "displayName": "Qwen3 4B",
+      "family": "qwen3",
+      "parameters": 4022468096,
+      "quantization": "Q4_K_M",
+      "ollama": {
+        "tag": "qwen3:4b",
+        "digest": "sha256:2bfd38a7daaf4b1037efe517ccb73d1a3bbd4822cf89f1a82be1569050a114e0",
+        "sizeBytes": 2620788260
+      },
+      "llamacpp": null,
+      "architecture": {
+        "blocks": 36,
+        "embedding": 2560,
+        "nativeContextTokens": 40960,
+        "kvHeads": 8,
+        "keyLength": 128
+      },
+      "measurements": {
+        "ollama": "out2/ollama-qwen3-4b-baseline",
+        "llamacpp": null
+      },
+      "recommendation": {
+        "tier": "fast_alternative",
+        "caveatKeys": [
+          "lowerAccuracyThanE4b",
+          "noRamVramRound"
+        ]
+      }
+    },
+    {
+      "id": "gguf-unknown-origin-qwen35-9b",
+      "displayName": "Arquivo \"DeepSeek\" no llama.cpp (metadados: Qwen3.5 9B fine-tune)",
+      "family": "qwen35",
+      "parameters": 8953803264,
+      "quantization": "Q4_K_M",
+      "ollama": null,
+      "llamacpp": {
+        "status": "runs",
+        "build": "b1-e365e65",
+        "file": "deepseek-ready-q4_k_m.gguf",
+        "fileSha256": "sha256:28845d2661f809b12a76c0ba6f2e6a081b565271c56b7b54df9c43c60007c90f",
+        "fileBytes": 5629111488
+      },
+      "provenance": {
+        "ggufName": "DeepSeek V4 Pro Qwen3.5 9B UNCENSORED Heretic",
+        "finetune": "UNCENSORED-heretic",
+        "basename": "DeepSeek-V4-Pro-Qwen3.5",
+        "verified": false,
+        "note": "Metadados indicam um fine-tune de terceiros sem licença ou origem verificadas. O nome DeepSeek não é confirmado pelo arquivo."
+      },
+      "architecture": "qwen35",
+      "measurements": {
+        "ollama": null,
+        "llamacpp": "out3/llamacpp-deepseek-ready-baseline"
+      },
+      "recommendation": {
+        "tier": "experimental",
+        "caveatKeys": [
+          "unknownOrigin",
+          "truncatedBeforeDetection",
+          "noRamVramRoundLogBuffers",
+          "notRecommendedUntilReview"
+        ]
+      },
+      "displayKey": "unknownOriginGguf",
+      "originalFileName": "deepseek-ready-q4_k_m.gguf",
+      "origin": {
+        "status": "unverified provenance",
+        "declaredInMetadata": {
+          "name": "DeepSeek V4 Pro Qwen3.5 9B UNCENSORED Heretic",
+          "finetune": "UNCENSORED-heretic",
+          "baseModel": "DeepSeek V4 Pro Qwen3.5 9B",
+          "baseModelRepo": "https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B",
+          "sourceUrl": "https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic",
+          "licenseField": "apache-2.0"
+        },
+        "licenseStatus": "not verified; not attributed to the file"
+      },
+      "parametersApprox": "9B",
+      "fileSha256": "sha256:28845d2661f809b12a76c0ba6f2e6a081b565271c56b7b54df9c43c60007c90f",
+      "fileBytes": 5629111488,
+      "chatTemplate": {
+        "present": true,
+        "length": 8736,
+        "sha256": "sha256:f7e41c826a3eea86dbd6ed2e204f0fc03262fcf720144e1dbb9b6d3e44e333a1"
+      },
+      "contextLengthTrained": 262144
+    },
+    {
+      "id": "qwen3.5-9b",
+      "displayName": "Qwen3.5 9B",
+      "quantization": null,
+      "ollama": {
+        "tag": "qwen3.5:9b",
+        "digest": null,
+        "sizeBytes": null
+      },
+      "llamacpp": null,
+      "measurements": {
+        "ollama": null,
+        "llamacpp": null
+      },
+      "recommendation": {
+        "tier": "untested",
+        "caveatKeys": [
+          "candidateOnly"
+        ]
+      }
+    }
+  ],
+  "runs": [
+    {
+      "runId": "out2/ollama-qwen35-4b-baseline",
+      "experimentId": "ollama-qwen35-4b-baseline",
+      "sourceReport": "out2/results.csv",
+      "runtime": "ollama",
+      "runtimeVersion": "ollama-local-unpinned",
+      "observedRuntimeVersion": "0.40.21",
+      "modelId": "qwen3.5:4b",
+      "modelRevision": "local-tag-unpinned",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": null,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 1,
+      "accuracy": 0.9167,
+      "correctResponses": 55,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 0.9167,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 60,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 31645.70920000004,
+      "coldP95Ms": 31934.7768,
+      "warmP50Ms": 24055.295700000017,
+      "warmP95Ms": 35878.596900000004,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "runtime-default",
+        "observed": "qwen3.5:4b: size_vram igual a size em /api/ps (carregado 100% na GPU na observação). qwen3:4b: size_vram igual a size em /api/ps."
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada feita antes de o harness enviar num_predict; o limite de saída ficou no padrão do runtime (não verificado).",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out2/ollama-qwen3-4b-baseline",
+      "experimentId": "ollama-qwen3-4b-baseline",
+      "sourceReport": "out2/results.csv",
+      "runtime": "ollama",
+      "runtimeVersion": "ollama-local-unpinned",
+      "observedRuntimeVersion": "0.40.21",
+      "modelId": "qwen3:4b",
+      "modelRevision": "local-tag-unpinned",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": null,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 1,
+      "accuracy": 0.9167,
+      "correctResponses": 55,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 0.9167,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 60,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 5483.798399999971,
+      "coldP95Ms": 7687.908499999903,
+      "warmP50Ms": 5477.859200000064,
+      "warmP95Ms": 9246.909299999941,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "runtime-default",
+        "observed": "qwen3.5:4b: size_vram igual a size em /api/ps (carregado 100% na GPU na observação). qwen3:4b: size_vram igual a size em /api/ps."
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada feita antes de o harness enviar num_predict; o limite de saída ficou no padrão do runtime (não verificado).",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out3/llamacpp-deepseek-ready-baseline",
+      "experimentId": "llamacpp-deepseek-ready-baseline",
+      "sourceReport": "out3/results.csv",
+      "runtime": "llamacpp",
+      "runtimeVersion": "b1-e365e65",
+      "observedRuntimeVersion": "b1-e365e65",
+      "modelId": "deepseek-ready-q4_k_m.gguf",
+      "modelRevision": "sha256:28845d2661f809b12a76c0ba6f2e6a081b565271c56b7b54df9c43c60007c90f",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": 256,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 0.9167,
+      "accuracy": 0.8333,
+      "correctResponses": 50,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 0.8333,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 55,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 3325.9893000000156,
+      "coldP95Ms": 4210.1299,
+      "warmP50Ms": 3637.4983999999968,
+      "warmP95Ms": 6303.205300000001,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "ngl-99",
+        "observed": "llama-server com -ngl 99: offloaded 33/33 camadas para a GPU; buffers: pesos CUDA0 4812,25 MiB, pesos CPU_Mapped 545,62 MiB, KV 128 MiB, estado recorrente 201 MiB, compute 501 MiB."
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada feita antes da detecção de respostas vazias e truncadas; respostas cortadas podem ter sido contadas como sucesso.",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out4/ollama-gemma4-e4b-baseline",
+      "experimentId": "ollama-gemma4-e4b-baseline",
+      "sourceReport": "out4/results.csv",
+      "runtime": "ollama",
+      "runtimeVersion": "ollama-local-unpinned",
+      "observedRuntimeVersion": "0.40.21",
+      "modelId": "gemma4:e4b",
+      "modelRevision": "sha256:c6eb396dbd5992bbe3f5cdb947e8bbc0ee413d7c17e2beaae69f5d569cf982eb",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": null,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 1,
+      "accuracy": 1,
+      "correctResponses": 60,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 1,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 60,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 7820.030399999989,
+      "coldP95Ms": 13865.0585,
+      "warmP50Ms": 6982.785499999998,
+      "warmP95Ms": 10132.329600000026,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "runtime-default",
+        "observed": "não registrado"
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada feita antes de o harness enviar num_predict; limite no padrão do runtime (não verificado). Anterior à detecção de respostas vazias e truncadas.",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out4/ollama-gemma4-26b-baseline",
+      "experimentId": "ollama-gemma4-26b-baseline",
+      "sourceReport": "out4/results.csv",
+      "runtime": "ollama",
+      "runtimeVersion": "ollama-local-unpinned",
+      "observedRuntimeVersion": "0.40.21",
+      "modelId": "gemma4:26b",
+      "modelRevision": "sha256:08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": null,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 1,
+      "accuracy": 1,
+      "correctResponses": 60,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 1,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 60,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 16112.058500000043,
+      "coldP95Ms": 44651.146299999964,
+      "warmP50Ms": 13953.96490000002,
+      "warmP95Ms": 30991.939300000085,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "runtime-default",
+        "observed": "não registrado"
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada feita antes de o harness enviar num_predict; limite no padrão do runtime (não verificado). Anterior à detecção de respostas vazias e truncadas.",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out6/ollama-gemma4-e4b-baseline",
+      "experimentId": "ollama-gemma4-e4b-baseline",
+      "sourceReport": "out6/results.csv",
+      "runtime": "ollama",
+      "runtimeVersion": "ollama-local-unpinned",
+      "observedRuntimeVersion": "0.40.21",
+      "modelId": "gemma4:e4b",
+      "modelRevision": "sha256:c6eb396dbd5992bbe3f5cdb947e8bbc0ee413d7c17e2beaae69f5d569cf982eb",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": 1024,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 1,
+      "accuracy": 1,
+      "correctResponses": 60,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 1,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 60,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 7776.32150000002,
+      "coldP95Ms": 13660.0623,
+      "warmP50Ms": 6898.774400000024,
+      "warmP95Ms": 10001.375199999951,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "runtime-default",
+        "observed": "não registrado"
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada com num_predict 1024 aplicado pelo adapter do Ollama.",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out6/ollama-gemma4-26b-baseline",
+      "experimentId": "ollama-gemma4-26b-baseline",
+      "sourceReport": "out6/results.csv",
+      "runtime": "ollama",
+      "runtimeVersion": "ollama-local-unpinned",
+      "observedRuntimeVersion": "0.40.21",
+      "modelId": "gemma4:26b",
+      "modelRevision": "sha256:08ae7ec1744bd7f451c4a530afb39d2673ad9d07a8369b8a33a3613b41212a68",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": 1024,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "no_budget_declared",
+      "fit": "not_applicable",
+      "requests": 60,
+      "successes": 60,
+      "retries": 0,
+      "failureRate": 0,
+      "schemaValidRate": 1,
+      "accuracy": 1,
+      "correctResponses": 60,
+      "accuracyDenominator": 60,
+      "accuracyAllRequests": 1,
+      "accuracyAllRequestsDenominator": 60,
+      "schemaValidResponses": 60,
+      "schemaValidDenominator": 60,
+      "failedRequests": 0,
+      "failureRateDenominator": 60,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 15705.797900000005,
+      "coldP95Ms": 42668.687200000044,
+      "warmP50Ms": 13727.910299999989,
+      "warmP95Ms": 30204.39500000002,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "runtime-default",
+        "observed": "não registrado"
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Rodada com num_predict 1024 aplicado pelo adapter do Ollama.",
+      "includeInRanking": true
+    },
+    {
+      "runId": "out5/llamacpp-gemma4-26b-baseline",
+      "experimentId": "llamacpp-gemma4-26b-baseline",
+      "sourceReport": "out5/results.csv",
+      "runtime": "llamacpp",
+      "runtimeVersion": "b1-e365e65",
+      "observedRuntimeVersion": "b1-e365e65",
+      "modelId": "gemma4:26b (GGUF blob)",
+      "modelRevision": "sha256:dfd98d2734212d0c128e128e5d88edac764aaa4f4af2f4c196941f2354aab8da",
+      "quantization": "Q4_K_M",
+      "contextTokens": 4096,
+      "maxOutputTokens": 256,
+      "seed": 42,
+      "profile": "baseline",
+      "budgetLabel": "UNRESTRICTED",
+      "ramCapMiB": null,
+      "vramBudgetMiB": null,
+      "status": "unverified",
+      "statusReason": "runtime_terminated_unknown",
+      "fit": "unknown",
+      "requests": 50,
+      "successes": 49,
+      "retries": 0,
+      "failureRate": 0.02,
+      "schemaValidRate": 0,
+      "accuracy": 0,
+      "correctResponses": 0,
+      "accuracyDenominator": 49,
+      "accuracyAllRequests": 0,
+      "accuracyAllRequestsDenominator": 50,
+      "schemaValidResponses": 0,
+      "schemaValidDenominator": 49,
+      "failedRequests": 1,
+      "failureRateDenominator": 50,
+      "fixtureCount": 12,
+      "distinctFixturesUsed": 12,
+      "coldP50Ms": 21698.20200000005,
+      "coldP95Ms": 22263.8605,
+      "warmP50Ms": 20368.92220000003,
+      "warmP95Ms": 21920.766599999974,
+      "peakRamMiB": null,
+      "peakVramMiB": null,
+      "offload": {
+        "method": "fit-on",
+        "observed": "fit com fit-target 1024: 31 camadas na GPU, 27 com transbordo; buffers: pesos CUDA0 4540,50 MiB, pesos CPU_Mapped 16141,24 MiB, KV 80 + 800 MiB, compute 532,63 MiB."
+      },
+      "startedAt": null,
+      "finishedAt": null,
+      "notes": "Interrompida: o processo do llama-server foi encerrado durante a rodada. Respostas com finish_reason length e content vazio foram contadas como sucesso pelo harness antes da correção.",
+      "includeInRanking": false
+    }
+  ],
+  "interruptedOrIncompatible": [
+    {
+      "experimentId": "ollama-qwen-maxtok1024",
+      "sourceReport": "out8.log",
+      "runtime": "ollama",
+      "modelId": "qwen3.5:4b, qwen3:4b",
+      "status": "interrupted",
+      "statusReason": "parada manual durante a rodada",
+      "requests": null,
+      "successes": null,
+      "maxOutputTokens": 1024,
+      "notes": "Sem results.csv. O log termina com código de saída -1 (interrompido). Não entra no ranking."
+    },
+    {
+      "experimentId": "llamacpp-deepseek-maxtok1024",
+      "sourceReport": "out9",
+      "runtime": "llamacpp",
+      "modelId": "deepseek-ready-q4_k_m.gguf",
+      "status": "not_started",
+      "statusReason": "rodada encadeada cancelada antes de começar",
+      "requests": null,
+      "successes": null,
+      "maxOutputTokens": 1024,
+      "notes": "Pasta out9 sem arquivos. Não há resultado."
+    },
+    {
+      "experimentId": "llamacpp-gemma4-26b-maxtok1024",
+      "sourceReport": "out7 (removida)",
+      "runtime": "llamacpp",
+      "modelId": "gemma4:26b (GGUF blob)",
+      "status": "interrupted",
+      "statusReason": "parada manual durante a rodada",
+      "requests": null,
+      "successes": null,
+      "maxOutputTokens": 1024,
+      "notes": "Rodada parada antes do fim. A saída parcial foi removida do scratchpad, portanto não há dados gravados. Não entra no ranking."
+    },
+    {
+      "experimentId": "llamacpp-gemma4-e4b-baseline",
+      "sourceReport": "llama-e4b.err.log",
+      "runtime": "llamacpp",
+      "modelId": "gemma4:e4b (GGUF blob)",
+      "status": "incompatible",
+      "statusReason": "load_failed",
+      "requests": 0,
+      "successes": 0,
+      "maxOutputTokens": null,
+      "notes": "llama-server b1-e365e65 recusou o arquivo: \"wrong number of tensors; expected 2131, got 720\". O blob tem 134 tensores de tipo 30 (provavelmente BF16), e o build não reconhece a arquitetura desta versão do modelo. Nenhuma medição de llama.cpp para o E4B."
+    },
+    {
+      "experimentId": "llamacpp-gemma4-26b-diagnostic",
+      "sourceReport": "consulta direta (3 requisições)",
+      "runtime": "llamacpp",
+      "modelId": "gemma4:26b (GGUF blob)",
+      "status": "diagnostic",
+      "statusReason": "finish_reason length, content vazio",
+      "requests": 3,
+      "successes": 3,
+      "maxOutputTokens": 256,
+      "notes": "Três requisições diretas com o prompt do benchmark. Todas HTTP 200, finish_reason length, content com 0 caracteres e reasoning_content com cerca de 980 caracteres. Mostra que o orçamento de 256 tokens se esgota no raciocínio."
+    }
+  ],
+  "measuredBuffers": {
+    "deepseek-ready-qwen35-9b@llamacpp": {
+      "weightsGpuMiB": 4812.25,
+      "weightsCpuMiB": 545.62,
+      "kvMiB": 128,
+      "recurrentStateMiB": 201,
+      "computeMiB": 501,
+      "vramTotalMiB": 5642.25,
+      "offloadedLayers": "33/33",
+      "source": "llama-server.err.log (b1-e365e65, -ngl 99)",
+      "note": "Soma das parcelas de VRAM bate com a projeção do fit (5642 MiB)."
+    },
+    "gemma4-26b@llamacpp": {
+      "weightsGpuMiB": 4540.5,
+      "weightsCpuMiB": 16141.24,
+      "kvMiB": 880,
+      "computeMiB": 532.63,
+      "vramTotalMiB": 5953,
+      "offloadedLayers": "31/31 (27 com transbordo para a memória do sistema)",
+      "source": "llama-26b.err.log (b1-e365e65, --fit on, fit-target 1024)",
+      "note": "Pesos mapeados na RAM do sistema ficam fora da VRAM. Foi com essa configuração que a RAM livre caiu para 2,8 GB."
+    }
+  },
+  "estimates": [
+    {
+      "modelId": "gemma4-e4b",
+      "kind": "calculada",
+      "item": "tamanho dos pesos (arquivo)",
+      "value": "9163 MiB",
+      "basis": "tamanho do GGUF em disco"
+    },
+    {
+      "modelId": "gemma4-e4b",
+      "kind": "calculada",
+      "item": "pesos x VRAM dedicada",
+      "value": "não cabem inteiros em 8188 MiB",
+      "basis": "pesos maiores que a VRAM total; a divisão real entre GPU e RAM não foi registrada"
+    },
+    {
+      "modelId": "gemma4-26b",
+      "kind": "medida",
+      "item": "VRAM por buffers do llama.cpp",
+      "value": "5953 MiB",
+      "basis": "llama-26b.err.log (b1-e365e65, --fit on, fit-target 1024)"
+    },
+    {
+      "modelId": "gemma4-26b",
+      "kind": "medida",
+      "item": "RAM mapeada dos pesos (llama.cpp)",
+      "value": "16141 MiB",
+      "basis": "llama-26b.err.log (b1-e365e65, --fit on, fit-target 1024)"
+    },
+    {
+      "modelId": "deepseek-ready-qwen35-9b",
+      "kind": "medida",
+      "item": "VRAM por buffers do llama.cpp",
+      "value": "5642 MiB",
+      "basis": "llama-server.err.log (b1-e365e65, -ngl 99)"
+    },
+    {
+      "modelId": "qwen3-4b",
+      "kind": "calculada",
+      "item": "KV teórico em f16 para 4096 tokens (todas as 36 camadas)",
+      "value": "576 MiB",
+      "basis": "36 camadas x 2 x 8 KV heads x 128 x 4096 tokens x 2 bytes; limite superior, sem buffers"
+    },
+    {
+      "modelId": "qwen3.5-4b",
+      "kind": "calculada",
+      "item": "KV teórico em f16 para 4096 tokens (8 camadas com KV)",
+      "value": "128 MiB",
+      "basis": "8 camadas x 2 x 4 KV heads x 256 x 4096 tokens x 2 bytes; sem estado recorrente"
+    },
+    {
+      "modelId": "gemma4-e4b",
+      "kind": "não medida",
+      "item": "KV e buffers no Ollama",
+      "value": "unknown",
+      "basis": "Ollama não registrou alocação por modelo"
+    },
+    {
+      "modelId": "gemma4-26b",
+      "kind": "não medida",
+      "item": "VRAM e RAM no Ollama",
+      "value": "unknown",
+      "basis": "size_vram não foi capturado em /api/ps"
+    }
+  ],
+  "schemaNote": "Fonte única para a comparação na interface (#88) e para docs/benchmarks/local-models.md. Edição manual a partir dos relatórios em scratchpad/bench (ver docs).",
+  "metricDefinitions": {
+    "fixtures": {
+      "count": 12,
+      "ids": "fx-01 a fx-12",
+      "source": "tools/benchmarks/local-models/fixtures.ts (SYNTHETIC_FIXTURES)",
+      "assignment": "a requisição de índice r usa a fixture r mod 12, com r contado globalmente na rodada",
+      "occurrencesIn60Requests": "cada fixture (fx-01 a fx-12) aparece 5 vezes"
+    },
+    "requestsPerRun": {
+      "trials": 3,
+      "requestsPerTrial": 20,
+      "total": 60,
+      "note": "cada rodada tem 3 trials de 20 requisições"
+    },
+    "successes": "requisições com conteúdo do runtime (sem falha de transporte, timeout, resposta vazia ou truncada)",
+    "schemaValidRate": "respostas que passaram no validador de schema ÷ successes",
+    "accuracy": "respostas com categoria igual à esperada ÷ successes; respostas fora do schema contam como erro",
+    "accuracyAllRequests": "respostas com categoria correta ÷ requests; falhas de transporte contam como incorretas",
+    "failureRate": "falhas ÷ requests",
+    "coldLatency": "primeira requisição de cada trial: 3 amostras por cenário com 3 trials",
+    "warmLatency": "demais requisições de cada trial: 19 amostras por trial, 57 por cenário com 60 requisições"
+  }
+}

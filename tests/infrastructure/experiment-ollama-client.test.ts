@@ -90,3 +90,56 @@ describe('ExperimentOllamaClient: bridge free text is never forwarded', () => {
     expect(error.message).not.toContain(CANARY);
   });
 });
+
+describe('ExperimentOllamaClient: policy cancellation', () => {
+  it('cancels the bridge request and discards a late successful response', async () => {
+    let finish!: (response: unknown) => void;
+    let sentRequest: Record<string, unknown> | undefined;
+    const chat = vi.fn((request: Record<string, unknown>) => {
+      sentRequest = request;
+      return new Promise<unknown>((resolve) => { finish = resolve; });
+    });
+    const cancelRequest = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal('browser', { ollamaBridge: { chat, cancelRequest } });
+    vi.stubGlobal('crypto', { randomUUID: () => 'policy-request-123' });
+
+    const controller = new AbortController();
+    const pending = new ExperimentOllamaClient().chat({
+      model: 'synthetic-model',
+      prompt: 'synthetic prompt',
+      signal: controller.signal,
+    });
+
+    expect(sentRequest).toEqual({ model: 'synthetic-model', prompt: 'synthetic prompt', requestId: 'policy-request-123' });
+    expect(sentRequest).not.toHaveProperty('signal');
+    controller.abort();
+    expect(cancelRequest).toHaveBeenCalledWith('policy-request-123');
+
+    const result = await pending;
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error).toMatchObject({ code: 'CANCELLED' });
+      expect(result.error.message).not.toContain(CANARY);
+    }
+    // The bridge is allowed to settle after cancellation; this must not change
+    // the already returned cancelled result.
+    finish({ ok: true, content: CANARY });
+  });
+
+  it('does not start a bridge request when already aborted', async () => {
+    const chat = vi.fn();
+    vi.stubGlobal('browser', { ollamaBridge: { chat } });
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = await new ExperimentOllamaClient().chat({
+      model: 'synthetic-model',
+      prompt: 'synthetic prompt',
+      signal: controller.signal,
+    });
+
+    expect(chat).not.toHaveBeenCalled();
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error).toMatchObject({ code: 'CANCELLED' });
+  });
+});

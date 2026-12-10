@@ -18,6 +18,7 @@ const COMPLETE_COVERAGE: AnalysisCoverage = buildAnalysisCoverage({
   linkAnalyzed: 0,
   attachmentTotal: 0,
   attachmentInspected: 0,
+  content: { text: 'analyzed', html: 'absent', mime: 'analyzed' },
 });
 
 const profile = (over: Partial<SenderProfile> = {}): SenderProfile => ({

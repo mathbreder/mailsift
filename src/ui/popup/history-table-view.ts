@@ -15,18 +15,13 @@ import { ALLOWED_SECURITY_CLASSIFICATIONS, type SecurityClassification } from '.
 import { latestEntry, toHistoryTableRow, type HistoryTableGroup, type HistoryTableRow } from './history-table.js';
 import { injectionStateOf, type InjectionState } from './injection-state.js';
 import type { TrustFlagIndex } from '../../domain/sender-profile.js';
+import { DISPLAY_TEXTS, type DisplayLocale } from '../../domain/security-display-text.js';
 
 /** Rows shown per page. The rest of the history is reachable through the pager. */
 export const HISTORY_PAGE_SIZE = 25;
 
-export const SECURITY_CLASSIFICATION_LABELS: Readonly<Record<SecurityClassification, string>> = {
-  trusted: 'Confiável',
-  probably_safe: 'Provavelmente seguro',
-  suspicious: 'Suspeito',
-  possible_phishing: 'Possível phishing',
-  spam: 'Spam',
-  needs_manual_review: 'Precisa revisão manual',
-};
+export const SECURITY_CLASSIFICATION_LABELS: Readonly<Record<SecurityClassification, string>> =
+  DISPLAY_TEXTS.pt.classification;
 
 export type AnalysisStatus = 'classified' | 'failed' | 'none';
 
@@ -111,9 +106,12 @@ export function buildHistoryRecord(group: HistoryTableGroup, addressTrust?: Trus
 }
 
 /** Text of the security status cell: the classification label, or the status label. */
-export function securityStatusText(record: Pick<HistoryRecord, 'securityStatus' | 'securityClassification'>): string {
+export function securityStatusText(
+  record: Pick<HistoryRecord, 'securityStatus' | 'securityClassification'>,
+  locale: DisplayLocale = 'pt'
+): string {
   if (record.securityStatus === 'classified') {
-    const label = (SECURITY_CLASSIFICATION_LABELS as Record<string, string>)[record.securityClassification];
+    const label = (DISPLAY_TEXTS[locale].classification as Record<string, string>)[record.securityClassification];
     return label ?? record.securityClassification;
   }
   return SECURITY_STATUS_LABELS[record.securityStatus];

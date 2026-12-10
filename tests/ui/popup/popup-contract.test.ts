@@ -73,6 +73,16 @@ describe('popup tabs: isolation contract between popup.html and popup.ts', () =>
   });
 });
 
+describe('popup rollout failure contract', () => {
+  it('keeps a failed rollback visible and separates retry from explicit restoration', () => {
+    expect(POPUP_TS).toContain('rollbackPersistenceMessage(locale, persistence)');
+    expect(POPUP_TS).toContain("type: action === 'restore' ? 'security-rollout:restore' : 'security-rollout:save'");
+    expect(POPUP_TS).toContain("rollbackPersistence === 'persisted' || rollbackPersistence === 'restore-failed'");
+    expect(POPUP_TS).toContain("rollbackPersistence = response && !response.ok ? response.rollbackPersistence ?? fallbackStatus : fallbackStatus");
+    expect(POPUP_TS).toContain("rollbackPersistence = response.rollbackPersistence ?? (currentRollout.complementDisabled ? 'persisted' : 'inactive')");
+  });
+});
+
 describe('popup.ts: safe rendering of untrusted text', () => {
   const sinks = [...POPUP_TS.matchAll(/\.innerHTML\s*=\s*([^;]+);/g)].map((m) => m[1].trim());
 
@@ -106,6 +116,38 @@ describe('popup.ts: safe rendering of untrusted text', () => {
   it('keeps the history renderers free of innerHTML assignments', () => {
     expect(read('../../../src/ui/popup/history-table-render.ts')).not.toMatch(/\.innerHTML\s*=/);
     expect(read('../../../src/ui/popup/logs-render.ts')).not.toMatch(/\.innerHTML\s*=/);
+  });
+});
+
+describe('popup.ts: policy changes use the background serialization boundary', () => {
+  it('routes privacy and automatic-action writes through background messages', () => {
+    expect(POPUP_TS).toContain("type: 'settings:save'");
+    expect(POPUP_TS).toContain("type: 'automatic-actions:save'");
+    expect(POPUP_TS).not.toMatch(/settingsRepo\.save|automaticActionsSettingsRepo\.save/);
+  });
+
+  it('exposes labeled rollout and rollback controls with an announced status region', () => {
+    const rollout = elements.find((el) => attr(el, 'id') === 'securityRolloutMode');
+    const rollback = elements.find((el) => attr(el, 'id') === 'securityRollbackBtn');
+    const status = elements.find((el) => attr(el, 'id') === 'securityRolloutStatus');
+    const modes = elements.filter((el) => el.tagName === 'option' && el.parentNode === rollout).map((el) => attr(el, 'value'));
+    expect(rollout).toBeDefined();
+    expect(attr(rollout!, 'aria-describedby')).toContain('securityRolloutStatus');
+    expect(rollback?.tagName).toBe('button');
+    expect(attr(status!, 'role')).toBe('status');
+    expect(attr(status!, 'aria-live')).toBe('polite');
+    expect(modes).toEqual(['shadow', 'comparison', 'advisory', 'production']);
+  });
+
+  it('prevents stale concurrent mode and rollback saves from the popup', () => {
+    const start = POPUP_TS.indexOf('async function saveRollout');
+    const end = POPUP_TS.indexOf("securityRolloutEl.addEventListener('change'", start);
+    const save = POPUP_TS.slice(start, end);
+
+    expect(save).toMatch(/if \(rolloutSaveInFlight\) return/);
+    expect(save).toMatch(/securityRolloutEl\.disabled = true/);
+    expect(save).toMatch(/securityRollbackBtn\.disabled = true/);
+    expect(save).toMatch(/finally\s*\{[\s\S]*securityRolloutEl\.disabled = false[\s\S]*securityRollbackBtn\.disabled = false/);
   });
 });
 

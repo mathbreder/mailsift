@@ -11,7 +11,8 @@
 | Schema ID | Version | Used by | Contract |
 |-----------|---------|---------|----------|
 | `organizational-v1` | 1 | `ClassifySelectedEmailUseCase` | `categories`, `priority`, `summary`, `suggested_action`, `risk` |
-| `security-v1` | 1 | `AnalyzeEmailSecurityUseCase` | `classification`, `confidence`, `summary`, `reasons` |
+| `security-v1` | 1 | (superseded) | `classification`, `confidence`, `summary`, `reasons` |
+| `security-v2` | 2 | `AnalyzeEmailSecurityUseCase` | `classification`, `confidence`, optional `observations`; see [grounded-explanations](grounded-explanations.md) |
 
 The schema is selected in code by its constant. Neither the model output nor the email content chooses it.
 
@@ -20,7 +21,7 @@ Each schema is one descriptor (`AiContract`). The runtime validator (`parseAiCon
 ## Rules
 
 - The root must be a JSON object. Arrays, strings, numbers and `null` are rejected.
-- Every declared field is required. `null` is not accepted for any field.
+- Fields required by the selected schema are required; optional fields may be omitted. When a field is supplied, `null` is rejected unless that schema explicitly allows it.
 - Unknown keys are rejected. The key name is not reported back, because it comes from the model.
 - Enums come from the domain allow-lists (`ALLOWED_CATEGORIES`, `ALLOWED_PRIORITIES`, `ALLOWED_ACTIONS`, `ALLOWED_RISKS`, `ALLOWED_SECURITY_CLASSIFICATIONS`, `confidence: low | medium | high`).
 - Text fields must be non-empty after trimming, and bounded: `summary` at 500 characters, each `reasons` item at 300 characters.
@@ -47,6 +48,6 @@ Messages and properties hold only fixed text, schema field names, reason codes a
 ## Limitations
 
 - Ollama receives JSON mode (`format: 'json'`), not the schema itself. Schema enforcement happens in the application after the response arrives.
-- The `organizational-v1` and `security-v1` schemas are the only versions. Visual analysis schemas are out of scope for this version.
+- `organizational-v1` serves organizational classification. `security-v2` is the active security contract; `security-v1` remains only as a legacy compatibility shape and its free-text fields are discarded. Visual analysis schemas are out of scope for this version.
 - Size and length limits were chosen for the current prompts. They must be checked against real models (see the opt-in live tests in `tests/live/`).
 - The llama.cpp adapter (`response_format`) is not implemented. The contract is provider-neutral, so an adapter can reuse it.

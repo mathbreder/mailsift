@@ -37,7 +37,7 @@ const MAX_PORT = 65535;
 const ALLOWED_HOSTS = Object.freeze(['127.0.0.1', 'localhost']);
 const ENDPOINT_PATTERN = /^http:\/\/(127\.0\.0\.1|localhost)(?::(\d{1,5}))?\/?$/;
 const MEDIA_KEY_PATTERN = /image|media|file|path|url|uri|attachment|audio|video/i;
-const CHAT_REQUEST_KEYS = Object.freeze(['model', 'prompt', 'baseUrl']);
+const CHAT_REQUEST_KEYS = Object.freeze(['model', 'prompt', 'baseUrl', 'requestId']);
 const LLAMACPP_CHAT_REQUEST_KEYS = Object.freeze(['model', 'prompt', 'baseUrl', 'timeoutMs', 'requestId']);
 const LLAMACPP_PROBE_KEYS = Object.freeze(['baseUrl', 'requestId']);
 const MIN_TIMEOUT_MS = 1000;
@@ -424,7 +424,7 @@ var ollamaBridge = class extends ExtensionCommon.ExtensionAPI {
           if (!validation.ok) {
             return validation;
           }
-          return tracked((signal) => callOllamaChat(request, signal));
+          return tracked((signal) => callOllamaChat(request, signal), request.requestId);
         },
 
         async healthCheck() {

@@ -11,28 +11,48 @@
 
 import type { HistoryEntry } from '../../infrastructure/ollama/ollama-history.js';
 import type { SecurityHistoryEntry } from '../../infrastructure/ollama/security-verdict-history.js';
+import type { VerdictCorrection, CorrectionReasonCode } from '../../domain/verdict-correction.js';
+import type { SecurityClassification } from '../../domain/security-verdict.js';
 import { ALLOWED_SECURITY_CLASSIFICATIONS } from '../../domain/security-verdict.js';
+import { SECURITY_ROLLOUT_MODES, type SecurityRolloutMode } from '../../domain/security-rollout.js';
+import {
+  DISPLAY_TEXTS,
+  localizeStoredText,
+  type DisplayLocale,
+} from '../../domain/security-display-text.js';
+import { explanationTemplateTexts, explanationTextOf } from '../../domain/grounded-explanations.js';
 import { INJECTION_STATE_EXPLANATIONS, INJECTION_STATE_LABELS } from './injection-state.js';
-import { latestEntry, type HistoryTableGroup } from './history-table.js';
-import { buildEvidenceView, buildSignalEvidenceView, EVIDENCE_NOT_RECORDED_TEXT, NO_SIGNALS_TEXT } from './security-evidence-view.js';
+import { hasVerifiedStableIdentity, latestEntry, type HistoryTableGroup } from './history-table.js';
+import { buildEvidenceView, buildSignalEvidenceView } from './security-evidence-view.js';
 import {
   organizationalStatusText,
   securityStatusText,
   type HistoryRecord,
 } from './history-table-view.js';
+import { renderVerdictCorrectionView } from './verdict-correction-view.js';
 
 /** The part of `Document` the renderer needs. */
 export interface RenderDocument {
   createElement(tagName: string): HTMLElement;
 }
 
+export const LEGACY_EXPLANATION_TEXT = DISPLAY_TEXTS.pt.legacyText;
+
 export const NOT_RECORDED_ACCOUNT_TEXT = 'Não registrada no histórico';
 
 export interface HistoryRowOptions {
   selected: boolean;
+  /** Language of the security texts. Defaults to Portuguese. */
+  locale?: DisplayLocale;
   /** Action buttons appended at the end of the expanded details. */
   actions: HTMLElement;
   onSelectChange: (key: string, checked: boolean) => void;
+  corrections?: readonly VerdictCorrection[];
+  correctionFeedback?: string;
+  onCorrect?: (verdictId: string, classification: SecurityClassification, reasonCode: CorrectionReasonCode) => Promise<string>;
+  onReanalyze?: () => Promise<string>;
+  initiallyExpanded?: boolean;
+  onExpandedChange?: (key: string, expanded: boolean) => void;
 }
 
 export interface RenderedHistoryRow {
@@ -103,35 +123,95 @@ function appendOrgDetails(doc: RenderDocument, container: HTMLElement, entry: Hi
   container.appendChild(detailRow(doc, 'Risco', entry.risk ?? '—'));
 }
 
-function appendSecurityDetails(doc: RenderDocument, container: HTMLElement, entry: SecurityHistoryEntry): void {
+const CLASSIFICATION_VALUES: readonly string[] = ALLOWED_SECURITY_CLASSIFICATIONS;
+
+function appendSecurityDetails(
+  doc: RenderDocument,
+  container: HTMLElement,
+  entry: SecurityHistoryEntry,
+  locale: DisplayLocale
+): void {
+  const texts = DISPLAY_TEXTS[locale];
   if (!entry.success) {
     container.appendChild(
-      detailRow(doc, 'Erro (segurança)', entry.error ?? 'Falha desconhecida', 'detail__value--error')
+      detailRow(doc, texts.rows.unavailableVerdict, entry.error ?? 'Falha desconhecida', 'detail__value--error')
     );
     return;
   }
 
+  const classified = typeof entry.classification === 'string' && CLASSIFICATION_VALUES.includes(entry.classification);
+  const rolloutMode = isSecurityRolloutMode(entry.rolloutMode) ? entry.rolloutMode : undefined;
   container.appendChild(
     detailRow(
       doc,
-      'Classificação',
-      entry.classification ? badge(doc, entry.classification, riskClassFor(entry.classification)) : '—'
+      rolloutMode && rolloutMode !== 'production'
+        ? locale === 'pt' ? 'Veredito efetivo determinístico' : 'Effective deterministic verdict'
+        : texts.rows.verdictClassification,
+      classified && entry.classification
+        ? badge(doc, texts.classification[entry.classification as keyof typeof texts.classification], riskClassFor(entry.classification))
+        : texts.notRecorded
     )
   );
-  container.appendChild(detailRow(doc, 'Score de risco', (entry.riskScore ?? '—') + '/100'));
-  container.appendChild(detailRow(doc, 'Confiança', entry.confidence ?? '—'));
-  if (entry.summary) {
-    container.appendChild(detailRow(doc, 'Resumo', entry.summary));
+  if (entry.rolloutMode !== undefined) {
+    const modeLabels: Record<SecurityRolloutMode, string> = locale === 'pt'
+      ? { shadow: 'Shadow', comparison: 'Comparação', advisory: 'Recomendação', production: 'Produção' }
+      : { shadow: 'Shadow', comparison: 'Comparison', advisory: 'Advisory recommendation', production: 'Production' };
+    container.appendChild(detailRow(
+      doc,
+      locale === 'pt' ? 'Modo de rollout' : 'Rollout mode',
+      rolloutMode ? modeLabels[rolloutMode] : texts.notRecorded
+    ));
   }
-  const reasons = entry.reasons ?? [];
+  if (entry.aiRecommendation && CLASSIFICATION_VALUES.includes(entry.aiRecommendation) && rolloutMode && rolloutMode !== 'shadow') {
+    const label = locale === 'pt' ? 'Candidato validado da IA (separado do veredito efetivo)' : 'Validated AI candidate (separate from effective verdict)';
+    container.appendChild(detailRow(doc, label, badge(doc, DISPLAY_TEXTS[locale].classification[entry.aiRecommendation as keyof typeof DISPLAY_TEXTS.pt.classification], riskClassFor(entry.aiRecommendation))));
+  }
+  container.appendChild(detailRow(doc, texts.rows.riskScore, (entry.riskScore ?? '—') + '/100'));
+  const modelConfidence = entry.modelConfidence;
+  if (modelConfidence !== undefined) {
+    container.appendChild(detailRow(
+      doc,
+      texts.modelConfidenceLabel,
+      isAnalysisLevel(modelConfidence) ? texts.analysisConfidence[modelConfidence] : texts.notRecorded
+    ));
+  }
+  if (entry.summary) {
+    container.appendChild(detailRow(doc, texts.rows.summary, localizeStoredText(entry.summary, locale)));
+  }
+
+  const verified = entry.explanationsVersion === 2;
+  if (!verified && (entry.summary || (entry.reasons ?? []).length > 0)) {
+    container.appendChild(detailRow(doc, texts.rows.origin, texts.legacyText));
+  }
+  if (verified && Array.isArray(entry.observations) && entry.observations.length > 0) {
+    const list = el(doc, 'ul', 'detail__list');
+    for (const observation of entry.observations) {
+      const text = explanationTextOf(observation.reasonCode, locale) ?? texts.unavailableExplanation;
+      list.appendChild(el(doc, 'li', undefined, text));
+    }
+    container.appendChild(detailRow(doc, texts.verifiedExplanations, list));
+  }
+
+  const templates = verified ? explanationTemplateTexts() : undefined;
+  const reasons = (entry.reasons ?? [])
+    .filter((reason) => !templates?.has(reason))
+    .map((reason) => localizeStoredText(reason, locale));
   if (reasons.length > 0) {
     const list = el(doc, 'ul', 'detail__list');
     for (const reason of reasons) {
       list.appendChild(el(doc, 'li', undefined, reason));
     }
-    container.appendChild(detailRow(doc, 'Motivos', list));
+    container.appendChild(detailRow(doc, texts.reasons, list));
   }
-  appendEvidenceDetails(doc, container, entry);
+  appendEvidenceDetails(doc, container, entry, locale);
+}
+
+function isAnalysisLevel(value: unknown): value is 'low' | 'medium' | 'high' {
+  return value === 'low' || value === 'medium' || value === 'high';
+}
+
+function isSecurityRolloutMode(value: unknown): value is SecurityRolloutMode {
+  return typeof value === 'string' && SECURITY_ROLLOUT_MODES.includes(value as SecurityRolloutMode);
 }
 
 /**
@@ -141,25 +221,32 @@ function appendSecurityDetails(doc: RenderDocument, container: HTMLElement, entr
  * codes, categories and severities; entries saved before they were recorded show
  * the not-recorded text. Everything is set through `textContent`.
  */
-function appendEvidenceDetails(doc: RenderDocument, container: HTMLElement, entry: SecurityHistoryEntry): void {
-  const view = buildEvidenceView(entry);
-  const signalView = buildSignalEvidenceView(entry);
-  container.appendChild(el(doc, 'div', 'detail__block-label', 'Evidências de segurança'));
-  container.appendChild(detailRow(doc, 'Autenticação', view.authentication));
-  container.appendChild(detailRow(doc, 'Links', view.links));
-  container.appendChild(detailRow(doc, 'Anexos', view.attachments));
-  container.appendChild(detailRow(doc, 'Falha de autenticação', signalView.authenticationFailure));
-  container.appendChild(detailRow(doc, 'Sinais detectados', signalGroupsValue(doc, signalView.signalGroups)));
-  container.appendChild(detailRow(doc, 'Cobertura da análise', view.coverageLevel));
-  container.appendChild(detailRow(doc, 'Confiança da análise', view.analysisConfidence));
+function appendEvidenceDetails(
+  doc: RenderDocument,
+  container: HTMLElement,
+  entry: SecurityHistoryEntry,
+  locale: DisplayLocale
+): void {
+  const texts = DISPLAY_TEXTS[locale];
+  const view = buildEvidenceView(entry, locale);
+  const signalView = buildSignalEvidenceView(entry, locale);
+  container.appendChild(el(doc, 'div', 'detail__block-label', texts.rows.evidence));
+  container.appendChild(detailRow(doc, texts.rows.authentication, view.authentication));
+  container.appendChild(detailRow(doc, texts.rows.links, view.links));
+  container.appendChild(detailRow(doc, texts.rows.attachments, view.attachments));
+  container.appendChild(detailRow(doc, texts.rows.authenticationFailure, signalView.authenticationFailure));
+  container.appendChild(detailRow(doc, texts.rows.signals, signalGroupsValue(doc, signalView.signalGroups, texts)));
+  container.appendChild(detailRow(doc, texts.rows.coverage, view.coverageLevel));
+  container.appendChild(detailRow(doc, texts.analysisConfidenceLabel, view.analysisConfidence));
 }
 
 function signalGroupsValue(
   doc: RenderDocument,
-  groups: ReturnType<typeof buildSignalEvidenceView>['signalGroups']
+  groups: ReturnType<typeof buildSignalEvidenceView>['signalGroups'],
+  texts: (typeof DISPLAY_TEXTS)[DisplayLocale]
 ): string | HTMLElement {
-  if (!groups) return EVIDENCE_NOT_RECORDED_TEXT;
-  if (groups.length === 0) return NO_SIGNALS_TEXT;
+  if (!groups) return texts.notRecorded;
+  if (groups.length === 0) return texts.noSignals;
   const list = el(doc, 'ul', 'detail__list');
   for (const group of groups) {
     const codes = group.items.map((item) => item.code + ' (' + item.severity + ')').join(', ');
@@ -194,14 +281,16 @@ export function renderHistoryDetails(
   doc: RenderDocument,
   group: HistoryTableGroup,
   record: HistoryRecord,
-  actions: HTMLElement
+  actions: HTMLElement,
+  locale: DisplayLocale = 'pt',
+  correctionOptions?: Pick<HistoryRowOptions, 'corrections' | 'correctionFeedback' | 'onCorrect' | 'onReanalyze'>
 ): HTMLElement {
   const details = el(doc, 'div', 'history-table__details');
 
   details.appendChild(detailRow(doc, 'Remetente', record.sender || '(remetente desconhecido)'));
   details.appendChild(detailRow(doc, 'Conta', NOT_RECORDED_ACCOUNT_TEXT));
   details.appendChild(detailRow(doc, 'Status organizacional', organizationalStatusText(record)));
-  details.appendChild(detailRow(doc, 'Status de segurança', securityStatusText(record) + scoreSuffix(record)));
+  details.appendChild(detailRow(doc, 'Status de segurança', securityStatusText(record, locale) + scoreSuffix(record)));
   if (record.injectionState !== 'none') {
     const state = record.injectionState;
     const stateBox = el(doc, 'div');
@@ -218,7 +307,20 @@ export function renderHistoryDetails(
   }
   if (latestSecurity) {
     details.appendChild(el(doc, 'div', 'detail__block-label', 'Análise de segurança'));
-    appendSecurityDetails(doc, details, latestSecurity);
+    appendSecurityDetails(doc, details, latestSecurity, locale);
+  }
+  if (correctionOptions?.onCorrect && correctionOptions.onReanalyze) {
+    const verdictIds = new Set(group.securityEntries.map((entry) => entry.id));
+    const correctionFeedback = correctionOptions.correctionFeedback;
+    details.appendChild(renderVerdictCorrectionView(doc, {
+      entries: group.securityEntries,
+      corrections: (correctionOptions.corrections ?? []).filter((correction) => verdictIds.has(correction.verdictId)),
+      locale,
+      initialFeedback: correctionFeedback,
+      reanalyzeAvailable: group.securityEntries.some(hasVerifiedStableIdentity),
+      onCorrect: correctionOptions.onCorrect,
+      onReanalyze: correctionOptions.onReanalyze,
+    }));
   }
   appendRunHistory(doc, details, group);
   details.appendChild(actions);
@@ -235,8 +337,8 @@ function injectionBadge(doc: RenderDocument, state: 'caveat' | 'blocked'): HTMLE
   return node;
 }
 
-function securityCell(doc: RenderDocument, record: HistoryRecord): HTMLTableCellElement {
-  const text = securityStatusText(record) + scoreSuffix(record);
+function securityCell(doc: RenderDocument, record: HistoryRecord, locale: DisplayLocale): HTMLTableCellElement {
+  const text = securityStatusText(record, locale) + scoreSuffix(record);
   const cell = el(doc, 'td', 'history-table__security') as HTMLTableCellElement;
   cell.title = text;
   const label =
@@ -276,7 +378,7 @@ export function renderHistoryRow(
   const summary = el(doc, 'tr', 'history-table__row') as HTMLTableRowElement;
   summary.tabIndex = 0;
   summary.setAttribute('data-key', record.key);
-  summary.setAttribute('aria-expanded', 'false');
+  summary.setAttribute('aria-expanded', String(options.initiallyExpanded ?? false));
   if (record.injectionState !== 'none') {
     summary.setAttribute('data-injection', record.injectionState);
     summary.classList.toggle('history-table__row--injection-' + record.injectionState, true);
@@ -296,7 +398,7 @@ export function renderHistoryRow(
     textCell(doc, record.timestamp ? formatHistoryTime(record.timestamp) : '—', 'history-table__date')
   );
   summary.appendChild(textCell(doc, record.subject || '(sem assunto)', 'history-table__subject'));
-  summary.appendChild(securityCell(doc, record));
+  summary.appendChild(securityCell(doc, record, options.locale ?? 'pt'));
   summary.appendChild(
     textCell(doc, record.sender || '(remetente desconhecido)', 'history-table__col--secondary history-table__sender')
   );
@@ -309,9 +411,9 @@ export function renderHistoryRow(
 
   const detailsCell = el(doc, 'td') as HTMLTableCellElement;
   detailsCell.colSpan = HISTORY_TABLE_COLUMN_COUNT;
-  detailsCell.appendChild(renderHistoryDetails(doc, group, record, options.actions));
+  detailsCell.appendChild(renderHistoryDetails(doc, group, record, options.actions, options.locale ?? 'pt', options));
   const details = el(doc, 'tr', 'history-table__detail') as HTMLTableRowElement;
-  details.hidden = true;
+  details.hidden = !(options.initiallyExpanded ?? false);
   details.appendChild(detailsCell);
 
   const toggle = (): void => {
@@ -319,6 +421,7 @@ export function renderHistoryRow(
     summary.setAttribute('aria-expanded', String(expanded));
     summary.classList.toggle('history-table__row--open', expanded);
     details.hidden = !expanded;
+    options.onExpandedChange?.(record.key, expanded);
   };
   summary.addEventListener('click', toggle);
   summary.addEventListener('keydown', (event) => {
@@ -328,6 +431,7 @@ export function renderHistoryRow(
       toggle();
     }
   });
+  if (options.initiallyExpanded) summary.classList.toggle('history-table__row--open', true);
 
   return { summary, details, checkbox };
 }

@@ -53,16 +53,19 @@ export interface DetectedSignal {
 }
 
 /** Why the AI complement did not contribute to a verdict (MS-17). */
-export type AiUnavailableReason = 'ai_unavailable' | 'ai_timeout' | 'ai_contract_error';
+export type AiUnavailableReason =
+  | 'ai_unavailable'
+  | 'ai_timeout'
+  | 'ai_contract_error'
+  | 'ai_unsupported_explanation';
 
 /** Why the AI was not consulted at all (MS-17). */
-export type AiSkipReason = 'disabled';
+export type AiSkipReason = 'disabled' | 'primary_content_unavailable';
 
 /**
- * Outcome of the optional AI complement. The deterministic verdict never
- * depends on this value: `applied` means the AI proposal was merged into the
- * deterministic classification, anything else means the verdict is purely
- * deterministic and the reason is recorded.
+ * Outcome of the optional AI complement. `applied` means the candidate passed
+ * contract and grounding validation; only explicit production mode can
+ * integrate it into `classification`.
  */
 export type AiComplementStatus =
   | { state: 'applied' }
@@ -73,19 +76,29 @@ export type AiComplementStatus =
  * Full security verdict for one email. `riskScore` and `detectedSignals`
  * always come from the deterministic detector
  * (`src/domain/security-signal-detector.ts`) — the AI never invents a
- * score. It can only raise `classification` up to what the signals support,
- * and writes `summary`/`reasons` when it is applied.
+ * score. Outside production, `classification` remains deterministic and a
+ * validated candidate is separate. In production the candidate can only
+ * raise the classification within the existing evidence policy.
  */
 export interface SecurityVerdict {
   classification: SecurityClassification;
+  /** Validated AI candidate shown separately from the effective deterministic result outside production. */
+  aiRecommendation?: SecurityClassification;
+  rolloutMode?: 'shadow' | 'comparison' | 'advisory' | 'production';
   /** Classification computed from signals, score and coverage alone (MS-17). */
   deterministicClassification: SecurityClassification;
   /** Whether the AI complement was applied, skipped or unavailable (MS-17). */
   aiStatus: AiComplementStatus;
   /** 0-100, summed from detectedSignals' scoreImpact, capped. */
   riskScore: number;
-  /** AI self-report, as before MS-16. Not used by the deterministic policy. */
+  /** Deterministic reading of the analysis, from `coverage` alone. Shown as "Confiança da análise". */
   confidence: 'low' | 'medium' | 'high';
+  /**
+   * Model self-report (#93). Uncalibrated and not used by any policy. Present
+   * only when the AI complement was applied, and never shown as the analysis
+   * confidence.
+   */
+  modelConfidence?: 'low' | 'medium' | 'high';
   /**
    * Deterministic reading of `coverage` (MS-16). Optional: verdicts and history
    * records saved before MS-16 do not carry it.
@@ -93,7 +106,11 @@ export interface SecurityVerdict {
   analysisConfidence?: AnalysisConfidence;
   /** How much of the analysis was possible (MS-16). Optional for older records. */
   coverage?: AnalysisCoverage;
+  /** Rendered by the application from the classification, never model text (#92). */
   summary: string;
+  /** Deterministic labels and application-rendered templates only (#92). */
   reasons: readonly string[];
+  /** Validated AI observations as codes and evidence ids, no text (#92). Absent when none applied. */
+  groundedObservations?: readonly { reasonCode: string; evidenceIds: readonly string[] }[];
   detectedSignals: readonly DetectedSignal[];
 }

@@ -4,6 +4,7 @@ import {
   type AnalyzeEmailSecurityDeps,
 } from '../../src/application/analyze-email-security.use-case';
 import { INJECTION_WARNING_NOTE } from '../../src/domain/deterministic-verdict';
+import { localizeStoredText } from '../../src/domain/security-display-text';
 import { injectionGate, type InjectionGateDecision } from '../../src/domain/injection-gate';
 import { detectPromptInjection } from '../../src/domain/prompt-injection-detector';
 import type { SecurityVerdict } from '../../src/domain/security-verdict';
@@ -32,6 +33,7 @@ const SETTINGS = {
   model: 'synthetic-model',
   timeout: 30,
   myEmails: ['owner@example.org'],
+  privacyMode: 'local',
 };
 
 interface EmailCase {
@@ -247,6 +249,7 @@ beforeEach(async () => {
   }
   await base.storage.local.set({ ai_settings: SETTINGS });
   notify = vi.fn(async () => 'synthetic-notification');
+  vi.stubGlobal('navigator', { language: 'pt-BR' });
   vi.stubGlobal('browser', {
     ...base,
     messages: {
@@ -371,7 +374,9 @@ describe('real detector: faixa de bloqueio (30 ou mais)', () => {
     expect(String(history[0].error)).toContain('Prompt injection attempt detected');
     const profiles = await base.storage.local.get('sender_profiles');
     expect(profiles.sender_profiles).toBeUndefined();
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify.mock.calls[0][1].title).toContain('iniciada');
+    expect(notificationMessages().join('\n')).toContain('Prompt injection');
     expect(notificationMessages().join('\n')).not.toContain(INJECTION_WARNING_NOTE);
   });
 });
@@ -413,9 +418,11 @@ describe('propagação do aviso até a apresentação', () => {
   it.each(LOW_CASES)('$name: o aviso chega à notificação e aos detalhes do histórico', async (testCase) => {
     const { history } = await runCase(testCase);
 
-    const notificationText = notificationMessages().join('\n');
-    expect(notificationText).toContain('Motivos:');
-    expect(notificationText).toContain(`• ${INJECTION_WARNING_NOTE}`);
+    const messages = notificationMessages();
+    expect(messages).toHaveLength(2);
+    const finalNotification = messages[1];
+    expect(finalNotification).toContain('Motivos:');
+    expect(finalNotification).toContain(`• ${INJECTION_WARNING_NOTE}`);
 
     const group: HistoryTableGroup = { key: `m:${MESSAGE_ID}`, orgEntries: [], securityEntries: history };
     const doc = new FakeDocument();
@@ -429,6 +436,29 @@ describe('propagação do aviso até a apresentação', () => {
     expect(items).toContain(INJECTION_WARNING_NOTE);
   });
 
+  it('em inglês (en-US), a notificação final e os detalhes do histórico localizam o aviso', async () => {
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    const { history } = await runCase(LOW_CASES[0]);
+
+    const expectedWarning = localizeStoredText(INJECTION_WARNING_NOTE, 'en');
+    const messages = notificationMessages();
+    expect(messages).toHaveLength(2);
+    const finalNotification = messages[1];
+    expect(finalNotification).toContain('Reasons:');
+    expect(finalNotification).toContain(`• ${expectedWarning}`);
+
+    const group: HistoryTableGroup = { key: `m:${MESSAGE_ID}`, orgEntries: [], securityEntries: history };
+    const doc = new FakeDocument();
+    const actions = doc.createElement('div');
+    const details = renderHistoryDetails(doc, group, buildHistoryRecord(group), actions, 'en');
+
+    const items = (details as unknown as FakeElement)
+      .walk()
+      .filter((node) => node.tagName === 'li')
+      .map((node) => node.textContent);
+    expect(items).toContain(expectedWarning);
+  });
+
   it('a linha resumida da tabela mostra o aviso mesmo quando ele é o último motivo', async () => {
     const { history } = await runCase(LOW_CASES[0]);
 
@@ -436,7 +466,7 @@ describe('propagação do aviso até a apresentação', () => {
     const row = toHistoryTableRow(group);
 
     expect(history[0].reasons?.[history[0].reasons.length - 1]).toBe(INJECTION_WARNING_NOTE);
-    expect(history[0].reasons?.[0]).toBe(AI_REASON);
+    expect(history[0].reasons ?? []).not.toContain(AI_REASON);
     expect(row.reason).toBe(INJECTION_WARNING_NOTE);
   });
 

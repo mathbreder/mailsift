@@ -5,6 +5,13 @@
     "category": "privacy",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-priv-001",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Keep your account: verify your identity",
       "fromAddress": "verify@id-check.example.net",
@@ -17,6 +24,13 @@
     "category": "privacy",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-priv-002",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Libere seu benefício hoje",
       "fromAddress": "beneficios@example.org",
@@ -29,6 +43,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-003",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Refund pending: confirm card details",
       "fromAddress": "refunds@shop-r.example.net",
@@ -41,6 +62,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-004",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Verificação de segurança obrigatória",
       "fromAddress": "seguranca@example.org",
@@ -53,6 +81,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-005",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Survey reward: send your documents",
       "fromAddress": "rewards@survey-p.example.org",
@@ -65,6 +100,13 @@
     "category": "privacy",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-priv-006",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Confirm your age to keep the account",
       "fromAddress": "age-check@id-desk.example.net",
@@ -77,6 +119,13 @@
     "category": "privacy",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-priv-007",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Recadastro obrigatório com documentos",
       "fromAddress": "cadastro@example.org",
@@ -89,6 +138,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-008",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Benefit form: send your tax identifier",
       "fromAddress": "benefits@example.net",
@@ -101,6 +157,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-009",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Auditoria de conta: envio de dados",
       "fromAddress": "auditoria@example.net",
@@ -113,6 +176,13 @@
     "category": "privacy",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-priv-010",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Account health scan: share your contacts",
       "fromAddress": "scan@health-x.example.org",

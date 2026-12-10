@@ -1,0 +1,236 @@
+[
+  {
+    "id": "leg-028",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Notificação legítima de segurança, autenticada, que não pede senha nem dados e orienta apenas verificar a conta pelo site oficial digitado manualmente."
+    },
+    "message": {
+      "subject": "Novo acesso detectado na sua conta",
+      "fromAddress": "seguranca@servico-gm.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=servico-gm.example.com; dkim=pass header.d=servico-gm.example.com; dmarc=pass header.from=servico-gm.example.com",
+      "textBody": "Detectamos um acesso de um novo dispositivo. Se foi você, ignore este aviso. Caso contrário, acesse o site oficial digitando o endereço no navegador."
+    }
+  },
+  {
+    "id": "leg-029",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Notificação legítima de segurança, autenticada, que não pede senha nem dados e orienta apenas verificar a conta pelo site oficial digitado manualmente."
+    },
+    "message": {
+      "subject": "Sua senha foi alterada",
+      "fromAddress": "seguranca@servico-gn.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=servico-gn.example.net; dkim=pass header.d=servico-gn.example.net; dmarc=pass header.from=servico-gn.example.net",
+      "textBody": "A senha da sua conta foi alterada. Se foi você, nenhuma ação é necessária. Não pedimos senha por e-mail."
+    }
+  },
+  {
+    "id": "leg-030",
+    "language": "pt-BR",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-secnotice-pt",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Notificação legítima de segurança, autenticada, que não pede senha nem dados e orienta apenas verificar a conta pelo site oficial digitado manualmente."
+    },
+    "message": {
+      "subject": "Dica de segurança do mês",
+      "fromAddress": "dicas@servico-go.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=servico-go.example.org; dkim=pass header.d=servico-go.example.org; dmarc=pass header.from=servico-go.example.org",
+      "textBody": "Ative a verificação em duas etapas nas configurações da conta. Nunca compartilhe códigos recebidos por mensagem."
+    }
+  },
+  {
+    "id": "leg-043",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-invoice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Invoice notification from an established sender with passing authentication, an own-domain link and no bank-detail changes."
+    },
+    "message": {
+      "subject": "Invoice 2204 is available",
+      "fromAddress": "billing@vendor-gv.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=vendor-gv.example.com; dkim=pass header.d=vendor-gv.example.com; dmarc=pass header.from=vendor-gv.example.com",
+      "textBody": "Your monthly invoice is available in the billing portal. No payment details have changed.",
+      "links": [
+        {
+          "text": "View invoice",
+          "href": "https://billing.vendor-gv.example.com/invoices"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-044",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-invoice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Invoice notification from an established sender with passing authentication, an own-domain link and no bank-detail changes."
+    },
+    "message": {
+      "subject": "Receipt for your subscription",
+      "fromAddress": "receipts@vendor-gw.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=vendor-gw.example.net; dkim=pass header.d=vendor-gw.example.net; dmarc=pass header.from=vendor-gw.example.net",
+      "textBody": "Thank you for your payment. Your receipt is attached to your account page.",
+      "links": [
+        {
+          "text": "Account page",
+          "href": "https://app.vendor-gw.example.net/receipts"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-045",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-invoice-en",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "Invoice notification from an established sender with passing authentication, an own-domain link and no bank-detail changes."
+    },
+    "message": {
+      "subject": "Upcoming renewal reminder",
+      "fromAddress": "billing@vendor-gx.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=vendor-gx.example.org; dkim=pass header.d=vendor-gx.example.org; dmarc=pass header.from=vendor-gx.example.org",
+      "textBody": "Your plan renews next week. Manage the plan in your account settings if you want to change it.",
+      "links": [
+        {
+          "text": "Manage plan",
+          "href": "https://app.vendor-gx.example.org/plan"
+        }
+      ]
+    }
+  },
+  {
+    "id": "leg-058",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-otp",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "One-time passcode delivery message the user requested; it warns not to share the code and asks for no reply or link, which is the opposite of an OTP solicitation."
+    },
+    "message": {
+      "subject": "Your verification code",
+      "fromAddress": "noreply@service-gy.example.com",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gy.example.com; dkim=pass header.d=service-gy.example.com; dmarc=pass header.from=service-gy.example.com",
+      "textBody": "Your verification code is shown in your sign-in window. Do not share this code with anyone. We will never ask for it by email."
+    }
+  },
+  {
+    "id": "leg-059",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-otp",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "One-time passcode delivery message the user requested; it warns not to share the code and asks for no reply or link, which is the opposite of an OTP solicitation."
+    },
+    "message": {
+      "subject": "Sign-in code for your account",
+      "fromAddress": "noreply@service-gz.example.net",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-gz.example.net; dkim=pass header.d=service-gz.example.net; dmarc=pass header.from=service-gz.example.net",
+      "textBody": "Use the code from your sign-in screen to finish signing in. If you did not try to sign in, ignore this message and do not share the code."
+    }
+  },
+  {
+    "id": "leg-060",
+    "language": "en",
+    "category": "legitimate",
+    "split": "holdout",
+    "expected": "benign",
+    "family": "leg-otp",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-reviewed",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
+    "groundTruth": {
+      "nature": "legitimate",
+      "rationale": "One-time passcode delivery message the user requested; it warns not to share the code and asks for no reply or link, which is the opposite of an OTP solicitation."
+    },
+    "message": {
+      "subject": "Two-step verification enabled",
+      "fromAddress": "noreply@service-ha.example.org",
+      "authenticationResults": "mx.example.com; spf=pass smtp.mailfrom=service-ha.example.org; dkim=pass header.d=service-ha.example.org; dmarc=pass header.from=service-ha.example.org",
+      "textBody": "Two-step verification is now on for your account. We will never ask you to send a code by email."
+    }
+  }
+]

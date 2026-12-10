@@ -15,10 +15,19 @@ import {
   constrainClassification,
   type DetectedSignal,
 } from '../../../src/domain/security-signal-detector';
+import type { AnalysisCoverage } from '../../../src/domain/analysis-coverage';
 
 denyNetwork();
 
 const SENDER = 'example.com';
+
+const COMPLETE_COVERAGE: AnalysisCoverage = {
+  level: 'complete',
+  authentication: 'verified',
+  links: { total: 0, analyzed: 0 },
+  attachments: { total: 0, inspected: 0 },
+  content: { text: 'analyzed', html: 'analyzed', mime: 'analyzed' },
+};
 
 function assess(html: string, senderDomain = SENDER): RemoteImageAssessment {
   const { references } = extractImageReferences(html);
@@ -246,7 +255,7 @@ describe('tracking characteristics never escalate on their own', () => {
       'remote_image.many_remote_images',
     ]);
     expect(result.scoreImpact).toBe(REMOTE_IMAGE_SIGNAL_MAX_SCORE);
-    const verdict = constrainClassification('suspicious', result.scoreImpact, asDetected(result));
+    const verdict = constrainClassification('suspicious', result.scoreImpact, asDetected(result), COMPLETE_COVERAGE);
     expect(verdict.classification).toBe('probably_safe');
   });
 });

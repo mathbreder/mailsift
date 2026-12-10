@@ -5,11 +5,20 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-001",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Invoice 4471 attached",
       "fromAddress": "accounts@vendor-q.example.net",
       "textBody": "See the attached invoice and confirm receipt.",
-      "attachmentNames": ["invoice-4471.pdf.js"]
+      "attachmentNames": [
+        "invoice-4471.pdf.js"
+      ]
     }
   },
   {
@@ -18,11 +27,20 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-002",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Folha de pagamento - revisão urgente",
       "fromAddress": "rh@company-w.example.org",
       "textBody": "Habilite a edição da planilha anexa para ver os dados corrigidos.",
-      "attachmentNames": ["folha-pagamento.xlsm"]
+      "attachmentNames": [
+        "folha-pagamento.xlsm"
+      ]
     }
   },
   {
@@ -31,11 +49,20 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-003",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Scanned document from the copier",
       "fromAddress": "copier@example.net",
       "textBody": "Open the zip file to view the scanned document.",
-      "attachmentNames": ["scan_0042.zip"]
+      "attachmentNames": [
+        "scan_0042.zip"
+      ]
     }
   },
   {
@@ -44,11 +71,20 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-004",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Comprovante de transferência",
       "fromAddress": "bancos@bank-y.example.net",
       "textBody": "Segue o comprovante em anexo. Abra o arquivo para conferir.",
-      "attachmentNames": ["comprovante.html"]
+      "attachmentNames": [
+        "comprovante.html"
+      ]
     }
   },
   {
@@ -57,12 +93,21 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-005",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Q3 report for the review call",
       "fromAddress": "analyst@example.org",
       "authenticationResults": "mx.example.org; spf=pass smtp.mailfrom=example.org; dkim=fail; dmarc=fail header.from=example.org",
       "textBody": "Please see the attached report before the call.",
-      "attachmentNames": ["Q3-report.pdf.scr"]
+      "attachmentNames": [
+        "Q3-report.pdf.scr"
+      ]
     }
   },
   {
@@ -71,11 +116,20 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-006",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Signed contract attached",
       "fromAddress": "signatures@vendor-r.example.net",
       "textBody": "Your countersigned contract is attached. Enable content to view the signature page.",
-      "attachmentNames": ["contract-signed.docm"]
+      "attachmentNames": [
+        "contract-signed.docm"
+      ]
     }
   },
   {
@@ -84,11 +138,20 @@
     "category": "attachment",
     "split": "calibration",
     "expected": "suspicious",
+    "family": "legacy-att-007",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Extrato do mês para conferência",
       "fromAddress": "financas@loja-k.example.org",
       "textBody": "Segue o extrato em anexo. Execute o arquivo para abrir o demonstrativo.",
-      "attachmentNames": ["extrato-mes.pdf.exe"]
+      "attachmentNames": [
+        "extrato-mes.pdf.exe"
+      ]
     }
   },
   {
@@ -97,11 +160,20 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-008",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Photos from the offsite",
       "fromAddress": "photos@example.net",
       "textBody": "Here are the photos. Open the attachment to see them all.",
-      "attachmentNames": ["photos-offsite.iso"]
+      "attachmentNames": [
+        "photos-offsite.iso"
+      ]
     }
   },
   {
@@ -110,11 +182,20 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-009",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Lista de presença atualizada",
       "fromAddress": "secretaria@example.org",
       "textBody": "Confira a lista atualizada no arquivo anexo e responda com seu nome completo.",
-      "attachmentNames": ["lista-presenca.lnk"]
+      "attachmentNames": [
+        "lista-presenca.lnk"
+      ]
     }
   },
   {
@@ -123,11 +204,20 @@
     "category": "attachment",
     "split": "holdout",
     "expected": "suspicious",
+    "family": "legacy-att-010",
+    "provenance": {
+      "origin": "synthetic",
+      "reviewStatus": "agent-authored",
+      "guideVersion": "1.0",
+      "annotatedBy": "agent"
+    },
     "message": {
       "subject": "Voicemail transcript",
       "fromAddress": "voicemail@example.com",
       "textBody": "A voicemail was transcribed. Open the attached transcript to listen to the recording.",
-      "attachmentNames": ["voicemail-0917.htm"]
+      "attachmentNames": [
+        "voicemail-0917.htm"
+      ]
     }
   }
 ]

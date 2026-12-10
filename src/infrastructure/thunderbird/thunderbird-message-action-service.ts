@@ -19,8 +19,9 @@ export class ThunderbirdMessageActionService {
    * blocks remote images for it — no separate content-blocking logic
    * needed here.
    */
-  async markAsJunk(messageId: number): Promise<Result<void>> {
+  async markAsJunk(messageId: number, isAuthorized: () => boolean = () => true): Promise<Result<void>> {
     try {
+      if (!isAuthorized()) return fail(new Error('Automatic action authorization was invalidated.'));
       await browser.messages.update(messageId, { junk: true });
       log.info(`Email #${messageId} marked as junk.`);
       return ok(undefined);
@@ -36,7 +37,7 @@ export class ThunderbirdMessageActionService {
    * looks up that account's Junk folder — no destination is
    * user-configurable.
    */
-  async moveToAccountJunkFolder(messageId: number): Promise<Result<void>> {
+  async moveToAccountJunkFolder(messageId: number, isAuthorized: () => boolean = () => true): Promise<Result<void>> {
     try {
       const header = await browser.messages.get(messageId);
       const accountId = header.folder?.accountId;
@@ -58,6 +59,9 @@ export class ThunderbirdMessageActionService {
         return fail(new Error(`Junk folder "${junkFolder.path}" has no MailFolderId.`));
       }
 
+      // Folder discovery is asynchronous. Revalidate after it and immediately
+      // before starting the external move so rollback cannot authorize stale work.
+      if (!isAuthorized()) return fail(new Error('Automatic action authorization was invalidated.'));
       await browser.messages.move([messageId], junkFolder.id);
       log.info(`Email #${messageId} moved to Junk folder ("${junkFolder.path}").`);
       return ok(undefined);

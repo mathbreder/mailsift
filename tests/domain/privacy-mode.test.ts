@@ -7,7 +7,7 @@ import {
 import { isLoopbackEndpoint } from '../../src/domain/local-ai';
 
 describe('privacy modes', () => {
-  it('has exactly two modes and defaults to offline', () => {
+  it('has exactly two modes and defaults new installations to offline', () => {
     expect([...PRIVACY_MODES]).toEqual(['offline', 'local']);
     expect(DEFAULT_PRIVACY_MODE).toBe('offline');
   });
